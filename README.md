@@ -90,9 +90,10 @@ Google. They're set up in `astro.config.mjs`.
 │   ├── content.config.ts    ← Loads content from Sanity and checks every field.
 │   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
 │   └── test/                ← Tests.
-├── public/                  ← Files served as-is (favicon.png, robots.txt).
+├── public/                  ← Files served as-is (favicon.png, apple-touch-icon.png, robots.txt).
 ├── docs/
 │   ├── EDITING.md           ← Guide for non-technical editors.
+│   ├── brand/               ← Source logo (wga-monogram.jpg); the favicons are made from it.
 │   └── ROADMAP.md           ← Planned work, in chunks.
 ├── sanity.project.json      ← Sanity project ID, dataset and Studio address (shared).
 ├── astro.config.mjs         ← Build settings, fonts and allowed image hosts.
