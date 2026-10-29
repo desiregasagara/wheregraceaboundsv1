@@ -153,7 +153,7 @@ const socials: [string, string, LucideIcon][] = [
   ["Instagram", "https://instagram.com/wheregraceabounds", Instagram],
   ["YouTube", "https://youtube.com/@wheregraceabounds", Youtube],
   ["Facebook", "https://facebook.com/wheregraceabounds", Facebook],
-  ["Email", "mailto:hello@wheregraceabounds.org", Mail],
+  ["Email", "mailto:wgaworshipnights@gmail.com", Mail],
 ];
 
 function Index() {

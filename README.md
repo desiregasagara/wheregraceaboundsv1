@@ -257,6 +257,14 @@ Add new tests there as `*.test.ts(x)` files.
 
 ---
 
+## Roadmap
+
+Planned work (mailing list, the Astro + Sanity rebuild, finding a gathering,
+resources, and the support page) is in [`docs/ROADMAP.md`](docs/ROADMAP.md), split into
+chunks that can each be picked up on their own.
+
+---
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
