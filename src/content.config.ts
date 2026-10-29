@@ -5,6 +5,7 @@
 import { defineCollection } from "astro:content";
 import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
+import { MONTHS, WEEKDAYS, WEEKS } from "./lib/schedule";
 import { sanityQuery } from "./lib/sanity";
 
 const text = z.string().trim().min(1);
@@ -83,11 +84,22 @@ const home = defineCollection({
       shareTitle: text,
       shareDescription: text,
     }),
-    nextGathering: z.object({
-      date: text,
+    // The repeating pattern; src/lib/schedule.ts works out the next date.
+    schedule: z.object({
+      week: z.enum(WEEKS),
+      weekday: z.enum(WEEKDAYS),
       time: text,
-      seatsLeft: z.number().int().min(0),
       seatsTotal: z.number().int().min(1),
+      pausedMonths: z.array(z.enum(MONTHS)).nullish(),
+      sessionUpdates: z
+        .array(
+          z.object({
+            date: z.iso.date(),
+            seatsLeft: z.number().int().min(0).nullish(),
+            cancelled: z.boolean().nullish(),
+          }),
+        )
+        .nullish(),
     }),
     header: z.object({ eveningLink: text, hostLink: text, button: text }),
     hero: z.object({

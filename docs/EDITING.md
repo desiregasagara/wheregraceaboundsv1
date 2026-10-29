@@ -49,12 +49,28 @@ That's it. The live site updates within a couple of minutes.
 - **Red boxes** mean something required is empty or invalid. Fix it, and Publish
   will work again.
 
-### Before each gathering
+### Gathering dates (automatic)
 
-Open **Homepage → Next gathering** and update the **Date**, **Time**, **Seats left**
-and **Total seats**. As RSVPs come in (see
-[Seeing RSVPs and sign-ups](#seeing-rsvps-and-sign-ups)), lower **Seats left** and
-publish. The RSVP button and the email subjects update by themselves.
+**You don't need to change the date.** The website works it out from the pattern in
+**Homepage → Next gathering → Gathering schedule**: currently the **second Friday** of
+each month at **7:30 PM**, with no gathering in **January, April or September**. The
+morning after each gathering, the site moves on to the next date by itself, with all
+seats free again.
+
+**As RSVPs come in**, under **Changes to particular dates**:
+
+1. Click **Add item**.
+2. Pick the **Date of the gathering**.
+3. Enter **Seats left**, and publish.
+
+Next time, just update the same item's number. You can delete old items once their
+date has passed, or leave them; they're ignored.
+
+**To cancel a gathering**, add an item for that date and tick **Cancelled**. The
+website then shows the next date instead.
+
+**To change the pattern**, for example a different week, day, time, number of seats or
+months off, edit **Gathering schedule** and publish.
 
 ### Lists (columns, steps of the evening, host roles)
 

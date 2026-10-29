@@ -23,3 +23,6 @@ dist-ssr
 .idea
 .DS_Store
 
+
+# Local Cloudflare secrets for wrangler dev
+.dev.vars

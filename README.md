@@ -85,6 +85,7 @@ Google. They're set up in `astro.config.mjs`.
 │   ├── lib/
 │   │   ├── sanity.ts        ← Reads published content from Sanity at build time.
 │   │   ├── portable-text.ts ← Turns Sanity rich text into HTML.
+│   │   ├── schedule.ts      ← Works out the next gathering date from the schedule.
 │   │   └── kit.ts           ← Sends forms to Kit. The two form addresses go here.
 │   ├── content.config.ts    ← Loads content from Sanity and checks every field.
 │   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
@@ -95,7 +96,8 @@ Google. They're set up in `astro.config.mjs`.
 │   └── ROADMAP.md           ← Planned work, in chunks.
 ├── sanity.project.json      ← Sanity project ID, dataset and Studio address (shared).
 ├── astro.config.mjs         ← Build settings, fonts and allowed image hosts.
-├── wrangler.jsonc           ← Cloudflare settings.
+├── worker/index.js          ← Cloudflare Worker: the daily 05:00 UTC rebuild.
+├── wrangler.jsonc           ← Cloudflare settings, including the daily schedule.
 └── tsconfig.json / eslint.config.js / vitest.config.ts / bunfig.toml
 ```
 
@@ -190,6 +192,12 @@ serves static files. It's connected to this GitHub repository.
   so anything merged into `main` goes live within a minute or two.
 - **Every Publish in the Studio also rebuilds the site.** A Sanity webhook calls a
   Cloudflare deploy hook, so content changes go live within a couple of minutes.
+- **The site also rebuilds every morning at 05:00 UTC**, so the next gathering date
+  (worked out from the schedule by `src/lib/schedule.ts`) moves on by itself the day
+  after each gathering. The cron trigger is in `wrangler.jsonc`, and
+  `worker/index.js` calls the deploy hook. The hook's URL is a Worker secret,
+  `DEPLOY_HOOK_URL`, set in the Cloudflare dashboard; it isn't in the repo. Check
+  the Worker's logs if the date ever stops moving on.
 - To work on something without publishing it, use another branch and merge it into
   `main` when it's ready.
 - Build progress, logs and rollbacks are under **Workers & Pages → (this worker) →

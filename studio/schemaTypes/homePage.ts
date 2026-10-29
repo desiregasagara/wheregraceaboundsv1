@@ -1,4 +1,5 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
+import { MONTHS, WEEKDAYS, WEEKS } from "../../src/lib/schedule";
 import { line, paragraph } from "./fields";
 
 // One tab per section of the homepage, in the order they appear on the page.
@@ -61,29 +62,131 @@ export const homePage = defineType({
   type: "document",
   groups,
   fields: [
-    section(
-      "nextGathering",
-      "Next gathering",
-      "gathering",
-      [
-        line("date", "Date", "e.g. Friday, October 9"),
-        line("time", "Time", "e.g. 7:30 PM"),
+    defineField({
+      name: "schedule",
+      title: "Gathering schedule",
+      type: "object",
+      group: "gathering",
+      description:
+        "The website works out the next date by itself from this pattern, and moves on to the following one the day after each gathering.",
+      options: { collapsible: false },
+      fields: [
         defineField({
-          name: "seatsLeft",
-          title: "Seats left",
-          type: "number",
-          description: "Lower this as RSVPs come in.",
-          validation: (rule) => rule.required().integer().min(0),
+          name: "week",
+          title: "Which week of the month",
+          type: "string",
+          options: {
+            list: [...WEEKS],
+            layout: "radio",
+            direction: "horizontal",
+          },
+          initialValue: "second",
+          validation: (rule) => rule.required(),
         }),
         defineField({
+          name: "weekday",
+          title: "Day",
+          type: "string",
+          options: { list: [...WEEKDAYS] },
+          initialValue: "Friday",
+          validation: (rule) => rule.required(),
+        }),
+        line("time", "Time", "e.g. 7:30 PM"),
+        defineField({
           name: "seatsTotal",
-          title: "Total seats",
+          title: "Seats at each gathering",
           type: "number",
           validation: (rule) => rule.required().integer().min(1),
         }),
+        defineField({
+          name: "pausedMonths",
+          title: "Months with no gathering",
+          type: "array",
+          of: [{ type: "string" }],
+          options: { list: [...MONTHS], layout: "grid" },
+        }),
+        defineField({
+          name: "sessionUpdates",
+          title: "Changes to particular dates",
+          description:
+            "Add a date here to set its seats left as RSVPs come in, or to cancel it. Every new date starts with all seats free.",
+          type: "array",
+          of: [
+            defineArrayMember({
+              type: "object",
+              name: "sessionUpdate",
+              fields: [
+                defineField({
+                  name: "date",
+                  title: "Date of the gathering",
+                  type: "date",
+                  options: { dateFormat: "dddd D MMMM YYYY" },
+                  validation: (rule) => rule.required(),
+                }),
+                defineField({
+                  name: "seatsLeft",
+                  title: "Seats left",
+                  type: "number",
+                  validation: (rule) => rule.integer().min(0),
+                }),
+                defineField({
+                  name: "cancelled",
+                  title: "Cancelled",
+                  description:
+                    "Skip this date. The website shows the next one instead.",
+                  type: "boolean",
+                  initialValue: false,
+                }),
+              ],
+              preview: {
+                select: {
+                  date: "date",
+                  seatsLeft: "seatsLeft",
+                  cancelled: "cancelled",
+                },
+                prepare: ({ date, seatsLeft, cancelled }) => ({
+                  title: date ?? "No date chosen",
+                  subtitle: cancelled
+                    ? "Cancelled"
+                    : seatsLeft != null
+                      ? `${seatsLeft} seats left`
+                      : "",
+                }),
+              },
+            }),
+          ],
+        }),
       ],
-      "Update before each gathering.",
-    ),
+      validation: (rule) => rule.required(),
+    }),
+
+    defineField({
+      ...section(
+        "nextGathering",
+        "Next gathering",
+        "gathering",
+        [
+          line("date", "Date", "e.g. Friday, October 9"),
+          line("time", "Time", "e.g. 7:30 PM"),
+          defineField({
+            name: "seatsLeft",
+            title: "Seats left",
+            type: "number",
+            description: "Lower this as RSVPs come in.",
+            validation: (rule) => rule.required().integer().min(0),
+          }),
+          defineField({
+            name: "seatsTotal",
+            title: "Total seats",
+            type: "number",
+            validation: (rule) => rule.required().integer().min(1),
+          }),
+        ],
+        "Update before each gathering.",
+      ),
+      hidden: true,
+      validation: undefined,
+    }),
 
     section("hero", "Top of page", "hero", [
       defineField({
