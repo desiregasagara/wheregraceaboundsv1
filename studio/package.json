@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "sanity dev",
     "build": "sanity build",
-    "deploy": "sanity deploy",
-    "import-content": "sanity dataset import ../scripts/out/content.ndjson production --replace"
+    "deploy": "sanity deploy"
   },
   "dependencies": {
     "react": "^19.2.9",

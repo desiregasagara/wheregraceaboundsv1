@@ -28,8 +28,8 @@ _Last updated: 2026-10-29._
 3. **Never handle payments, passwords or home addresses in our own code.** Those go
    to the specialist services named below.
 4. **Non-technical people must be able to edit content.** All copy, links and
-   images live in `src/content/` (until Sanity replaces it), never in components. If
-   a change puts visible text into code that only developers can edit, it's wrong.
+   images live in Sanity (`studio/schemaTypes/`), never in components. If a change
+   puts visible text into code that only developers can edit, it's wrong.
 5. Use Bun (`bun install`, `bun run …`). Inside package scripts, call wrangler as
    `npm exec --yes -- wrangler`, not `npx`. Bun replaces `npx` with its own runner,
    which hangs when it tries to resolve wrangler.
@@ -73,27 +73,27 @@ needing attention.
 
 ## Status
 
-| ID  | Chunk                                      | Type  | Status                                    |
-| --- | ------------------------------------------ | ----- | ----------------------------------------- |
-| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit                  |
-| 1.1 | Set up Kit                                 | HUMAN | Done (forms 10115999, 10116218)           |
-| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval     |
-| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Live; needs one real test per form        |
-| 2.1 | Port the site to Astro (content in files)  | BUILD | Done                                      |
-| 2.2 | Set up Sanity and the content model        | HUMAN | Not started                               |
-| 2.3 | Read content from Sanity                   | BUILD | Not started                               |
-| 2.4 | Rebuild the site when content is published | BUILD | Not started                               |
-| 2.5 | Switch production to the Astro site        | BUILD | Done: live 2026-10-29                     |
-| 2.6 | Editor guide for the non-technical editor  | BUILD | Done for content files; redo after Sanity |
-| 3.1 | Set up Luma                                | HUMAN | Not started                               |
-| 3.2 | "Find a Gathering" page                    | BUILD | Not started                               |
-| 3.3 | Host onboarding guide                      | HUMAN | Not started                               |
-| 4.1 | Resources section                          | BUILD | Not started                               |
-| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                               |
-| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                               |
-| 5.1 | Choose donation and merch providers        | HUMAN | Not started                               |
-| 5.2 | Support page                               | BUILD | Not started                               |
-| X.1 | Privacy-friendly analytics                 | BUILD | Optional                                  |
+| ID  | Chunk                                      | Type  | Status                                |
+| --- | ------------------------------------------ | ----- | ------------------------------------- |
+| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit              |
+| 1.1 | Set up Kit                                 | HUMAN | Done (forms 10115999, 10116218)       |
+| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval |
+| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Live; needs one real test per form    |
+| 2.1 | Port the site to Astro (content in files)  | BUILD | Done                                  |
+| 2.2 | Set up Sanity and the content model        | HUMAN | Done (project `raurlt47`)             |
+| 2.3 | Read content from Sanity                   | BUILD | Done on `sanity` branch               |
+| 2.4 | Rebuild the site when content is published | BUILD | Needs the Cloudflare deploy hook URL  |
+| 2.5 | Switch production to the Astro site        | BUILD | Done: live 2026-10-29                 |
+| 2.6 | Editor guide for the non-technical editor  | BUILD | Done (rewritten for Sanity)           |
+| 3.1 | Set up Luma                                | HUMAN | Not started                           |
+| 3.2 | "Find a Gathering" page                    | BUILD | Not started                           |
+| 3.3 | Host onboarding guide                      | HUMAN | Not started                           |
+| 4.1 | Resources section                          | BUILD | Not started                           |
+| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                           |
+| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                           |
+| 5.1 | Choose donation and merch providers        | HUMAN | Not started                           |
+| 5.2 | Support page                               | BUILD | Not started                           |
+| X.1 | Privacy-friendly analytics                 | BUILD | Optional                              |
 
 **Order:** Phase 0 → 1 → 2. After that, Phases 3, 4 and 5 can run in any order or in
 parallel, each starting when its trigger is met.
@@ -333,7 +333,8 @@ tests, lint and preview pass.
      replaced by Luma in 3.2.
    - `page` (repeatable): title, URL slug, rich text. Used for the privacy policy and
      later pages.
-4. The founder and their partner both get **admin** access (decided 2026-10-29).
+4. The founder and their partner both get **admin** access (decided 2026-10-29). The
+   free plan only offers Administrator and Viewer roles, so this fits.
 
 **Done when:** the project exists, both people can log in, and the content model is
 agreed.
@@ -355,6 +356,25 @@ agreed.
 **Done when:** editing a field in Sanity and rebuilding changes the site, nothing in
 the page code is hard-coded copy, and an empty required field produces a clear error.
 
+**Status (2026-10-29):** built on the `sanity` branch.
+
+- **Studio:** `studio/` is published at https://wheregraceabounds.sanity.studio. It
+  shows Homepage and Site settings as single documents (they can't be duplicated or
+  deleted), plus Text pages. The Homepage has one tab per section, and every field
+  has a plain-English label and hint.
+- **Content:** migrated from the old YAML and Markdown files into project `raurlt47`,
+  dataset `production`. The YAML files, the migration script and the `yaml` package
+  are now removed.
+- **Site:** fetches published content at build time through the live API, not the
+  CDN, so a build started by a publish sees the change. The same validation as
+  before still applies.
+- **Images:** the hero photo is downloaded from `cdn.sanity.io` at build time and
+  self-hosted.
+- **Text pages:** `/privacy` is now a Sanity Text page, rendered by
+  `src/lib/portable-text.ts`.
+- **Checks:** a build from the real project matched the live site word for word,
+  apart from "Last updated" now showing the full date. All 36 browser checks passed.
+
 ### 2.4 Rebuild the site when content is published · `BUILD`
 
 **Depends on:** 2.3.
@@ -370,6 +390,12 @@ Because the site is static, publishing in Sanity has to trigger a rebuild.
 
 **Done when:** publishing a change in Sanity puts it on the live site within a few
 minutes, with no git push.
+
+**Status:** waiting on step 1. In Cloudflare: **Workers & Pages →
+wheregraceaboundsv1 → Settings → Builds → Deploy Hooks → Create**, for branch
+`main`. Then create the Sanity webhook at **sanity.io/manage → project → API →
+Webhooks**: URL = the deploy hook, dataset `production`, trigger on create, update
+and delete, HTTP method POST. Leave drafts unticked.
 
 ### 2.5 Switch production to the Astro site · `BUILD` (founder approves)
 
@@ -604,6 +630,10 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-10-29 | RSVP and host forms require email; WhatsApp or phone is optional                                                                   | The mailing list tool stores people by email address                                                                |
 | 2026-10-29 | A failed submission offers a pre-filled email to the inbox                                                                         | No submission is ever silently lost                                                                                 |
 | 2026-10-29 | **All forms go to Kit** (one tool): Mailing list form with confirmation email, plus a Gatherings & hosting form that auto-confirms | Chosen by the founder over MailerLite; free plan allows 10,000 subscribers (MailerLite: 250), though only one login |
+| 2026-10-29 | Sanity Studio is hosted by Sanity (`wheregraceabounds.sanity.studio`), not built into the site                                     | Keeps React and Sanity out of the website; free hosting                                                             |
+| 2026-10-29 | The site fetches Sanity content at build time with plain `fetch`, no Sanity client package                                         | Fewer dependencies; visitors never contact Sanity                                                                   |
+| 2026-10-29 | The hero photo is downloaded from Sanity at build time and self-hosted                                                             | Keeps the "no third-party requests" privacy promise                                                                 |
+| 2026-10-29 | Both editors are Sanity Administrators (free plan)                                                                                 | The free plan has only Administrator and Viewer roles                                                               |
 
 ## Open questions
 

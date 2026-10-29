@@ -1,81 +1,91 @@
 # Editing the website
 
 This guide is for changing the words, photos and links on the Where Grace Abounds
-website. You don't need any technical knowledge. Everything happens on the GitHub
-website, in your browser.
+website. You don't need any technical knowledge. Everything happens in your browser.
 
-> **Good to know:** saving a change publishes it to the live site within a couple of
-> minutes. If you make a typo that would break the page, the site **won't update**
-> and the old version stays up. Nothing breaks for visitors.
+> **Good to know:** when you press **Publish**, the live site updates within a couple
+> of minutes. If something is missing or wrong, the editor tells you before you can
+> publish, and the live site stays as it was.
 
 ---
 
-## Before you start
+## Logging in
 
-You need a GitHub account with access to the website's repository. Ask the site
-owner to invite you if you don't have one.
-
-The repository is at **<https://github.com/desiregasagara/wheregraceaboundsv1>**.
+Go to **<https://wheregraceabounds.sanity.studio>** and log in with the Google account
+or email address you were invited with. If you haven't been invited yet, ask the
+site owner. You can bookmark the page, and it works on a phone too.
 
 ---
 
 ## Where everything is
 
-| To change…                                                                     | Open this file                  |
-| ------------------------------------------------------------------------------ | ------------------------------- |
-| Any text on the homepage, the next gathering's date, seats left, button labels | `src/content/home.yaml`         |
-| Social media links, the contact email, the footer text                         | `src/content/site.yaml`         |
-| The privacy policy                                                             | `src/pages/privacy.md`          |
-| Photos                                                                         | the `src/content/images` folder |
+The menu on the left has three items:
 
-The text in `home.yaml` runs in the same order as the page, from top to bottom, and
-each part has a note above it explaining what it is.
+| To change…                                                                   | Open              |
+| ---------------------------------------------------------------------------- | ----------------- |
+| Any text on the homepage, the next gathering, seats left, the photo, buttons | **Homepage**      |
+| Social media links, the contact email, the footer text                       | **Site settings** |
+| The privacy policy, or any other text page                                   | **Text pages**    |
+
+**Homepage** is split into tabs along the top: Next gathering, Top of page, Three
+columns, The evening, RSVP, Hosting, Form messages, Menu, and Search & sharing. Each
+box has a short note underneath saying what it's for.
 
 ---
 
-## Changing text
+## Making a change
 
-1. Go to the repository, open the `src` folder, then `content`, then `home.yaml`.
-2. Click the **pencil icon** (✏️, "Edit this file") near the top right.
-3. Find the text you want to change and type over it.
-4. Click **Commit changes…** (the green button), write a short note such as "Update
-   next gathering date", and click **Commit changes** again.
+1. Open the item, for example **Homepage**.
+2. Click the tab you need, then click into a box and type.
+3. When you're happy, press the green **Publish** button at the bottom right.
 
-The live site updates within a couple of minutes.
+That's it. The live site updates within a couple of minutes.
 
-### The rules for these files
-
-These files use a simple format called YAML. Three rules cover almost everything:
-
-1. **Change only the text after the colon.** In `heading: The rhythm of an evening`,
-   leave `heading:` alone and change `The rhythm of an evening`.
-2. **Keep the spaces at the start of each line exactly as they are.** They show which
-   section a line belongs to.
-3. **If your text contains a colon (`:`), or starts with a quote mark, put the whole
-   text in double quotes**, like this:
-   `intro: "You don't need a show-home: just a kettle."`
+- **Changes are saved as you type**, but visitors only see them once you press
+  **Publish**. You can close the page and come back later, and your unpublished
+  changes will still be there.
+- **To undo**, use **Discard changes** next to Publish (before publishing), or open
+  the **History** (the clock icon at the top right) to go back to an earlier version.
+- **Red boxes** mean something required is empty or invalid. Fix it, and Publish
+  will work again.
 
 ### Before each gathering
 
-Update the `nextGathering` section near the top of `home.yaml`:
+Open **Homepage → Next gathering** and update the **Date**, **Time**, **Seats left**
+and **Total seats**. As RSVPs come in (see
+[Seeing RSVPs and sign-ups](#seeing-rsvps-and-sign-ups)), lower **Seats left** and
+publish. The RSVP button and the email subjects update by themselves.
 
-```yaml
-nextGathering:
-  date: Friday, October 9
-  time: 7:30 PM
-  seatsLeft: 4
-  seatsTotal: 18
-```
+### Lists (columns, steps of the evening, host roles)
 
-As RSVPs come in (see [Seeing RSVPs and sign-ups](#seeing-rsvps-and-sign-ups)), lower `seatsLeft`. It must be a plain number, with no
-words. The RSVP button and the email subjects update by themselves.
+- **To add one**, click **Add item** under the list.
+- **To reorder**, drag an item by the dotted handle on its left.
+- **To remove one**, click the **⋯** menu on the item and choose **Remove**.
 
-### Adding or removing a list item
+---
 
-Some sections are lists, such as the three pillars, the steps of the evening and the
-host roles. Each item starts with `- `. To add one, copy an existing item, including
-its `- ` line and the indented lines under it, paste it below, and edit the text. To
-remove one, delete the whole item.
+## Changing the photo
+
+1. Open **Homepage → Top of page**.
+2. Under **Photo**, click the **⋯** menu, choose **Replace** (or **Upload**), and pick a
+   new photo. JPG or PNG, ideally at least 1600 pixels wide. The site makes smaller
+   copies for phones automatically.
+3. Update **Photo description** to describe the new photo in a sentence, for people
+   who use screen readers.
+4. Publish.
+
+---
+
+## Editing the privacy policy (and other text pages)
+
+Open **Text pages → Privacy policy**. The **Text** box works like a simple word
+processor. Use the toolbar for **headings**, **bullet lists**, **bold**, _italic_ and
+**links**. Update **Last updated** whenever you change the page, then publish.
+
+You can add a new text page with the **+** button next to **Text pages**. Its
+**Web address** sets where it appears, for example `about` for
+wheregraceabounds.com/about. Tell the site owner if you'd like it linked from the
+menu or footer.
 
 ---
 
@@ -102,37 +112,12 @@ website offers that if a form ever fails to send, so check the inbox too.
 
 ---
 
-## Changing a photo
-
-1. Open `src/content/images` and click **Add file → Upload files**. Upload the new
-   photo. JPG or PNG, ideally at least 1600 pixels wide. The site makes smaller
-   copies for phones automatically.
-2. Commit the upload.
-3. Open `home.yaml` and change the image line to the new file name, keeping the
-   `./images/` at the start:
-   `image: ./images/your-new-photo.jpg`
-4. Update `imageAlt` to describe the new photo in a sentence, for people who use
-   screen readers.
-
----
-
-## Editing the privacy policy
-
-Open `src/pages/privacy.md`. Write normally. A line starting with `## ` is a heading,
-a line starting with `- ` is a bullet point, and `**bold**` makes text bold. Update
-the `updated:` date at the top whenever you change something.
-
----
-
 ## If the site didn't update
 
-If a few minutes pass and your change isn't live, the most likely cause is a typo
-that broke the file's format: usually a missing space at the start of a line, or a
-colon in text that isn't wrapped in quotes.
+If a few minutes pass after publishing and the change isn't live:
 
-1. Go back to the file on GitHub. Next to your change there's a small **red ✗**.
-   Click it, then **Details**, to see the error. It names the line or field that's
-   wrong.
-2. Fix it and commit again.
-3. If you're stuck, contact the site owner. The live site is fine in the meantime: it
-   keeps showing the last version that worked.
+1. Refresh the website page. Your browser may be showing an older copy.
+2. Check you pressed **Publish**. If the button is still green and active, the change
+   isn't published yet.
+3. If it still hasn't updated, contact the site owner. The live site is fine in the
+   meantime: it keeps showing the last version that worked.

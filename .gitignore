@@ -23,5 +23,3 @@ dist-ssr
 .idea
 .DS_Store
 
-# Generated Sanity import file (scripts/export-to-sanity.mjs)
-scripts/out

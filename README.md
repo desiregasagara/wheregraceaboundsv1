@@ -14,8 +14,9 @@ submissions are stored in **Kit**.
 > and `bun run preview` before pushing, and use a separate branch for work in
 > progress. See [Deployment](#deployment-cloudflare).
 
-**Editing words, images or links?** You don't need to read the rest of this file. See
-[docs/EDITING.md](docs/EDITING.md).
+**Editing words, images or links?** Log in to the editor at
+<https://wheregraceabounds.sanity.studio>. You don't need to read the rest of this file;
+see [docs/EDITING.md](docs/EDITING.md).
 
 ---
 
@@ -52,6 +53,7 @@ Edit a file and the browser updates on its own.
 | [Astro](https://astro.build)                         | Builds the site into plain HTML files. There's no server to run or maintain.       |
 | [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written in the markup. |
 | [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the built files. `wrangler` is Cloudflare's command-line tool.               |
+| [Sanity](https://www.sanity.io)                      | Where all the site's words, links and photos are edited (the "Studio").            |
 | [Kit](https://kit.com)                               | Stores every form submission and sends the mailing list emails.                    |
 | TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.         |
 
@@ -65,14 +67,15 @@ Google. They're set up in `astro.config.mjs`.
 
 ```text
 .
+├── studio/                  ← THE EDITOR (Sanity Studio), published at
+│   │                          https://wheregraceabounds.sanity.studio
+│   ├── schemaTypes/         ← The fields editors see: homePage, siteSettings, page.
+│   ├── sanity.config.ts     ← Editor menu (Homepage, Site settings, Text pages).
+│   └── sanity.cli.ts        ← Where the editor is published.
 ├── src/
-│   ├── content/             ← ALL WORDS, LINKS AND IMAGES. Editors work here.
-│   │   ├── home.yaml        ← Every piece of text on the homepage, top to bottom.
-│   │   ├── site.yaml        ← Site name, contact email, social links, footer.
-│   │   └── images/          ← Images used by the content files.
 │   ├── pages/
 │   │   ├── index.astro      ← The homepage: puts the sections in order.
-│   │   ├── privacy.md       ← The privacy policy, in plain Markdown.
+│   │   ├── [slug].astro     ← One page per Sanity "Text page" (e.g. /privacy).
 │   │   └── 404.astro        ← "Page not found".
 │   ├── components/          ← One file per homepage section (Hero, Rsvp, Footer, ...).
 │   ├── layouts/
@@ -80,38 +83,67 @@ Google. They're set up in `astro.config.mjs`.
 │   │   └── Prose.astro      ← Layout for text pages like the privacy policy.
 │   ├── scripts/forms.ts     ← Browser code: form sending, success/error states, host panel.
 │   ├── lib/
+│   │   ├── sanity.ts        ← Reads published content from Sanity at build time.
+│   │   ├── portable-text.ts ← Turns Sanity rich text into HTML.
 │   │   └── kit.ts           ← Sends forms to Kit. The two form addresses go here.
-│   ├── content.config.ts    ← The shape every content file must have (checked on build).
+│   ├── content.config.ts    ← Loads content from Sanity and checks every field.
 │   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
 │   └── test/                ← Tests.
 ├── public/                  ← Files served as-is (favicon.png, robots.txt).
 ├── docs/
 │   ├── EDITING.md           ← Guide for non-technical editors.
 │   └── ROADMAP.md           ← Planned work, in chunks.
-├── astro.config.mjs         ← Build settings and fonts.
+├── sanity.project.json      ← Sanity project ID, dataset and Studio address (shared).
+├── astro.config.mjs         ← Build settings, fonts and allowed image hosts.
 ├── wrangler.jsonc           ← Cloudflare settings.
 └── tsconfig.json / eslint.config.js / vitest.config.ts / bunfig.toml
 ```
 
 ### How a page is put together
 
-1. `src/content.config.ts` loads `home.yaml` and `site.yaml` and checks every field.
-   A missing field, an empty heading or a malformed URL **stops the build** with a
-   message naming the field, so a typo can't reach the live site.
-2. `src/pages/index.astro` reads the content and passes each section's part to its
-   component in `src/components/`.
-3. The components only handle layout. **No visible text is written in them**: it all
-   comes from the content files, so editors never need to open a `.astro` file.
-4. The interactive parts (sending forms, the waitlist toggle, the host panel) are
+1. Editors change content in the **Studio** and press **Publish**. A Sanity webhook
+   then starts a Cloudflare build (see [Deployment](#deployment-cloudflare)).
+2. During the build, `src/content.config.ts` fetches the published **Homepage**,
+   **Site settings** and **Text pages** from Sanity (`src/lib/sanity.ts`) and checks
+   every field. A missing field or malformed URL **stops the build** with a message
+   naming the field, and the live site keeps its previous version.
+3. `src/pages/index.astro` passes each section's content to its component in
+   `src/components/`. The components only handle layout. **No visible text is
+   written in them.**
+4. The hero photo is downloaded from Sanity's image CDN at build time and served,
+   resized, from this site, so visitors never contact Sanity.
+5. The interactive parts (sending forms, the waitlist toggle, the host panel) are
    plain TypeScript in `src/scripts/forms.ts`. No front-end framework is involved.
+
+### Working on the Studio
+
+The Studio is its own small app with its own packages. It uses npm, not Bun:
+
+```sh
+cd studio
+npm install
+npm run dev       # run the editor locally at http://localhost:3333
+npm run deploy    # publish changes to https://wheregraceabounds.sanity.studio
+```
+
+You need to be logged in (`npx sanity login`) and a member of the Sanity project
+`raurlt47`. Changes to `studio/` only reach editors after `npm run deploy`. Pushing to
+`main` doesn't deploy the Studio.
 
 ### Common developer tasks
 
-- **Add a homepage section:** add its text to `home.yaml`, add the fields to the
-  `home` schema in `src/content.config.ts`, create a component in
-  `src/components/`, and add it to `src/pages/index.astro`.
-- **Add a text page:** create `src/pages/<name>.md` with the same frontmatter as
-  `privacy.md`. It's published at `/<name>`.
+- **Add a field or homepage section:**
+  1. Add the field to `studio/schemaTypes/homePage.ts` and run `npm run deploy` in
+     `studio/`.
+  2. Fill it in and publish it in the Studio.
+  3. Add it to the `home` schema in `src/content.config.ts`, and use it in a
+     component.
+
+  Do it in that order, because the site's build fails if a required field isn't
+  published yet.
+
+- **Add a text page:** no code needed. Create it under **Text pages** in the Studio,
+  and it's published at `/<web address>`.
 - **Change colours:** the `:root { ... }` block in `src/styles.css`. `--primary` is the
   green and `--background` the beige.
 - **Change fonts:** the `fonts` list in `astro.config.mjs`, plus the `--font-serif`,
@@ -156,6 +188,8 @@ serves static files. It's connected to this GitHub repository.
 
 - **Every push to `main` builds and deploys to production.** There is no staging step,
   so anything merged into `main` goes live within a minute or two.
+- **Every Publish in the Studio also rebuilds the site.** A Sanity webhook calls a
+  Cloudflare deploy hook, so content changes go live within a couple of minutes.
 - To work on something without publishing it, use another branch and merge it into
   `main` when it's ready.
 - Build progress, logs and rollbacks are under **Workers & Pages → (this worker) →

@@ -15,7 +15,6 @@ export default defineConfig(
       "studio/node_modules",
       "studio/dist",
       "studio/.sanity",
-      "scripts/out",
     ],
   },
   {
