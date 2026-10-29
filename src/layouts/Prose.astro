@@ -1,14 +1,17 @@
 ---
-// Layout for simple text pages written in Markdown (e.g. src/pages/privacy.md).
+// Layout for simple text pages, such as the privacy policy (src/pages/[slug].astro).
 import Footer from "../components/Footer.astro";
 import Logo from "../components/Logo.astro";
 import Base from "./Base.astro";
 
 interface Props {
-  frontmatter: { title: string; description?: string; updated?: string };
+  title: string;
+  description?: string;
+  /** Shown as "Last updated …". */
+  updated?: string;
 }
 
-const { title, description, updated } = Astro.props.frontmatter;
+const { title, description, updated } = Astro.props;
 ---
 
 <Base

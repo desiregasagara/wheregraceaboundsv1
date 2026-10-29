@@ -1,0 +1,23 @@
+---
+// One page per published Sanity text page (e.g. /privacy), edited under
+// "Text pages" in the Studio.
+import { getCollection, type CollectionEntry } from "astro:content";
+import Prose from "../layouts/Prose.astro";
+import { portableTextToHtml, type Block } from "../lib/portable-text";
+
+export async function getStaticPaths() {
+  const pages = await getCollection("pages");
+  return pages.map((page) => ({ params: { slug: page.id }, props: { page } }));
+}
+
+const { page } = Astro.props as { page: CollectionEntry<"pages"> };
+const { title, description, updated, body } = page.data;
+const updatedLabel = new Date(`${updated}T00:00:00Z`).toLocaleDateString(
+  "en-GB",
+  { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" },
+);
+---
+
+<Prose title={title} description={description} updated={updatedLabel}>
+  <Fragment set:html={portableTextToHtml(body as Block[])} />
+</Prose>

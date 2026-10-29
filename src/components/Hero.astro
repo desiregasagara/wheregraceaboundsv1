@@ -9,7 +9,9 @@ const { hero } = Astro.props;
 
 <section class="mx-auto max-w-5xl px-6 pb-24 pt-10 text-center md:pt-16">
   <Image
-    src={hero.image}
+    src={hero.image.url}
+    width={hero.image.width}
+    height={hero.image.height}
     alt={hero.imageAlt}
     widths={[640, 960, 1280, 1600]}
     sizes="(min-width: 56rem) 56rem, 100vw"

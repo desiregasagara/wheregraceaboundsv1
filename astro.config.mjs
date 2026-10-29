@@ -33,6 +33,16 @@ export default defineConfig({
       fallbacks: ["system-ui", "sans-serif"],
     },
   ],
+  image: {
+    // Photos uploaded in Sanity are downloaded at build time and served, resized,
+    // from this site. SANITY_API_URL is only set by tests (see src/lib/sanity.ts).
+    domains: [
+      "cdn.sanity.io",
+      ...(process.env.SANITY_API_URL
+        ? [new URL(process.env.SANITY_API_URL).hostname]
+        : []),
+    ],
+  },
   vite: {
     plugins: [tailwindcss()],
   },

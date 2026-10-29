@@ -1,0 +1,20 @@
+{
+  "name": "where-grace-abounds-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "sanity dev",
+    "build": "sanity build",
+    "deploy": "sanity deploy",
+    "import-content": "sanity dataset import ../scripts/out/content.ndjson production --replace"
+  },
+  "dependencies": {
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
+    "sanity": "^6.20.0",
+    "styled-components": "^6.6.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

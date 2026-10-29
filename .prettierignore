@@ -1,3 +1,7 @@
 dist
 .astro
 bun.lock
+studio/dist
+studio/.sanity
+studio/package-lock.json
+scripts/out

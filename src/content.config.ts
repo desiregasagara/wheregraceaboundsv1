@@ -1,19 +1,59 @@
-// Shapes of the editable content in src/content/. If a content file is missing a
-// field or has the wrong kind of value, `astro build` stops with an error naming
-// the field, so a typo can't reach the live site.
+// The site's content, loaded from Sanity (see studio/ for the editor) when the
+// site is built. Every field is checked here too: if something is missing or the
+// wrong kind of value, `astro build` stops with an error naming the field, and
+// the live site keeps its previous version.
 import { defineCollection } from "astro:content";
-import { file } from "astro/loaders";
+import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
-import { parse } from "yaml";
+import { sanityQuery } from "./lib/sanity";
 
 const text = z.string().trim().min(1);
 
-// Each content file holds a single entry, loaded under the id "main".
-const single = (path: string) =>
-  file(path, { parser: (raw) => ({ main: parse(raw) }) });
+/** Loads one Sanity document (by id) as the collection's single entry, "main". */
+const sanityDocument = (id: string, projection = "..."): Loader => ({
+  name: `sanity-${id}`,
+  load: async ({ store, parseData }) => {
+    const doc = await sanityQuery<Record<string, unknown> | null>(
+      `*[_id == "${id}"][0]{${projection}}`,
+    );
+    if (!doc) {
+      throw new Error(
+        `Sanity has no published "${id}" document. Open the Studio and publish it.`,
+      );
+    }
+    store.clear();
+    store.set({ id: "main", data: await parseData({ id: "main", data: doc }) });
+  },
+});
+
+/** Loads every published Sanity text page, keyed by its web address. */
+const sanityPages: Loader = {
+  name: "sanity-pages",
+  load: async ({ store, parseData }) => {
+    const pages = await sanityQuery<
+      Array<Record<string, unknown> & { slug: string }>
+    >(
+      `*[_type == "page" && defined(slug.current)]{title, "slug": slug.current, description, updated, body}`,
+    );
+    store.clear();
+    for (const page of pages) {
+      store.set({
+        id: page.slug,
+        data: await parseData({ id: page.slug, data: page }),
+      });
+    }
+  },
+};
+
+// The hero photo comes back as its CDN address plus size. Astro downloads it at
+// build time and serves resized copies from this site.
+const homeProjection = `...,
+  hero{..., "imageAlt": image.alt, "image": image.asset->{
+    url, "width": metadata.dimensions.width, "height": metadata.dimensions.height
+  }}`;
 
 const site = defineCollection({
-  loader: single("src/content/site.yaml"),
+  loader: sanityDocument("siteSettings"),
   schema: z.object({
     name: text,
     description: text,
@@ -35,90 +75,104 @@ const site = defineCollection({
 });
 
 const home = defineCollection({
-  loader: single("src/content/home.yaml"),
-  schema: ({ image }) =>
-    z.object({
-      seo: z.object({
-        title: text,
-        description: text,
-        shareTitle: text,
-        shareDescription: text,
-      }),
-      nextGathering: z.object({
-        date: text,
-        time: text,
-        seatsLeft: z.number().int().min(0),
-        seatsTotal: z.number().int().min(1),
-      }),
-      header: z.object({ eveningLink: text, hostLink: text, button: text }),
-      hero: z.object({
-        image: image(),
-        imageAlt: text,
-        heading: text,
-        headingEmphasis: text,
-        intro: text,
-        signupHeading: text,
-        signupText: text,
-        signupButton: text,
-        signupSmallPrint: text,
-        rsvpLink: text,
-        eveningLink: text,
-      }),
-      pillars: z.array(z.object({ title: text, text })).min(1),
-      evening: z.object({
-        eyebrow: text,
-        heading: text,
-        steps: z.array(z.object({ title: text, duration: text, text })).min(1),
-      }),
-      rsvp: z.object({
-        eyebrow: text,
-        location: text,
-        seatsLabel: text,
-        namePlaceholder: text,
-        emailPlaceholder: text,
-        phonePlaceholder: text,
-        waitlistLabel: text,
-        waitlistLabelEmphasis: text,
-        keepPostedLabel: text,
-        button: text,
-        waitlistButton: text,
-        doneHeading: text,
-        doneText: text,
-        waitlistDoneHeading: text,
-        waitlistDoneText: text,
-      }),
-      host: z.object({
-        eyebrow: text,
-        heading: text,
-        headingEmphasis: text,
-        intro: text,
-        roles: z.array(z.object({ title: text, shortName: text, text })).min(1),
-        button: text,
-      }),
-      hostPanel: z.object({
-        eyebrow: text,
-        heading: text,
-        namePlaceholder: text,
-        emailPlaceholder: text,
-        phonePlaceholder: text,
-        roleQuestion: text,
-        button: text,
-        doneHeading: text,
-        doneText: text,
-      }),
-      forms: z.object({
-        emailPlaceholder: text,
-        cityPlaceholder: text,
-        sending: text,
-        signupDoneHeading: text,
-        signupDone: text,
-        signupConfirm: z.string().trim().optional(),
-        error: text,
-        errorFallback: text,
-        privacyNote: text,
-        privacyLink: text,
-      }),
+  loader: sanityDocument("homePage", homeProjection),
+  schema: z.object({
+    seo: z.object({
+      title: text,
+      description: text,
+      shareTitle: text,
+      shareDescription: text,
     }),
+    nextGathering: z.object({
+      date: text,
+      time: text,
+      seatsLeft: z.number().int().min(0),
+      seatsTotal: z.number().int().min(1),
+    }),
+    header: z.object({ eveningLink: text, hostLink: text, button: text }),
+    hero: z.object({
+      image: z.object({
+        url: z.url(),
+        width: z.number(),
+        height: z.number(),
+      }),
+      imageAlt: text,
+      heading: text,
+      headingEmphasis: text,
+      intro: text,
+      signupHeading: text,
+      signupText: text,
+      signupButton: text,
+      signupSmallPrint: text,
+      rsvpLink: text,
+      eveningLink: text,
+    }),
+    pillars: z.array(z.object({ title: text, text })).min(1),
+    evening: z.object({
+      eyebrow: text,
+      heading: text,
+      steps: z.array(z.object({ title: text, duration: text, text })).min(1),
+    }),
+    rsvp: z.object({
+      eyebrow: text,
+      location: text,
+      seatsLabel: text,
+      namePlaceholder: text,
+      emailPlaceholder: text,
+      phonePlaceholder: text,
+      waitlistLabel: text,
+      waitlistLabelEmphasis: text,
+      keepPostedLabel: text,
+      button: text,
+      waitlistButton: text,
+      doneHeading: text,
+      doneText: text,
+      waitlistDoneHeading: text,
+      waitlistDoneText: text,
+    }),
+    host: z.object({
+      eyebrow: text,
+      heading: text,
+      headingEmphasis: text,
+      intro: text,
+      roles: z.array(z.object({ title: text, shortName: text, text })).min(1),
+      button: text,
+    }),
+    hostPanel: z.object({
+      eyebrow: text,
+      heading: text,
+      namePlaceholder: text,
+      emailPlaceholder: text,
+      phonePlaceholder: text,
+      roleQuestion: text,
+      button: text,
+      doneHeading: text,
+      doneText: text,
+    }),
+    forms: z.object({
+      emailPlaceholder: text,
+      cityPlaceholder: text,
+      sending: text,
+      signupDoneHeading: text,
+      signupDone: text,
+      signupConfirm: z.string().trim().nullish(),
+      error: text,
+      errorFallback: text,
+      privacyNote: text,
+      privacyLink: text,
+    }),
+  }),
 });
 
-export const collections = { site, home };
+const pages = defineCollection({
+  loader: sanityPages,
+  schema: z.object({
+    title: text,
+    slug: text,
+    description: text,
+    updated: z.string(),
+    body: z.array(z.looseObject({ _type: z.string() })),
+  }),
+});
+
+export const collections = { site, home, pages };
