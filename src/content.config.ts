@@ -103,7 +103,6 @@ const home = defineCollection({
       signupHeading: text,
       signupText: text,
       signupButton: text,
-      signupSmallPrint: text,
       rsvpLink: text,
       eveningLink: text,
     }),

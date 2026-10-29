@@ -8,14 +8,10 @@ interface Props {
   /** Where on the site this form sits, included in the sign-up email. */
   source: string;
   button: string;
-  /** Small print shown under the form, before the privacy note. */
-  note?: string;
-  /** Use on dark (ink) backgrounds. */
-  dark?: boolean;
   class?: string;
 }
 
-const { source, button, note, dark = false, class: className } = Astro.props;
+const { source, button, class: className } = Astro.props;
 const forms = (await getEntry("home", "main"))!.data.forms;
 ---
 
@@ -54,13 +50,4 @@ const forms = (await getEntry("home", "main"))!.data.forms;
     <p class="mt-3">{forms.signupDone}</p>
     {forms.signupConfirm && <p class="mt-2 text-sm">{forms.signupConfirm}</p>}
   </div>
-  <p
-    class:list={["mt-4 text-xs", dark ? "opacity-80" : "text-muted-foreground"]}
-  >
-    {note && <span class="block">{note}</span>}
-    {forms.privacyNote}{" "}
-    <a href="/privacy" class="underline underline-offset-2">
-      {forms.privacyLink}
-    </a>
-  </p>
 </div>
