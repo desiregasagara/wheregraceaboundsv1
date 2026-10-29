@@ -9,6 +9,7 @@ dist
 dist-ssr
 .output
 .wrangler
+.astro
 *.local
 
 # Env files

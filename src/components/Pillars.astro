@@ -1,0 +1,22 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+type Props = { pillars: CollectionEntry<"home">["data"]["pillars"] };
+const { pillars } = Astro.props;
+---
+
+<section class="mx-auto max-w-6xl px-6">
+  <div class="grid border-y border-border md:grid-cols-3">
+    {pillars.map((pillar, i) => (
+      <div
+        class:list={[
+          "px-2 py-14 md:px-10",
+          i > 0 && "border-t border-border md:border-t-0 md:border-l",
+        ]}
+      >
+        <h3 class="text-3xl">{pillar.title}</h3>
+        <p class="mt-4 text-muted-foreground">{pillar.text}</p>
+      </div>
+    ))}
+  </div>
+</section>

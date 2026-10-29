@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { sendForm } from "@/lib/send-form";
+import { sendForm } from "../lib/send-form";
 
 // Stub fetch so tests never send a real email.
 function mockFetch(status: number, body: unknown) {

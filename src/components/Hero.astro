@@ -1,0 +1,48 @@
+---
+import { Image } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import SignupForm from "./SignupForm.astro";
+
+type Props = { hero: CollectionEntry<"home">["data"]["hero"] };
+const { hero } = Astro.props;
+---
+
+<section class="mx-auto max-w-5xl px-6 pb-24 pt-10 text-center md:pt-16">
+  <Image
+    src={hero.image}
+    alt={hero.imageAlt}
+    widths={[640, 960, 1280, 1600]}
+    sizes="(min-width: 56rem) 56rem, 100vw"
+    loading="eager"
+    fetchpriority="high"
+    class="mx-auto w-full max-w-4xl border border-border object-cover"
+  />
+  <div class="mx-auto mt-14 max-w-3xl">
+    <h1 class="text-6xl md:text-8xl">
+      {hero.heading} <em class="text-primary">{hero.headingEmphasis}</em>
+    </h1>
+    <p class="mx-auto mt-8 max-w-xl text-lg text-muted-foreground">
+      {hero.intro}
+    </p>
+  </div>
+
+  <div id="join" class="mx-auto mt-14 max-w-2xl scroll-mt-28">
+    <h2 class="text-4xl md:text-5xl">{hero.signupHeading}</h2>
+    <p class="mx-auto mt-4 max-w-md text-muted-foreground">{hero.signupText}</p>
+    <SignupForm
+      source="Homepage hero"
+      button={hero.signupButton}
+      note={hero.signupSmallPrint}
+      class="mt-8"
+    />
+  </div>
+
+  <div class="mt-12 flex flex-col items-center justify-center gap-4 text-sm sm:flex-row sm:gap-10">
+    <a href="#rsvp" class="underline underline-offset-4">
+      {hero.rsvpLink}
+    </a>
+    <a href="#evening" class="underline underline-offset-4">
+      {hero.eveningLink}
+    </a>
+  </div>
+</section>

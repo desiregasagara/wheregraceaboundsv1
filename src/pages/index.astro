@@ -1,0 +1,48 @@
+---
+import { getEntry } from "astro:content";
+import Evening from "../components/Evening.astro";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import Hero from "../components/Hero.astro";
+import Host from "../components/Host.astro";
+import HostPanel from "../components/HostPanel.astro";
+import Pillars from "../components/Pillars.astro";
+import Rsvp from "../components/Rsvp.astro";
+import Base from "../layouts/Base.astro";
+
+// All copy, links and images come from src/content/home.yaml.
+const home = (await getEntry("home", "main"))!.data;
+---
+
+<Base
+  title={home.seo.title}
+  description={home.seo.description}
+  shareTitle={home.seo.shareTitle}
+  shareDescription={home.seo.shareDescription}
+>
+  <div id="top" class="min-h-screen">
+    <Header header={home.header} />
+    <main>
+      <Hero hero={home.hero} />
+      <Pillars pillars={home.pillars} />
+      <Evening evening={home.evening} />
+      <Rsvp
+        rsvp={home.rsvp}
+        nextGathering={home.nextGathering}
+        forms={home.forms}
+      />
+      <Host host={home.host} />
+    </main>
+    <Footer full />
+    <HostPanel
+      panel={home.hostPanel}
+      roles={home.host.roles}
+      forms={home.forms}
+    />
+  </div>
+</Base>
+
+<script>
+  import { init } from "../scripts/forms";
+  init();
+</script>

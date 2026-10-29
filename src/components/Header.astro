@@ -1,0 +1,24 @@
+---
+import type { CollectionEntry } from "astro:content";
+import Logo from "./Logo.astro";
+
+type Props = { header: CollectionEntry<"home">["data"]["header"] };
+const { header } = Astro.props;
+---
+
+<header class="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
+  <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+    <Logo />
+    <nav class="flex items-center gap-6 text-sm md:gap-10">
+      <a href="#evening" class="hidden hover:underline sm:inline">
+        {header.eveningLink}
+      </a>
+      <a href="#host" class="hidden hover:underline sm:inline">
+        {header.hostLink}
+      </a>
+      <a href="#join" class="btn-primary !px-4 !py-2.5 !text-[0.7rem]">
+        {header.button}
+      </a>
+    </nav>
+  </div>
+</header>

@@ -1,0 +1,65 @@
+---
+// Mailing list sign-up (email + city). Submission is handled by src/scripts/forms.ts.
+import { getEntry } from "astro:content";
+import Honeypot from "./Honeypot.astro";
+
+interface Props {
+  /** Where on the site this form sits, included in the sign-up email. */
+  source: string;
+  button: string;
+  /** Small print shown under the form, before the privacy note. */
+  note?: string;
+  /** Use on dark (ink) backgrounds. */
+  dark?: boolean;
+  class?: string;
+}
+
+const { source, button, note, dark = false, class: className } = Astro.props;
+const forms = (await getEntry("home", "main"))!.data.forms;
+---
+
+<div data-form-wrap class={className}>
+  <form
+    data-form="signup"
+    data-source={source}
+    data-sending-label={forms.sending}
+    class="grid gap-4 text-left sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+  >
+    <Honeypot />
+    <input
+      required
+      type="email"
+      name="email"
+      autocomplete="email"
+      class="field"
+      placeholder={forms.emailPlaceholder}
+      aria-label="Email"
+    />
+    <input
+      required
+      name="city"
+      autocomplete="address-level2"
+      class="field"
+      placeholder={forms.cityPlaceholder}
+      aria-label="City"
+    />
+    <button type="submit" class="btn-primary disabled:opacity-60">
+      {button}
+    </button>
+    <p data-error hidden role="alert" class="text-sm sm:col-span-3">
+      {forms.error}
+    </p>
+  </form>
+  <p data-done hidden role="status" class="font-serif text-2xl italic">
+    {forms.signupDone}
+  </p>
+  <p
+    class:list={["mt-4 text-xs", dark ? "opacity-80" : "text-muted-foreground"]}
+  >
+    {note && <span class="block">{note}</span>}
+    {forms.privacyNote}{" "}
+    <a href="/privacy" class="underline underline-offset-2">
+      {forms.privacyLink}
+    </a>
+  </p>
+</div>

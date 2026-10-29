@@ -1,0 +1,11 @@
+// Cloudflare configuration, read by `npx wrangler deploy` (production) and
+// `bun run preview` (local). The site is plain static files built into dist/.
+{
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "desiregasagara-wheregraceaboundsv1",
+  "compatibility_date": "2026-10-28",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+  },
+}

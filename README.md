@@ -3,22 +3,25 @@
 The website for **Where Grace Abounds**: small worship gatherings of 10–20 people,
 held in living rooms around the world.
 
-It's a single landing page. It introduces the idea, walks through the rhythm of an
-evening, lets visitors reserve a seat at the next gathering, and invites people to
-host a room. Form submissions are emailed to **wgaworshipnights@gmail.com**.
+It's a single landing page, plus a privacy policy. It introduces the idea, walks
+through the rhythm of an evening, invites visitors to join the mailing list, lets
+them reserve a seat at the next gathering, and asks people to host a room. Form
+submissions are emailed to **wgaworshipnights@gmail.com**.
 
 > [!WARNING]
 > **Pushing to `main` deploys to the live site.** The site runs on Cloudflare, which
 > rebuilds and publishes it automatically on every push to `main`. Run `bun run test`
-> and `bun run build` before pushing, and use a separate branch for work in progress.
-> See [Deployment](#deployment-cloudflare).
+> and `bun run preview` before pushing, and use a separate branch for work in
+> progress. See [Deployment](#deployment-cloudflare).
+
+**Editing words, images or links?** You don't need to read the rest of this file. See
+[docs/EDITING.md](docs/EDITING.md).
 
 ---
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 20+ and [Bun](https://bun.sh). The lockfile is
-`bun.lock`, so Bun is the package manager of record. npm also works.
+You need [Node.js](https://nodejs.org) 22+ and [Bun](https://bun.sh).
 
 ```sh
 bun install       # install dependencies
@@ -32,8 +35,9 @@ Edit a file and the browser updates on its own.
 | Command              | What it does                                                    |
 | -------------------- | --------------------------------------------------------------- |
 | `bun run dev`        | Dev server with hot reload on port 8080                         |
-| `bun run build`      | Production build into `.output/`                                |
+| `bun run build`      | Build the site into `dist/`                                     |
 | `bun run preview`    | Build, then run it as Cloudflare does, at http://localhost:8787 |
+| `bun run check`      | Type-check everything, including `.astro` files                 |
 | `bun run test`       | Run the tests once (Vitest)                                     |
 | `bun run test:watch` | Re-run the tests on every change                                |
 | `bun run lint`       | Check code with ESLint                                          |
@@ -43,17 +47,17 @@ Edit a file and the browser updates on its own.
 
 ## The tech, in plain terms
 
-| Piece                                                | Role                                                                                           |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [React](https://react.dev)                           | The UI library: the page is built from React components.                                       |
-| [TanStack Start](https://tanstack.com/start)         | The framework around React. It renders pages on the server (good for SEO) and handles routing. |
-| [Vite](https://vite.dev)                             | The dev server and bundler. Configured in `vite.config.ts`.                                    |
-| [Nitro](https://nitro.build)                         | Packages the production build as a Cloudflare Worker.                                          |
-| [Cloudflare Workers](https://workers.cloudflare.com) | Where the site is hosted. `wrangler` is Cloudflare's command-line tool.                        |
-| [FormSubmit](https://formsubmit.co)                  | Free service that turns form submissions into emails. No account needed.                       |
-| [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written right in the markup.       |
-| [lucide-react](https://lucide.dev)                   | The icons (Instagram, YouTube, etc.).                                                          |
-| TypeScript                                           | JavaScript with types. Your editor will flag mistakes before you run anything.                 |
+| Piece                                                | Role                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [Astro](https://astro.build)                         | Builds the site into plain HTML files. There's no server to run or maintain.       |
+| [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written in the markup. |
+| [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the built files. `wrangler` is Cloudflare's command-line tool.               |
+| [FormSubmit](https://formsubmit.co)                  | Free service that turns form submissions into emails. No account needed.           |
+| TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.         |
+
+Fonts (Cormorant Garamond, Great Vibes, Plus Jakarta Sans) are downloaded from Google
+Fonts **at build time** and served from this site, so visitors' browsers never contact
+Google. They're set up in `astro.config.mjs`.
 
 ---
 
@@ -62,164 +66,90 @@ Edit a file and the browser updates on its own.
 ```text
 .
 ├── src/
-│   ├── routes/
-│   │   ├── index.tsx        ← THE WEBSITE. Every section of the homepage is here.
-│   │   ├── __root.tsx       ← The HTML shell around every page: <head>, fonts,
-│   │   │                      favicon, site-wide title, 404 page, error page.
-│   │   └── README.md        ← Cheat sheet for adding new pages.
-│   ├── assets/
-│   │   └── hero-bible.jpg   ← The hero image at the top of the page.
-│   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
+│   ├── content/             ← ALL WORDS, LINKS AND IMAGES. Editors work here.
+│   │   ├── home.yaml        ← Every piece of text on the homepage, top to bottom.
+│   │   ├── site.yaml        ← Site name, contact email, social links, footer.
+│   │   └── images/          ← Images used by the content files.
+│   ├── pages/
+│   │   ├── index.astro      ← The homepage: puts the sections in order.
+│   │   ├── privacy.md       ← The privacy policy, in plain Markdown.
+│   │   └── 404.astro        ← "Page not found".
+│   ├── components/          ← One file per homepage section (Hero, Rsvp, Footer, ...).
+│   ├── layouts/
+│   │   ├── Base.astro       ← <head>: title, share previews, fonts, favicon.
+│   │   └── Prose.astro      ← Layout for text pages like the privacy policy.
+│   ├── scripts/forms.ts     ← Browser code: form sending, success/error states, host panel.
 │   ├── lib/
-│   │   ├── send-form.ts     ← Emails form submissions via FormSubmit (see "Forms").
-│   │   ├── error-page.ts    ← The plain "This page didn't load" page shown if the server crashes.
-│   │   └── error-capture.ts ← Makes server errors in the logs readable (see "Error handling").
-│   ├── test/                ← Tests and test setup.
-│   ├── router.tsx           ← Creates the router. You rarely need to touch it.
-│   ├── server.ts            ← Server entry point: wraps every request with error handling.
-│   ├── start.ts             ← Server middleware: error handling + CSRF protection.
-│   └── routeTree.gen.ts     ← AUTO-GENERATED from src/routes/. Never edit by hand.
+│   │   ├── send-form.ts     ← Emails a form submission via FormSubmit.
+│   │   └── mailing-list.ts  ← Mailing list sign-ups (swap in MailerLite here later).
+│   ├── content.config.ts    ← The shape every content file must have (checked on build).
+│   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
+│   └── test/                ← Tests.
 ├── public/                  ← Files served as-is (favicon.png, robots.txt).
-├── vite.config.ts           ← Build configuration (including the Cloudflare target).
-├── vitest.config.ts         ← Test configuration.
-├── bunfig.toml              ← Bun settings (skips package versions less than 24h old).
-└── tsconfig.json / eslint.config.js
+├── docs/
+│   ├── EDITING.md           ← Guide for non-technical editors.
+│   └── ROADMAP.md           ← Planned work, in chunks.
+├── astro.config.mjs         ← Build settings and fonts.
+├── wrangler.jsonc           ← Cloudflare settings.
+└── tsconfig.json / eslint.config.js / vitest.config.ts / bunfig.toml
 ```
 
-**Most of the time you will only edit `src/routes/index.tsx` and `src/styles.css`.**
+### How a page is put together
 
----
+1. `src/content.config.ts` loads `home.yaml` and `site.yaml` and checks every field.
+   A missing field, an empty heading or a malformed URL **stops the build** with a
+   message naming the field, so a typo can't reach the live site.
+2. `src/pages/index.astro` reads the content and passes each section's part to its
+   component in `src/components/`.
+3. The components only handle layout. **No visible text is written in them**: it all
+   comes from the content files, so editors never need to open a `.astro` file.
+4. The interactive parts (sending forms, the waitlist toggle, the host panel) are
+   plain TypeScript in `src/scripts/forms.ts`. No front-end framework is involved.
 
-## Common edits
+### Common developer tasks
 
-### Text on the homepage
-
-Open [`src/routes/index.tsx`](src/routes/index.tsx). The repeating content is kept as
-plain lists near the top of the file, so you can change it without touching the layout:
-
-| List      | What it controls                                            |
-| --------- | ----------------------------------------------------------- |
-| `pillars` | The three columns under the hero ("Why Living Rooms?", ...) |
-| `rhythm`  | The four steps of "The rhythm of an evening"                |
-| `roles`   | The Host / Facilitator / Anchor cards                       |
-| `socials` | Footer links: Instagram, YouTube, Facebook, email           |
-
-Everything else is written inline in the `Index` component. It runs top to bottom in
-the same order as the page: header, hero, pillars, `#evening`, `#rsvp`, `#host`, footer,
-then the host sign-up side panel.
-
-### The next gathering's date and seat count
-
-Edit the `nextGathering` block near the top of `src/routes/index.tsx` before each
-gathering:
-
-```ts
-const nextGathering = {
-  date: "Friday, October 9",
-  time: "7:30 PM",
-  seatsLeft: 4,
-  seatsTotal: 18,
-};
-```
-
-The page and the RSVP email subject both read from it. The seat count doesn't update
-by itself as people RSVP, so lower `seatsLeft` by hand as replies come in.
-
-### Page title and social-share text
-
-- **Homepage:** the `head` block at the top of `src/routes/index.tsx`.
-- **Site-wide defaults** (used on any page that doesn't set its own): the `head` block in
-  `src/routes/__root.tsx`.
-
-### Colours and fonts
-
-- **Colours:** the `:root { ... }` block in `src/styles.css`. Change `--primary` (the
-  green) or `--background` (the beige) and the whole site follows.
-- **Fonts:** loaded from Google Fonts by the long URL in `src/routes/__root.tsx`, then
-  named in `--font-serif`, `--font-script` and `--font-sans` at the top of `src/styles.css`.
-  To change a font, update both places.
-
-### Images
-
-Put the file in `src/assets/` and import it like the hero image:
-
-```tsx
-import heroImg from "@/assets/hero-bible.jpg";
-// ...
-<img src={heroImg} alt="Describe the image" />;
-```
-
-(`@/` is shorthand for `src/`.) Files that need a fixed URL, like the favicon, go in
-`public/` instead.
-
-### Adding a new page
-
-Create a file in `src/routes/`. For example, `src/routes/about.tsx` becomes `/about`:
-
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/about")({
-  head: () => ({ meta: [{ title: "About — Where Grace Abounds" }] }),
-  component: About,
-});
-
-function About() {
-  return <main className="mx-auto max-w-3xl px-6 py-24">...</main>;
-}
-```
-
-The dev server updates `routeTree.gen.ts` for you. More URL patterns are listed in
-[`src/routes/README.md`](src/routes/README.md).
+- **Add a homepage section:** add its text to `home.yaml`, add the fields to the
+  `home` schema in `src/content.config.ts`, create a component in
+  `src/components/`, and add it to `src/pages/index.astro`.
+- **Add a text page:** create `src/pages/<name>.md` with the same frontmatter as
+  `privacy.md`. It's published at `/<name>`.
+- **Change colours:** the `:root { ... }` block in `src/styles.css`. `--primary` is the
+  green and `--background` the beige.
+- **Change fonts:** the `fonts` list in `astro.config.mjs`, plus the `--font-serif`,
+  `--font-script` and `--font-sans` lines at the top of `src/styles.css`.
 
 ---
 
 ## Forms
 
-The site has two forms: **Reserve a Seat** (which doubles as the waitlist) and the
-**host sign-up** panel, opened by "Express Interest in Hosting" or "Request the Gathering
-Playbook". Both are emailed to **wgaworshipnights@gmail.com** through
-[FormSubmit](https://formsubmit.co). The code is in
-[`src/lib/send-form.ts`](src/lib/send-form.ts).
+| Form                                                                         | Email subject                          | Fields                                             |
+| ---------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------- |
+| Mailing list ("Pull up a chair" in the hero, "Keep me posted" in the footer) | `Mailing list sign-up`                 | Email, City, Signed up from                        |
+| RSVP                                                                         | `RSVP: Friday, October 9, 7:30 PM`     | Name, Contact, Gathering, Waitlist, Keep me posted |
+| Waitlist (RSVP with "Room full?" ticked)                                     | `Waitlist: Friday, October 9, 7:30 PM` | Same as RSVP                                       |
+| Host interest (side panel)                                                   | `Hosting interest`                     | Name, Contact, Role                                |
 
-| Form     | Email subject                          | Fields                             |
-| -------- | -------------------------------------- | ---------------------------------- |
-| RSVP     | `RSVP: Friday, October 9, 7:30 PM`     | Name, Contact, Gathering, Waitlist |
-| Waitlist | `Waitlist: Friday, October 9, 7:30 PM` | Name, Contact, Gathering, Waitlist |
-| Host     | `Hosting interest`                     | Name, Contact, Role                |
+All of them are emailed to **wgaworshipnights@gmail.com** through
+[FormSubmit](https://formsubmit.co) (`src/lib/send-form.ts`).
 
-**One-time setup:** the first time someone submits a form, FormSubmit sends an
-"Activate form" email to wgaworshipnights@gmail.com. **No submissions are delivered
-until you click that link**, so submit a test yourself on the live site right after
-deploying. Check the spam folder if it doesn't arrive.
-
-**Optional:** after activating, FormSubmit gives you a random alias such as
-`https://formsubmit.co/ajax/a1b2c3...`. Paste it into `FORM_ENDPOINT` in
-`src/lib/send-form.ts` so the Gmail address no longer appears in the page source.
-
-A hidden "honeypot" field filters out most spam bots. If sending fails, the visitor sees
-a "please try again" message and their entries stay in the form.
-
----
-
-## Error handling (the "why are these files here?" section)
-
-`src/server.ts`, `src/start.ts`, `src/lib/error-capture.ts` and `src/lib/error-page.ts`
-work together so that a crash on the server:
-
-- shows visitors a friendly "This page didn't load" page instead of raw JSON, and
-- writes the **full** error (message, stack trace and cause) to your server logs. The
-  underlying web server (h3) normally strips this detail.
-
-`start.ts` also turns on CSRF protection for server functions. You can ignore all four
-files unless you are debugging a server error.
+- **One-time setup:** the first time anyone submits a form, FormSubmit sends an
+  "Activate form" email to that inbox. **Nothing is delivered until you click its
+  link.** Submit a test on the live site after deploying, and check spam.
+- **Optional:** after activating, FormSubmit offers a random alias. Paste it into
+  `FORM_ENDPOINT` in `src/lib/send-form.ts` to keep the Gmail address out of the page
+  source.
+- **Mailing list:** until MailerLite is set up (roadmap chunk 1.1), sign-ups arrive as
+  emails. Keep them, because they can be imported into MailerLite later. To switch,
+  change only the `subscribe()` function in `src/lib/mailing-list.ts`.
+- **Spam:** a hidden "honeypot" field catches most bots. If sending fails, the visitor
+  sees a "please try again" message and keeps what they typed.
 
 ---
 
 ## Deployment (Cloudflare)
 
-The site is a [Cloudflare Worker](https://developers.cloudflare.com/workers/) connected
-to this GitHub repository.
+The site is a [Cloudflare Worker](https://developers.cloudflare.com/workers/) that
+serves static files. It's connected to this GitHub repository.
 
 - **Every push to `main` builds and deploys to production.** There is no staging step,
   so anything merged into `main` goes live within a minute or two.
@@ -229,39 +159,39 @@ to this GitHub repository.
   Deployments** in the [Cloudflare dashboard](https://dash.cloudflare.com). To undo a
   bad deploy, roll back to the previous version there, then fix `main`.
 
-The Cloudflare target is set in `vite.config.ts` (`preset: "cloudflare-module"`).
-On each push, Cloudflare runs `bun run build`, then publishes the result with
-`npx wrangler deploy`. The build
-writes the Worker to `.output/`, along with a generated `.output/server/wrangler.json`
-that wrangler picks up, so there is no `wrangler.toml` to maintain. `wrangler` is run
-through `npx`, the same way Cloudflare runs it, so it isn't a project dependency.
+On each push, Cloudflare runs `bun run build`, which writes the site to `dist/`, and
+then publishes it with `npx wrangler deploy`, which reads `wrangler.jsonc`. The
+`name` in `wrangler.jsonc` must match the Worker's name in the Cloudflare dashboard.
+`wrangler` is run through `npx` (in package scripts, `npm exec --yes -- wrangler`),
+the same way Cloudflare runs it, so it isn't a project dependency.
 
 **Before you push:**
 
 ```sh
+bun run check     # no type errors
 bun run test      # tests pass
-bun run preview   # site works when run the same way Cloudflare runs it
+bun run preview   # the site works when run the way Cloudflare runs it
 ```
 
 ---
 
 ## Tests
 
-Tests live in `src/test/`:
+Tests live in `src/test/` and use a fake network, so running them never sends real
+emails.
 
-- `app-routing.test.tsx` checks that the homepage route exists.
-- `send-form.test.ts` checks that forms post the right data to FormSubmit. It uses a
-  fake network, so running tests never sends real emails.
+- `forms.test.ts` checks that each form sends the right subject and fields.
+- `send-form.test.ts` checks the FormSubmit request and its error handling.
 
-Add new tests there as `*.test.ts(x)` files.
+Add new tests there as `*.test.ts` files.
 
 ---
 
 ## Roadmap
 
-Planned work (mailing list, the Astro + Sanity rebuild, finding a gathering,
-resources, and the support page) is in [`docs/ROADMAP.md`](docs/ROADMAP.md), split into
-chunks that can each be picked up on their own.
+Planned work (the mailing list service, a CMS, finding a gathering, resources, and the
+support page) is in [`docs/ROADMAP.md`](docs/ROADMAP.md), split into chunks that can
+each be picked up on their own.
 
 ---
 

@@ -1,0 +1,107 @@
+---
+// RSVP / waitlist form for the next gathering. Submission is handled by
+// src/scripts/forms.ts.
+import type { CollectionEntry } from "astro:content";
+import Honeypot from "./Honeypot.astro";
+
+type Home = CollectionEntry<"home">["data"];
+type Props = Pick<Home, "rsvp" | "nextGathering" | "forms">;
+const { rsvp, nextGathering, forms } = Astro.props;
+
+const seatsLabel = rsvp.seatsLabel
+  .replace("{left}", String(nextGathering.seatsLeft))
+  .replace("{total}", String(nextGathering.seatsTotal));
+const button = rsvp.button.replace("{date}", nextGathering.date);
+---
+
+<section id="rsvp" class="scroll-mt-16 bg-ink text-ink-foreground">
+  <div class="mx-auto grid max-w-6xl gap-16 px-6 py-28 md:grid-cols-2">
+    <div>
+      <p class="eyebrow opacity-90">{rsvp.eyebrow}</p>
+      <h2 class="mt-6 text-5xl md:text-6xl">
+        {nextGathering.date}
+        <br />
+        <em>{nextGathering.time}</em>
+      </h2>
+      <p class="mt-6 opacity-90">{rsvp.location}</p>
+      <span class="eyebrow mt-8 inline-block rounded-full bg-primary px-4 py-1.5 text-primary-foreground">
+        {seatsLabel}
+      </span>
+    </div>
+    <div data-form-wrap>
+      <div
+        data-done="seat"
+        hidden
+        role="status"
+        class="border border-ink-foreground/40 p-10"
+      >
+        <h3 class="text-4xl">{rsvp.doneHeading}</h3>
+        <p class="mt-4 opacity-90">{rsvp.doneText}</p>
+      </div>
+      <div
+        data-done="waitlist"
+        hidden
+        role="status"
+        class="border border-ink-foreground/40 p-10"
+      >
+        <h3 class="text-4xl">{rsvp.waitlistDoneHeading}</h3>
+        <p class="mt-4 opacity-90">{rsvp.waitlistDoneText}</p>
+      </div>
+      <form
+        data-form="rsvp"
+        data-gathering={`${nextGathering.date}, ${nextGathering.time}`}
+        data-sending-label={forms.sending}
+        class="space-y-6"
+      >
+        <Honeypot />
+        <input
+          required
+          name="name"
+          autocomplete="name"
+          class="field"
+          placeholder={rsvp.namePlaceholder}
+          aria-label="Name"
+        />
+        <input
+          required
+          name="contact"
+          class="field"
+          placeholder={rsvp.contactPlaceholder}
+          aria-label="Email or WhatsApp"
+        />
+        <label class="flex cursor-pointer items-start gap-3 pt-2 text-sm opacity-90">
+          <input type="checkbox" name="waitlist" class="mt-1 accent-primary" />
+          <span>
+            <em class="font-serif text-base">{rsvp.waitlistLabelEmphasis}</em>{" "}
+            {rsvp.waitlistLabel}
+          </span>
+        </label>
+        <label class="flex cursor-pointer items-start gap-3 text-sm opacity-90">
+          <input
+            type="checkbox"
+            name="keepPosted"
+            class="mt-1 accent-primary"
+          />
+          <span>{rsvp.keepPostedLabel}</span>
+        </label>
+        <button
+          type="submit"
+          data-label={button}
+          data-waitlist-label={rsvp.waitlistButton}
+          class="btn-primary w-full disabled:opacity-60"
+        >
+          {button}
+        </button>
+        <p data-error hidden role="alert" class="text-sm opacity-90">
+          {forms.error}
+        </p>
+        <p class="text-xs opacity-80">
+          {forms.privacyNote}{" "}
+          <a href="/privacy" class="underline underline-offset-2">
+            {forms.privacyLink}
+          </a>
+        </p>
+      </form>
+    </div>
+  </div>
+</section>

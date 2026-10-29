@@ -1,0 +1,27 @@
+---
+interface Props {
+  size?: "sm" | "lg";
+  href?: string;
+}
+
+const { size = "sm", href = "#top" } = Astro.props;
+const lg = size === "lg";
+const word = `font-serif tracking-[0.35em] ${lg ? "text-2xl" : "text-[0.7rem]"}`;
+---
+
+<a
+  href={href}
+  class="relative inline-flex flex-col items-center leading-none"
+  aria-label="Where Grace Abounds"
+>
+  <span class={word}>WHERE</span>
+  <span
+    class:list={[
+      "font-script",
+      lg ? "-my-3 text-6xl" : "-my-1.5 text-3xl text-primary",
+    ]}
+  >
+    Grace
+  </span>
+  <span class={word}>ABOUNDS</span>
+</a>

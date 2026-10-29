@@ -27,8 +27,9 @@ _Last updated: 2026-10-29._
    `src/styles.css`). Change the look only when a chunk says to.
 3. **Never handle payments, passwords or home addresses in our own code.** Those go
    to the specialist services named below.
-4. **Non-technical people must be able to edit content.** If a change moves copy,
-   images or links into code that only developers can edit, it's wrong.
+4. **Non-technical people must be able to edit content.** All copy, links and
+   images live in `src/content/` (until Sanity replaces it), never in components. If
+   a change puts visible text into code that only developers can edit, it's wrong.
 5. Use Bun (`bun install`, `bun run …`). Inside package scripts, call wrangler as
    `npm exec --yes -- wrangler`, not `npx`. Bun replaces `npx` with its own runner,
    which hangs when it tries to resolve wrangler.
@@ -58,44 +59,49 @@ needing attention.
 
 ### Target architecture
 
-| Need                                | Service                                   | Managed in           |
-| ----------------------------------- | ----------------------------------------- | -------------------- |
-| Website                             | Astro (static), hosted on Cloudflare      | This repo            |
-| Copy, images, pages, resources      | Sanity                                    | Sanity Studio        |
-| Mailing list                        | MailerLite                                | MailerLite dashboard |
-| Gatherings, RSVPs, seats, waitlists | Luma                                      | Luma dashboard       |
-| Host interest form (until Luma)     | FormSubmit → wgaworshipnights@gmail.com   | Gmail                |
-| Donations                           | Zeffy, Givebutter or Stripe Payment Links | That service         |
-| Merch                               | Fourthwall (print on demand) or Shopify   | That service         |
+| Need                                | Service                                 | Managed in           |
+| ----------------------------------- | --------------------------------------- | -------------------- |
+| Website                             | Astro (static), hosted on Cloudflare    | This repo            |
+| Copy, images, pages, resources      | Sanity                                  | Sanity Studio        |
+| Mailing list                        | MailerLite                              | MailerLite dashboard |
+| Gatherings, RSVPs, seats, waitlists | Luma                                    | Luma dashboard       |
+| Host interest form (until Luma)     | FormSubmit → wgaworshipnights@gmail.com | Gmail                |
+| Donations                           | Stripe Payment Links, or Fourthwall     | That service         |
+| Merch                               | Fourthwall (print on demand) or Shopify | That service         |
 
 ---
 
 ## Status
 
-| ID  | Chunk                                      | Type  | Status      |
-| --- | ------------------------------------------ | ----- | ----------- |
-| 0.1 | Activate FormSubmit                        | HUMAN | Not started |
-| 1.1 | Set up MailerLite                          | HUMAN | Not started |
-| 1.2 | Privacy policy page                        | BUILD | Not started |
-| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Not started |
-| 2.1 | Port the site to Astro (content in files)  | BUILD | Not started |
-| 2.2 | Set up Sanity and the content model        | HUMAN | Not started |
-| 2.3 | Read content from Sanity                   | BUILD | Not started |
-| 2.4 | Rebuild the site when content is published | BUILD | Not started |
-| 2.5 | Switch production to the Astro site        | BUILD | Not started |
-| 2.6 | Editor guide for the non-technical editor  | BUILD | Not started |
-| 3.1 | Set up Luma                                | HUMAN | Not started |
-| 3.2 | "Find a Gathering" page                    | BUILD | Not started |
-| 3.3 | Host onboarding guide                      | HUMAN | Not started |
-| 4.1 | Resources section                          | BUILD | Not started |
-| 4.2 | Write the Gathering Playbook               | HUMAN | Not started |
-| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started |
-| 5.1 | Choose donation and merch providers        | HUMAN | Not started |
-| 5.2 | Support page                               | BUILD | Not started |
-| X.1 | Privacy-friendly analytics                 | BUILD | Optional    |
+| ID  | Chunk                                      | Type  | Status                                    |
+| --- | ------------------------------------------ | ----- | ----------------------------------------- |
+| 0.1 | Activate FormSubmit                        | HUMAN | Not started                               |
+| 1.1 | Set up MailerLite                          | HUMAN | Not started                               |
+| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval     |
+| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Built; MailerLite hookup waits on 1.1     |
+| 2.1 | Port the site to Astro (content in files)  | BUILD | Done (`astro` branch)                     |
+| 2.2 | Set up Sanity and the content model        | HUMAN | Not started                               |
+| 2.3 | Read content from Sanity                   | BUILD | Not started                               |
+| 2.4 | Rebuild the site when content is published | BUILD | Not started                               |
+| 2.5 | Switch production to the Astro site        | BUILD | Ready; needs founder sign-off             |
+| 2.6 | Editor guide for the non-technical editor  | BUILD | Done for content files; redo after Sanity |
+| 3.1 | Set up Luma                                | HUMAN | Not started                               |
+| 3.2 | "Find a Gathering" page                    | BUILD | Not started                               |
+| 3.3 | Host onboarding guide                      | HUMAN | Not started                               |
+| 4.1 | Resources section                          | BUILD | Not started                               |
+| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                               |
+| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                               |
+| 5.1 | Choose donation and merch providers        | HUMAN | Not started                               |
+| 5.2 | Support page                               | BUILD | Not started                               |
+| X.1 | Privacy-friendly analytics                 | BUILD | Optional                                  |
 
 **Order:** Phase 0 → 1 → 2. After that, Phases 3, 4 and 5 can run in any order or in
 parallel, each starting when its trigger is met.
+
+**Where things stand (2026-10-29):** the `astro` branch holds the rebuilt site, with
+the mailing list sign-up, the new wording, the privacy page and the editor guide. It
+isn't merged or pushed yet; that's chunk 2.5. Everything else that's left needs an
+account, a decision or writing from a person first.
 
 ---
 
@@ -159,6 +165,13 @@ We collect names, emails, cities and phone or WhatsApp numbers.
 **Done when:** `/privacy` is live, linked in the footer and next to every form, and the
 founder has approved the wording.
 
+**Status:** built as `src/pages/privacy.md`, linked from the footer and under every
+form. It describes FormSubmit, Gmail and Cloudflare, says the site uses no cookies or
+tracking (fonts are self-hosted, so Google Fonts isn't contacted), and gives
+wgaworshipnights@gmail.com as the contact. **Remaining:** the founder reads and
+approves it. Add MailerLite (1.3) and Luma (3.2) to "Who handles it for us" when each
+goes live.
+
 ### 1.3 Mailing list sign-up and CTA refresh · `BUILD`
 
 **Depends on:** 1.1 (form action URL) and 1.2.
@@ -195,6 +208,20 @@ Steps:
 **Done when:** sign-ups from the hero, the footer and the RSVP opt-in all reach
 MailerLite with their city; all the copy above is in place; and tests, lint and
 preview pass.
+
+**Status:** everything above is built, except the MailerLite connection. Until 1.1 is
+done, sign-ups are **emailed to the inbox** ("Mailing list sign-up", with email, city
+and where they signed up), so none are lost. RSVPs record the "keep me posted" tick in
+the RSVP email. **Remaining, once 1.1 is done:**
+
+1. Replace the body of `subscribe()` in `src/lib/mailing-list.ts` with a post to the
+   MailerLite form action URL. Check MailerLite's current embedded-form format first.
+   Nothing else in the site needs to change.
+2. Change the success message (`forms.signupDone` in `src/content/home.yaml`) to
+   "Check your inbox to confirm", since double opt-in is on.
+3. Import the sign-ups that arrived by email into MailerLite (CSV import), along with
+   RSVPs who ticked "keep me posted" and gave an email address.
+4. Update the privacy page and the test in `src/test/forms.test.ts`.
 
 ---
 
@@ -237,6 +264,21 @@ the content to Sanity (2.3). That keeps each step small and easy to check.
 differences on desktop and mobile; all forms work; the old framework is gone; and
 tests, lint and preview pass.
 
+**Status: done on the `astro` branch.**
+
+- Content lives in `src/content/home.yaml` and `site.yaml`, validated by
+  `src/content.config.ts`.
+- Components are in `src/components/`. The browser code is in `src/scripts/forms.ts`,
+  with no front-end framework.
+- Side-by-side screenshots against the old build matched at desktop and phone widths.
+  The only differences are the Phase 1 changes.
+- A browser run with FormSubmit mocked passed 16 checks: every form, the success and
+  error states, the waitlist toggle, the host panel (open, Escape, backdrop click) and
+  the honeypot.
+- Fonts are self-hosted through Astro's fonts feature, and the page makes no
+  third-party requests.
+- The hero image is now served as WebP at four sizes (42–141 KB, down from 218 KB).
+
 ### 2.2 Set up Sanity and the content model · `HUMAN` (with a developer)
 
 **Depends on:** 2.1, whose content files define the fields.
@@ -253,7 +295,7 @@ tests, lint and preview pass.
      replaced by Luma in 3.2.
    - `page` (repeatable): title, URL slug, rich text. Used for the privacy policy and
      later pages.
-4. Decide who can publish. With a small team, both people can.
+4. The founder and their partner both get **admin** access (decided 2026-10-29).
 
 **Done when:** the project exists, both people can log in, and the content model is
 agreed.
@@ -293,13 +335,28 @@ minutes, with no git push.
 
 ### 2.5 Switch production to the Astro site · `BUILD` (founder approves)
 
-**Depends on:** 2.1, 2.3, 2.4.
+**Depends on:** 2.1, plus the founder's approval of 1.2's wording. _(Re-planned
+2026-10-29: the Astro site with content files is complete on its own, so it can go
+live before Sanity. Chunks 2.2–2.4 can follow at any time.)_
 
-1. Write down the Cloudflare build and deploy commands the new site needs. Update the
-   Cloudflare settings at the same moment the `astro` branch is merged into `main`.
-2. Merge, then check the live site: every section, all forms, Open Graph preview,
-   favicon, `robots.txt`.
-3. **Rollback:** if anything is wrong, roll back to the previous deployment in the
+1. **Update `bun.lock`.** The build session's network couldn't reach the npm registry
+   through Bun, so the `astro` branch's dependencies were installed with npm and
+   `bun.lock` is out of date. On a normal connection, run `bun install` on the
+   `astro` branch and commit the updated `bun.lock`. **Don't merge without this**:
+   Cloudflare's install may refuse a lockfile that doesn't match `package.json`.
+2. **Confirm the Worker name.** `name` in `wrangler.jsonc` is
+   `desiregasagara-wheregraceaboundsv1`, which is the name the old build generated.
+   Check that it matches the Worker in the Cloudflare dashboard. If it doesn't,
+   deploys will fail or create a second Worker.
+3. Cloudflare's commands don't change: the build is still `bun run build` and the
+   deploy is still `npx wrangler deploy`. The output folder is now `dist/`, which
+   `wrangler.jsonc` points to.
+4. Optional: push the `astro` branch first. If Cloudflare builds non-production
+   branches, check its preview URL.
+5. Merge into `main`, then check the live site: every section, all forms (after 0.1),
+   `/privacy`, a missing page showing the 404, the share preview, the favicon, and
+   `robots.txt`.
+6. **Rollback:** if anything is wrong, roll back to the previous deployment in the
    Cloudflare dashboard, revert the merge on `main`, and restore the previous build
    settings.
 
@@ -316,6 +373,12 @@ publish, and what to do if the site doesn't update. Include screenshots, and avo
 jargon.
 
 **Done when:** the editor follows it unaided and changes something on the live site.
+
+**Status:** `docs/EDITING.md` covers editing the content files on GitHub: changing
+text, updating the next gathering, list items, swapping a photo, the privacy page, and
+what to do if the site doesn't update. Until Sanity exists, your partner needs a
+GitHub account with write access to the repo. **Remaining:** rewrite it for Sanity
+after 2.3, and add screenshots.
 
 ---
 
@@ -403,9 +466,8 @@ guide and/or a PDF download in Sanity.
    `playbook`.
 2. In MailerLite, set the welcome email for that tag to include the playbook link
    (HUMAN step).
-3. Decide whether the playbook stays email-only or is also open on `/resources`.
-   Email-only grows the list; open is more generous. Record the choice in the
-   decision log.
+3. The playbook is **email-only** (decided 2026-10-29). Don't publish it openly on
+   `/resources`; that page can describe it and link to the sign-up.
 
 **Done when:** someone who signs up receives the playbook automatically.
 
@@ -419,13 +481,24 @@ guide and/or a PDF download in Sanity.
 
 **Depends on:** none, but decide **charity status first**.
 
-1. **Is Where Grace Abounds, or will it become, a registered charity?** This decides
-   whether donors can get tax receipts, and which providers you can use. Get local
-   advice.
-2. Donations: choose between **Zeffy** (free for registered US and Canadian
-   nonprofits), **Givebutter**, and **Stripe Payment Links**. Set up the account,
-   one-off and monthly giving, and the thank-you email.
-3. Merch: choose **Fourthwall** (print on demand, no stock to hold, nothing upfront) or
+Where Grace Abounds is **not a registered charity** (confirmed 2026-10-29). That
+means:
+
+- **Donations aren't tax-deductible**, and the Support page mustn't suggest they are.
+  Call it "support" or "giving", and leave out any mention of tax receipts.
+- **Nonprofit-only platforms are out**, such as Zeffy, which requires registered
+  nonprofit status.
+- Money received may count as personal or business income. Get local advice on
+  how to account for it before launching.
+
+Steps:
+
+1. Donations: **Stripe Payment Links** is the simplest option. It works for
+   individuals and small organisations, supports one-off and monthly amounts, and
+   needs no code. Alternatively, **Fourthwall** can take donations alongside merch, so
+   there's one dashboard for both. Check its current donation features. Set up the
+   account, the giving amounts and the thank-you email.
+2. Merch: choose **Fourthwall** (print on demand, no stock to hold, nothing upfront) or
    **Shopify** (more control, you manage stock). Set up the store and the first
    products.
 
@@ -471,11 +544,15 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-10-29 | MailerLite for the mailing list, with a `city` field and double opt-in                                 | Easy for non-technical users; city data shows where to open rooms                    |
 | 2026-10-29 | Main CTA is the mailing list: "There's a seat for you" / "Pull up a chair". Don't use "invite" wording | "Get an invite" clashes with "Come as you are"                                       |
 | 2026-10-29 | Payments only through third-party embeds                                                               | No card data or payment code in our code                                             |
+| 2026-10-29 | Contact email is wgaworshipnights@gmail.com (replaces hello@wheregraceabounds.org)                     | The address that's actually monitored                                                |
+| 2026-10-29 | Not a registered charity; donations via Stripe Payment Links or Fourthwall                             | Nonprofit-only tools don't apply; no tax receipts                                    |
+| 2026-10-29 | The Gathering Playbook is email-only                                                                   | Grows the mailing list                                                               |
+| 2026-10-29 | The founder's partner gets admin access to Sanity and Luma                                             | Two people can run the site day to day                                               |
+| 2026-10-29 | Astro can go live before Sanity; content lives in YAML files until then                                | The site is complete without a CMS; Sanity becomes an independent later step         |
+| 2026-10-29 | Self-host fonts with Astro's fonts feature                                                             | No visitor data sent to Google; supports the privacy page's "no tracking" claim      |
+| 2026-10-29 | Until MailerLite exists, mailing list sign-ups are emailed to the inbox                                | No sign-ups lost while the account is being set up                                   |
 
 ## Open questions
 
-- Is Where Grace Abounds a registered charity, or planning to be? This blocks 5.1.
-- Does the playbook stay email-only, or is it also open to everyone? (4.3)
-- Who besides the founder can publish in Sanity and act as a Luma admin?
-- Is the footer address `hello@wheregraceabounds.org` real and monitored? It's in
-  `socials` on the homepage.
+- Does the founder approve the privacy policy wording in `src/pages/privacy.md`? (1.2)
+- Does `name` in `wrangler.jsonc` match the Worker in the Cloudflare dashboard? (2.5)

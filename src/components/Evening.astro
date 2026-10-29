@@ -1,0 +1,25 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+type Props = { evening: CollectionEntry<"home">["data"]["evening"] };
+const { evening } = Astro.props;
+---
+
+<section id="evening" class="mx-auto max-w-4xl scroll-mt-24 px-6 py-32">
+  <p class="eyebrow text-primary">{evening.eyebrow}</p>
+  <h2 class="mt-4 text-5xl md:text-6xl">{evening.heading}</h2>
+  <ol class="mt-16">
+    {evening.steps.map((step, i) => (
+      <li class="grid gap-4 border-t border-border py-10 md:grid-cols-[6rem_1fr_8rem]">
+        <span class="font-serif text-4xl italic text-primary">
+          {String(i + 1).padStart(2, "0")}
+        </span>
+        <div>
+          <h3 class="text-3xl">{step.title}</h3>
+          <p class="mt-3 max-w-xl text-muted-foreground">{step.text}</p>
+        </div>
+        <span class="eyebrow md:pt-3 md:text-right">{step.duration}</span>
+      </li>
+    ))}
+  </ol>
+</section>

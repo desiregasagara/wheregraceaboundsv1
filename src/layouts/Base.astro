@@ -1,0 +1,41 @@
+---
+import { Font } from "astro:assets";
+import { getEntry } from "astro:content";
+import "../styles.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+  shareTitle?: string;
+  shareDescription?: string;
+}
+
+const site = (await getEntry("site", "main"))!.data;
+const {
+  title = site.name,
+  description = site.description,
+  shareTitle = title,
+  shareDescription = description,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={shareTitle} />
+    <meta property="og:description" content={shareDescription} />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <Font cssVariable="--font-cormorant" preload />
+    <Font cssVariable="--font-great-vibes" />
+    <Font cssVariable="--font-jakarta" preload />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

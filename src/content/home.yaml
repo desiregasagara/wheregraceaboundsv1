@@ -1,0 +1,125 @@
+# Everything written on the homepage, top to bottom.
+#
+# Editing tips:
+# - Change only the text after the colon. Keep the indentation (spaces) as it is.
+# - If text contains a colon or starts with a quote, wrap the whole thing in "double quotes".
+# - To add an item to a list, copy an existing item (including its "- ") and edit it.
+# - Saving a typo here won't break the live site: the build stops with a message
+#   saying which line is wrong, and the previous version stays up.
+
+# Browser tab title and the text shown when the page is shared on social media.
+seo:
+  title: Where Grace Abounds — Worship in living rooms worldwide
+  description: Intimate worship gatherings of up to 20 people in living rooms around the world. Come as you are.
+  shareTitle: Where Grace Abounds — Come as you are
+  shareDescription: Slow down, worship deeply, and connect honestly in God's presence.
+
+# The next gathering. Update this before each one, and lower seatsLeft as RSVPs come in.
+nextGathering:
+  date: Friday, October 9
+  time: 7:30 PM
+  seatsLeft: 4
+  seatsTotal: 18
+
+header:
+  eveningLink: The Evening
+  hostLink: Open a Room
+  button: Join the Circle
+
+hero:
+  # To change the photo, put the new file in the "images" folder next to this
+  # file and update the name below. Describe the photo in `imageAlt` for people
+  # using screen readers.
+  image: ./images/hero-bible.jpg
+  imageAlt: An open Bible resting on a hand-woven rug in a warmly lit living room
+  heading: Come as
+  headingEmphasis: you are.
+  intro: We're creating welcoming spaces where people can slow down, worship deeply, and connect honestly with each other in God's presence—intentionally capped at 20 people in living rooms around the world.
+  signupHeading: There's a seat for you.
+  signupText: Tell us where you are and we'll let you know when a room opens nearby.
+  signupButton: Pull up a chair
+  signupSmallPrint: A short note when new rooms open, plus stories from the circle. Never more than once a month.
+  rsvpLink: Or reserve a seat for the next gathering
+  eveningLink: Explore how our evenings work ↓
+
+# The three columns under the hero.
+pillars:
+  - title: Why Living Rooms?
+    text: Because the living room is the heartbeat of community—an everyday space where walls come down, strangers become family, and authentic life is shared.
+  - title: No Stage, One Focus.
+    text: There is no performer or front-of-room agenda. We sit in a circle around the person of Jesus alone, leaving space for everyone to contribute.
+  - title: Intimate by Design.
+    text: Every gathering is intentionally capped at 10 to 20 people so the room always feels like a home, never a crowd.
+
+evening:
+  eyebrow: Two unhurried hours
+  heading: The rhythm of an evening
+  steps:
+    - title: The Threshold
+      duration: 20–30 mins
+      text: Arrive, grab a herbal tea, take your coat off, and settle into unhurried conversation.
+    - title: Setting the Table
+      duration: 2 mins
+      text: A brief 60-second welcome framing our open, ear-led space.
+    - title: The Open Circle
+      duration: 60–75 mins
+      text: Collective worship. We sing together, read Scripture, share testimonies of what God is doing, pray for one another, and honor silence.
+    - title: The Landing & Bonus Jams
+      duration: 20+ mins
+      text: Soft lights come back up as people linger and chat—often spilling into relaxed, spontaneous acoustic jam sessions around the living room.
+
+rsvp:
+  eyebrow: The next gathering
+  location: Find a living room near you — exact address shared upon RSVP
+  # "{left}" and "{total}" are filled in from nextGathering above.
+  seatsLabel: "{left} of {total} seats remaining"
+  namePlaceholder: Your name
+  contactPlaceholder: Email or WhatsApp
+  waitlistLabel: Join the waitlist to get first invite to the next session.
+  waitlistLabelEmphasis: Room full?
+  keepPostedLabel: Also keep me posted about new rooms
+  # "{date}" is filled in from nextGathering above.
+  button: Save my seat for {date}
+  waitlistButton: Join the Waitlist
+  doneHeading: Your seat is held.
+  doneText: We'll be in touch with the address and a warm welcome.
+  waitlistDoneHeading: You're on the list.
+  waitlistDoneText: We'll send you first invite to the next session.
+
+host:
+  eyebrow: Open your living room
+  heading: Have a living room and a kettle?
+  headingEmphasis: Help us open the next room, wherever you are.
+  intro: "You don't need a show-home or musical ability to host Where Grace Abounds. Every room is cared for by a team of three so no one carries the evening alone:"
+  roles:
+    - title: The Host
+      shortName: Host
+      text: Opens the home, puts the kettle on, and welcomes guests at the door.
+    - title: The Facilitator
+      shortName: Facilitator
+      text: Gently guides the circle's shared focus, opening and closing the evening.
+    - title: The Anchor
+      shortName: Anchor
+      text: Sits in the circle unburdened by logistics, praying and looking out for the peace of the room.
+  button: Express Interest in Hosting
+
+# The side panel that opens from "Express Interest in Hosting".
+hostPanel:
+  eyebrow: The Gathering Playbook
+  heading: Express interest in hosting
+  namePlaceholder: Your name
+  contactPlaceholder: Email or phone
+  roleQuestion: Which role resonates?
+  button: Send
+  doneHeading: Thank you.
+  doneText: We'll reach out gently to talk about opening the next room together.
+
+# Messages shared by every form.
+forms:
+  emailPlaceholder: Your email
+  cityPlaceholder: Your city
+  sending: Sending…
+  signupDone: Thank you — we'll be in touch when a room opens near you.
+  error: Sorry, that didn't go through. Please check your connection and try again.
+  privacyNote: We'll only use your details to contact you about Where Grace Abounds.
+  privacyLink: Privacy policy
