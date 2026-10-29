@@ -160,34 +160,6 @@ export const homePage = defineType({
       validation: (rule) => rule.required(),
     }),
 
-    defineField({
-      ...section(
-        "nextGathering",
-        "Next gathering",
-        "gathering",
-        [
-          line("date", "Date", "e.g. Friday, October 9"),
-          line("time", "Time", "e.g. 7:30 PM"),
-          defineField({
-            name: "seatsLeft",
-            title: "Seats left",
-            type: "number",
-            description: "Lower this as RSVPs come in.",
-            validation: (rule) => rule.required().integer().min(0),
-          }),
-          defineField({
-            name: "seatsTotal",
-            title: "Total seats",
-            type: "number",
-            validation: (rule) => rule.required().integer().min(1),
-          }),
-        ],
-        "Update before each gathering.",
-      ),
-      hidden: true,
-      validation: undefined,
-    }),
-
     section("hero", "Top of page", "hero", [
       defineField({
         name: "image",
