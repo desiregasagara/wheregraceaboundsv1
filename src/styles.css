@@ -1,6 +1,5 @@
 @import "tailwindcss" source(none);
 @source "../src";
-@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -38,14 +37,16 @@
 
 :root {
   --radius: 2px;
-  --background: oklch(0.955 0.022 88);      /* #F6F0E0 — lighter beige */
-  --card: oklch(0.985 0.012 90);            /* #FDFAF1 */
-  --foreground: oklch(0.2 0.004 50);        /* #181615 */
+  --background: oklch(0.955 0.022 88); /* #F6F0E0 — lighter beige */
+  --card: oklch(0.985 0.012 90); /* #FDFAF1 */
+  --foreground: oklch(0.2 0.004 50); /* #181615 */
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.46 0.12 162);           /* #006C43 — brighter green, 4.9:1 vs beige */
-  --primary-hover: oklch(0.42 0.11 162);   /* #055C3E */
+  --primary: oklch(
+    0.46 0.12 162
+  ); /* #006C43 — brighter green, 4.9:1 vs beige */
+  --primary-hover: oklch(0.42 0.11 162); /* #055C3E */
   --primary-foreground: var(--background);
   --secondary: var(--card);
   --secondary-foreground: var(--foreground);
@@ -63,8 +64,12 @@
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
-  html { scroll-behavior: smooth; }
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
@@ -72,7 +77,13 @@
     line-height: 1.7;
     -webkit-font-smoothing: antialiased;
   }
-  h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; line-height: 1.05; }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    line-height: 1.05;
+  }
 }
 
 @utility eyebrow {
@@ -89,8 +100,12 @@
   border-color: color-mix(in oklab, currentColor 55%, transparent);
   padding: 0.75rem 0;
   outline: none;
-  &:focus { border-color: var(--primary); }
-  &::placeholder { color: color-mix(in oklab, currentColor 70%, transparent); }
+  &:focus {
+    border-color: var(--primary);
+  }
+  &::placeholder {
+    color: color-mix(in oklab, currentColor 70%, transparent);
+  }
 }
 
 @utility btn-primary {
@@ -104,5 +119,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   transition: background 0.3s;
-  &:hover { background: var(--primary-hover); }
+  &:hover {
+    background: var(--primary-hover);
+  }
 }
