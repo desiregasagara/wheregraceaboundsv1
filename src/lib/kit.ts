@@ -10,7 +10,7 @@
 // the <form action="..."> attribute (https://app.kit.com/forms/<id>/subscriptions).
 export const KIT_FORMS = {
   mailingList: "https://app.kit.com/forms/10115999/subscriptions",
-  gatherings: "",
+  gatherings: "https://app.kit.com/forms/10116218/subscriptions",
 };
 
 export type KitForm = keyof typeof KIT_FORMS;

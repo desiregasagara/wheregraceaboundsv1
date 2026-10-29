@@ -76,9 +76,9 @@ needing attention.
 | ID  | Chunk                                      | Type  | Status                                    |
 | --- | ------------------------------------------ | ----- | ----------------------------------------- |
 | 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit                  |
-| 1.1 | Set up Kit                                 | HUMAN | **Next: blocks forms going live**         |
+| 1.1 | Set up Kit                                 | HUMAN | Done (forms 10115999, 10116218)           |
 | 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval     |
-| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Built; needs the 2 form URLs from 1.1     |
+| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Connected; needs one real test per form   |
 | 2.1 | Port the site to Astro (content in files)  | BUILD | Done (`astro` branch)                     |
 | 2.2 | Set up Sanity and the content model        | HUMAN | Not started                               |
 | 2.3 | Read content from Sanity                   | BUILD | Not started                               |
@@ -241,7 +241,15 @@ fields) matches Kit's HTML forms. Kit's endpoint allows submissions from any sit
 `{"status":"failed", ...}`, which the site treats as a failure (checked 2026-10-29).
 Kit doesn't publicly document this endpoint, so check it against the real embed code.
 
-**Remaining, once 1.1 hands over the two HTML snippets:**
+**Connected 2026-10-29:** Mailing list = Kit form `10115999`, Gatherings & hosting =
+Kit form `10116218`. Both forms' input names match what the site sends, and a test
+with an invalid email confirmed both accept submissions from the site's domain.
+
+**Still to check before launch:** submit each form once with a real email and confirm
+the subscriber appears on the right Kit form with its fields filled in, and that only
+the Mailing list form sends a confirmation email.
+
+**Original steps (done except the real test):**
 
 1. Paste the two `action` URLs into `KIT_FORMS` in `src/lib/kit.ts`.
 2. Check the snippets' input names match what the site sends: `email_address`,
