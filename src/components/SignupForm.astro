@@ -1,6 +1,7 @@
 ---
 // Mailing list sign-up (email + city). Submission is handled by src/scripts/forms.ts.
 import { getEntry } from "astro:content";
+import FormError from "./FormError.astro";
 import Honeypot from "./Honeypot.astro";
 
 interface Props {
@@ -46,9 +47,7 @@ const forms = (await getEntry("home", "main"))!.data.forms;
     <button type="submit" class="btn-primary disabled:opacity-60">
       {button}
     </button>
-    <p data-error hidden role="alert" class="text-sm sm:col-span-3">
-      {forms.error}
-    </p>
+    <FormError class="sm:col-span-3" />
   </form>
   <p data-done hidden role="status" class="font-serif text-2xl italic">
     {forms.signupDone}

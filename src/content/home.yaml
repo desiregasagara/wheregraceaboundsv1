@@ -120,6 +120,8 @@ forms:
   cityPlaceholder: Your city
   sending: Sending…
   signupDone: Thank you — we'll be in touch when a room opens near you.
-  error: Sorry, that didn't go through. Please check your connection and try again.
+  error: Sorry, that didn't go through. Please try again in a moment, or
+  # Link that opens the visitor's email app with their details filled in.
+  errorFallback: email us your details instead.
   privacyNote: We'll only use your details to contact you about Where Grace Abounds.
   privacyLink: Privacy policy

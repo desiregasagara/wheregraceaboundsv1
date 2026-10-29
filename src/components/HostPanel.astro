@@ -2,6 +2,7 @@
 // Side panel with the hosting interest form, opened by any [data-open-host]
 // button. Opening, closing and submission are handled by src/scripts/forms.ts.
 import type { CollectionEntry } from "astro:content";
+import FormError from "./FormError.astro";
 import Honeypot from "./Honeypot.astro";
 
 type Home = CollectionEntry<"home">["data"];
@@ -71,9 +72,7 @@ const { panel, roles, forms } = Astro.props;
       <button type="submit" class="btn-primary w-full disabled:opacity-60">
         {panel.button}
       </button>
-      <p data-error hidden role="alert" class="text-sm">
-        {forms.error}
-      </p>
+      <FormError />
       <p class="text-xs text-muted-foreground">
         {forms.privacyNote}{" "}
         <a href="/privacy" class="underline underline-offset-2">

@@ -4,7 +4,9 @@
 // - <form data-form="rsvp|host|signup"> inside a [data-form-wrap] element
 // - [data-done] elements in the wrap are shown on success (the RSVP form has two:
 //   data-done="seat" and data-done="waitlist")
-// - a [data-error] element inside the form is shown if sending fails
+// - a [data-error] element inside the form is shown if sending fails; its
+//   a[data-fallback] mailto link is filled in with the visitor's details so they
+//   can email them instead
 import { subscribe } from "../lib/mailing-list";
 import { sendForm } from "../lib/send-form";
 
@@ -13,37 +15,71 @@ type Kind = "rsvp" | "host" | "signup";
 const field = (data: FormData, name: string) =>
   String(data.get(name) ?? "").trim();
 
-/** Sends one form submission. Kept free of DOM details so it can be tested. */
-export async function submitForm(
+type Options = { gathering?: string; source?: string };
+export type Submission = { subject: string; fields: Record<string, string> };
+
+/** Works out the email subject and fields for a form. Free of DOM details so it can be tested. */
+export function buildSubmission(
   kind: Kind,
   data: FormData,
-  options: { gathering?: string; source?: string } = {},
-): Promise<void> {
+  options: Options = {},
+): Submission {
   if (kind === "signup") {
-    return subscribe({
-      email: field(data, "email"),
-      city: field(data, "city"),
-      source: options.source ?? "Website",
-    });
+    return {
+      subject: "Mailing list sign-up",
+      fields: {
+        Email: field(data, "email"),
+        City: field(data, "city"),
+        "Signed up from": options.source ?? "Website",
+      },
+    };
   }
 
   const person = { Name: field(data, "name"), Contact: field(data, "contact") };
 
   if (kind === "host") {
-    return sendForm("Hosting interest", {
-      ...person,
-      Role: field(data, "role"),
-    });
+    return {
+      subject: "Hosting interest",
+      fields: { ...person, Role: field(data, "role") },
+    };
   }
 
   const waitlist = data.has("waitlist");
   const gathering = options.gathering ?? "";
-  return sendForm(`${waitlist ? "Waitlist" : "RSVP"}: ${gathering}`, {
-    ...person,
-    Gathering: gathering,
-    Waitlist: waitlist ? "Yes" : "No",
-    "Keep me posted about new rooms": data.has("keepPosted") ? "Yes" : "No",
-  });
+  return {
+    subject: `${waitlist ? "Waitlist" : "RSVP"}: ${gathering}`,
+    fields: {
+      ...person,
+      Gathering: gathering,
+      Waitlist: waitlist ? "Yes" : "No",
+      "Keep me posted about new rooms": data.has("keepPosted") ? "Yes" : "No",
+    },
+  };
+}
+
+/** Sends one form submission. */
+export async function submitForm(
+  kind: Kind,
+  data: FormData,
+  options: Options = {},
+): Promise<void> {
+  const { subject, fields } = buildSubmission(kind, data, options);
+  if (kind === "signup") {
+    return subscribe({
+      email: fields["Email"] ?? "",
+      city: fields["City"] ?? "",
+      source: fields["Signed up from"] ?? "",
+    });
+  }
+  return sendForm(subject, fields);
+}
+
+/** A mailto: link that opens the visitor's email app with their details filled in. */
+export function mailtoLink(to: string, { subject, fields }: Submission) {
+  const body = Object.entries(fields)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join("\n");
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 function showDone(form: HTMLFormElement) {
@@ -91,16 +127,23 @@ function initForm(form: HTMLFormElement) {
     }
     if (error) error.hidden = true;
 
+    const options: Options = {
+      ...(form.dataset["gathering"] && {
+        gathering: form.dataset["gathering"],
+      }),
+      ...(form.dataset["source"] && { source: form.dataset["source"] }),
+    };
     try {
-      await submitForm(kind, data, {
-        ...(form.dataset["gathering"] && {
-          gathering: form.dataset["gathering"],
-        }),
-        ...(form.dataset["source"] && { source: form.dataset["source"] }),
-      });
+      await submitForm(kind, data, options);
       showDone(form);
     } catch (err) {
       console.error(err);
+      const fallback =
+        error?.querySelector<HTMLAnchorElement>("a[data-fallback]");
+      if (fallback) {
+        const to = fallback.dataset["fallback"] ?? "";
+        fallback.href = mailtoLink(to, buildSubmission(kind, data, options));
+      }
       if (error) error.hidden = false;
     } finally {
       if (button) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { submitForm } from "../scripts/forms";
+import { buildSubmission, mailtoLink, submitForm } from "../scripts/forms";
 
 // Stub fetch so tests never send a real email, and return what would be posted.
 function captureSubmissions() {
@@ -90,5 +90,23 @@ describe("submitForm", () => {
       City: "Leeds",
       "Signed up from": "Footer",
     });
+  });
+});
+
+describe("mailtoLink", () => {
+  it("fills in the subject and the visitor's details for the fallback email", () => {
+    const submission = buildSubmission(
+      "host",
+      formData({ name: "Ada", contact: "ada@example.com", role: "The Host" }),
+    );
+
+    const link = new URL(mailtoLink("inbox@example.com", submission));
+
+    expect(link.protocol).toBe("mailto:");
+    expect(link.pathname).toBe("inbox@example.com");
+    expect(link.searchParams.get("subject")).toBe("Hosting interest");
+    expect(link.searchParams.get("body")).toBe(
+      "Name: Ada\nContact: ada@example.com\nRole: The Host",
+    );
   });
 });

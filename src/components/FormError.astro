@@ -1,0 +1,24 @@
+---
+// Shown when a form fails to send. src/scripts/forms.ts fills the link with the
+// visitor's details, so one click opens their email app ready to send to us.
+import { getEntry } from "astro:content";
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+const forms = (await getEntry("home", "main"))!.data.forms;
+const { contactEmail } = (await getEntry("site", "main"))!.data;
+---
+
+<p data-error hidden role="alert" class:list={["text-sm", className]}>
+  {forms.error}{" "}
+  <a
+    data-fallback={contactEmail}
+    href={`mailto:${contactEmail}`}
+    class="font-medium underline underline-offset-2"
+  >
+    {forms.errorFallback}
+  </a>
+</p>

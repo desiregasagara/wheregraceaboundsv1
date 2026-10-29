@@ -110,6 +110,7 @@ const home = defineCollection({
         sending: text,
         signupDone: text,
         error: text,
+        errorFallback: text,
         privacyNote: text,
         privacyLink: text,
       }),
