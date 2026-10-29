@@ -81,8 +81,8 @@ needing attention.
 | 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Live; needs one real test per form    |
 | 2.1 | Port the site to Astro (content in files)  | BUILD | Done                                  |
 | 2.2 | Set up Sanity and the content model        | HUMAN | Done (project `raurlt47`)             |
-| 2.3 | Read content from Sanity                   | BUILD | Done on `sanity` branch               |
-| 2.4 | Rebuild the site when content is published | BUILD | Needs the Cloudflare deploy hook URL  |
+| 2.3 | Read content from Sanity                   | BUILD | Done: live 2026-10-29                 |
+| 2.4 | Rebuild the site when content is published | BUILD | Done: publish → live in ~1 min        |
 | 2.5 | Switch production to the Astro site        | BUILD | Done: live 2026-10-29                 |
 | 2.6 | Editor guide for the non-technical editor  | BUILD | Done (rewritten for Sanity)           |
 | 3.1 | Set up Luma                                | HUMAN | Not started                           |
@@ -356,7 +356,7 @@ agreed.
 **Done when:** editing a field in Sanity and rebuilding changes the site, nothing in
 the page code is hard-coded copy, and an empty required field produces a clear error.
 
-**Status (2026-10-29):** built on the `sanity` branch.
+**Status (2026-10-29):** done and live (merged to `main`).
 
 - **Studio:** `studio/` is published at https://wheregraceabounds.sanity.studio. It
   shows Homepage and Site settings as single documents (they can't be duplicated or
@@ -391,11 +391,17 @@ Because the site is static, publishing in Sanity has to trigger a rebuild.
 **Done when:** publishing a change in Sanity puts it on the live site within a few
 minutes, with no git push.
 
-**Status:** waiting on step 1. In Cloudflare: **Workers & Pages →
-wheregraceaboundsv1 → Settings → Builds → Deploy Hooks → Create**, for branch
-`main`. Then create the Sanity webhook at **sanity.io/manage → project → API →
-Webhooks**: URL = the deploy hook, dataset `production`, trigger on create, update
-and delete, HTTP method POST. Leave drafts unticked.
+**Status: done (2026-10-29).**
+
+- **Cloudflare:** a deploy hook ("Sanity") on Worker `wheregraceaboundsv1`, branch
+  `main`.
+- **Sanity:** a webhook, "Rebuild website (Cloudflare)", calls it on create, update
+  or delete of `homePage`, `siteSettings` or `page`. Drafts are excluded, so typing
+  in the Studio doesn't start builds. The deploy hook URL is stored only in that
+  webhook (sanity.io/manage → API → Webhooks), never in the repo. Anyone with the
+  URL can start builds, so treat it like a password.
+- **Tested end to end:** a published change was live in 51 seconds, and changing it
+  back took 82 seconds.
 
 ### 2.5 Switch production to the Astro site · `BUILD` (founder approves)
 
