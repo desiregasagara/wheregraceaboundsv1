@@ -11,8 +11,9 @@ name: Where Grace Abounds
 # Shown in search results and when the site is shared, unless a page sets its own.
 description: Intimate worship gatherings in living rooms around the world.
 
-# Where form submissions are emailed, and the address shown in the footer.
-contactEmail: wgaworshipnights@gmail.com
+# Shown in the footer and the privacy policy, and offered to visitors if a form
+# ever fails to send.
+contactEmail: hello@wheregraceabounds.com
 
 # Footer links. `icon` must be one of: instagram, youtube, facebook, email.
 socials:

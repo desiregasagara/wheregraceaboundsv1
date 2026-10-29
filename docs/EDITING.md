@@ -97,7 +97,7 @@ Everything people send through the website is stored in **Kit**. Log in at
 - **Only send broadcasts to Mailing list subscribers.** People in Gatherings &
   hosting agreed to hear about their gathering, not to receive news.
 
-Some people may email their details to wgaworshipnights@gmail.com instead. The
+Some people may email their details to hello@wheregraceabounds.com instead. The
 website offers that if a form ever fails to send, so check the inbox too.
 
 ---

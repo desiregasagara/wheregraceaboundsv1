@@ -48,7 +48,7 @@ We never sell your details or share them with anyone for their own use.
 
 - **Kit** (kit.com) stores what you type into our forms and sends
   our emails, including the mailing list.
-- **Google** (Gmail) hosts our inbox, if you email us directly.
+- **Our email provider** hosts our inbox, if you email us directly.
 - **Cloudflare** hosts this website. Like any web host, it briefly processes
   technical details such as your IP address to deliver pages and protect the
   site from attacks.
@@ -66,10 +66,10 @@ until you unsubscribe or ask us to remove you.
 
 You can ask us at any time to see the details we hold about you, correct them,
 or delete them. You can also leave the mailing list whenever you like. Email
-[wgaworshipnights@gmail.com](mailto:wgaworshipnights@gmail.com) and we'll take
+[hello@wheregraceabounds.com](mailto:hello@wheregraceabounds.com) and we'll take
 care of it.
 
 ## Contact
 
 Questions about this page or your details:
-[wgaworshipnights@gmail.com](mailto:wgaworshipnights@gmail.com).
+[hello@wheregraceabounds.com](mailto:hello@wheregraceabounds.com).

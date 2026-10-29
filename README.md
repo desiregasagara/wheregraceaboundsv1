@@ -141,7 +141,7 @@ connected, submitting it fails and shows the fallback below.
 
 **If sending fails** for any reason, the visitor sees a "please try again" message
 with an **"email us your details instead"** link. It opens their email app with a
-message to wgaworshipnights@gmail.com, with the subject and all their details already
+message to hello@wheregraceabounds.com, with the subject and all their details already
 filled in, so nobody is lost. A hidden "honeypot" field filters out most spam bots.
 
 **Kit's free plan** allows up to 10,000 subscribers and unlimited forms, but only

@@ -179,10 +179,10 @@ We collect names, emails, cities and phone or WhatsApp numbers.
 founder has approved the wording.
 
 **Status:** built as `src/pages/privacy.md`, linked from the footer and under every
-form. It describes Kit, Gmail (only if someone emails us) and Cloudflare. It
+form. It describes Kit, our email provider (only if someone emails us) and Cloudflare. It
 says the site uses no cookies or tracking (fonts are self-hosted, so Google Fonts
 isn't contacted), says RSVPs aren't added to the mailing list without their opt-in,
-and gives wgaworshipnights@gmail.com as the contact. **Remaining:** the founder reads
+and gives hello@wheregraceabounds.com as the contact. **Remaining:** the founder reads
 and approves it. Add Luma (3.2) to "Who handles it for us" when it goes live.
 
 ### 1.3 Mailing list sign-up and CTA refresh · `BUILD`
@@ -233,7 +233,7 @@ preview pass.
 - RSVP and host forms require an email address, with an optional WhatsApp or phone
   number.
 - If any submission fails, the visitor gets a pre-filled "email us your details
-  instead" link to wgaworshipnights@gmail.com.
+  instead" link to hello@wheregraceabounds.com.
 
 The submission format (`email_address`, then `fields[<key>]` for first name and custom
 fields) matches Kit's HTML forms. Kit's endpoint allows submissions from any site
@@ -585,6 +585,7 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-10-29 | Main CTA is the mailing list: "There's a seat for you" / "Pull up a chair". Don't use "invite" wording                             | "Get an invite" clashes with "Come as you are"                                                                      |
 | 2026-10-29 | Payments only through third-party embeds                                                                                           | No card data or payment code in our code                                                                            |
 | 2026-10-29 | Contact email is wgaworshipnights@gmail.com (replaces hello@wheregraceabounds.org)                                                 | The address that's actually monitored                                                                               |
+| 2026-10-29 | Contact email changed to hello@wheregraceabounds.com                                                                               | The new address for the site                                                                                        |
 | 2026-10-29 | Not a registered charity; donations via Stripe Payment Links or Fourthwall                                                         | Nonprofit-only tools don't apply; no tax receipts                                                                   |
 | 2026-10-29 | The Gathering Playbook is email-only                                                                                               | Grows the mailing list                                                                                              |
 | 2026-10-29 | The founder's partner gets admin access to Sanity and Luma                                                                         | Two people can run the site day to day                                                                              |
