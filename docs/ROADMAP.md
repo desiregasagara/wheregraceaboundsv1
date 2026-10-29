@@ -402,7 +402,7 @@ live before Sanity. Chunks 2.2–2.4 can follow at any time.)_
 with no problems.
 
 **Status: live since 2026-10-29.** Merged to `main` and deployed by Cloudflare Workers
-Builds in about 45 seconds. A 37-check browser test against
+Builds in about 45 seconds. A 36-check browser test against
 https://www.wheregraceabounds.com passed, with Kit requests intercepted so no
 subscribers were created. It covered: layout at desktop and phone widths, no console
 errors, no third-party requests, fonts, every form posting to the right Kit form,
