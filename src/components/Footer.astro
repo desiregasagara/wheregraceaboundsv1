@@ -2,14 +2,13 @@
 import { getEntry } from "astro:content";
 import Icon from "./Icon.astro";
 import Logo from "./Logo.astro";
-import SignupForm from "./SignupForm.astro";
 
 interface Props {
-  /** Show the mailing list sign-up and the hosting panel link (homepage only). */
-  full?: boolean;
+  /** On the homepage the logo scrolls to the top instead of reloading. */
+  home?: boolean;
 }
 
-const { full = false } = Astro.props;
+const { home = false } = Astro.props;
 const site = (await getEntry("site", "main"))!.data;
 const links = [
   ...site.socials,
@@ -23,20 +22,10 @@ const links = [
 
 <footer class="bg-ink text-ink-foreground">
   <div class="mx-auto flex max-w-6xl flex-col items-center gap-8 px-6 py-20 text-center">
-    <Logo size="lg" href={full ? "#top" : "/"} />
+    <Logo size="lg" href={home ? "#top" : "/"} />
     <p class="max-w-md font-serif text-xl italic opacity-90">
       {site.footer.tagline}
     </p>
-    {full && (
-      <div class="w-full max-w-2xl">
-        <p class="eyebrow opacity-90">{site.footer.signupHeading}</p>
-        <SignupForm
-          source="Footer"
-          button={site.footer.signupButton}
-          class="mt-4"
-        />
-      </div>
-    )}
     <ul class="flex flex-wrap items-center justify-center gap-3">
       {links.map((link) => (
         <li>
@@ -52,19 +41,11 @@ const links = [
         </li>
       ))}
     </ul>
-    <div class="flex flex-wrap items-center justify-center gap-6 text-sm opacity-90">
-      {full && (
-        <button
-          type="button"
-          data-open-host
-          class="underline underline-offset-4 hover:opacity-100"
-        >
-          {site.footer.playbookLink}
-        </button>
-      )}
-      <a href="/privacy" class="underline underline-offset-4 hover:opacity-100">
-        Privacy policy
-      </a>
-    </div>
+    <a
+      href="/privacy"
+      class="text-sm underline underline-offset-4 opacity-90 hover:opacity-100"
+    >
+      Privacy policy
+    </a>
   </div>
 </footer>

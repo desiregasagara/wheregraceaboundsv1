@@ -158,12 +158,12 @@ You need to be logged in (`npx sanity login`) and a member of the Sanity project
 Every form sends to [Kit](https://kit.com) (`src/lib/kit.ts`), which stores each
 person as a subscriber. There are two Kit forms:
 
-| Kit form                 | Confirmation email (double opt-in)   | Used by                                                                                   | Fields sent                                                    |
-| ------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| **Mailing list**         | On                                   | "Pull up a chair" (hero), "Keep me posted" (footer), and RSVPs that tick "keep me posted" | email, `first_name`, `city`, `signup_source`                   |
-| **Gatherings & hosting** | Off ("Auto-confirm new subscribers") | RSVP, waitlist, and the hosting panel                                                     | email, `first_name`, `phone`, `form_type`, `gathering`, `role` |
+| Kit form                 | Confirmation email (double opt-in)   | Used by                                                     | Fields sent                                               |
+| ------------------------ | ------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
+| **Mailing list**         | On                                   | The sign-up at the top of the page ("Pull up a chair")      | email, `first_name`, `city`, `signup_source`              |
+| **Gatherings & hosting** | Off ("Auto-confirm new subscribers") | The hosting panel, and sign-ups that tick "open to hosting" | email, `first_name`, `phone`, `city`, `form_type`, `role` |
 
-`form_type` is `RSVP`, `Waitlist` or `Hosting interest`. **Only send broadcasts to
+`form_type` is `Hosting interest` (the hosting panel) or `Open to hosting` (the sign-up tick box). Add a `city` custom field to the Gatherings & hosting form in Kit to keep the city of "open to hosting" leads. **Only send broadcasts to
 subscribers of the Mailing list form**, using a segment of "subscribed via Mailing
 list". People in Gatherings & hosting haven't agreed to newsletters.
 

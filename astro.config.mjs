@@ -5,6 +5,8 @@ export default defineConfig({
   // Static site: `astro build` writes plain HTML/CSS/JS to dist/, which
   // Cloudflare serves as-is (see wrangler.jsonc).
   output: "static",
+  // The live address, used for absolute links such as the share-preview image.
+  site: "https://www.wheregraceabounds.com",
   server: { host: true, port: 8080 },
   // Fonts are downloaded at build time and served from this site, so visitors'
   // browsers never contact Google.

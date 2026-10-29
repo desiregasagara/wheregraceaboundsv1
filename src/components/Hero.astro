@@ -1,49 +1,43 @@
 ---
+// Photo beside the heading and sign-up form on large screens; stacked, with a
+// shorter crop of the photo, on phones so the form is on the first screen.
 import { Image } from "astro:assets";
 import type { CollectionEntry } from "astro:content";
 import SignupForm from "./SignupForm.astro";
 
-type Props = { hero: CollectionEntry<"home">["data"]["hero"] };
-const { hero } = Astro.props;
+type Props = {
+  hero: CollectionEntry<"home">["data"]["hero"];
+  /** Introduction with {week} and {weekday} already filled in. */
+  intro: string;
+  /** "Next gathering" line with {date} and {time} already filled in. */
+  nextGathering: string;
+};
+const { hero, intro, nextGathering } = Astro.props;
 ---
 
-<section class="mx-auto max-w-5xl px-6 pb-24 pt-10 text-center md:pt-16">
+<section class="mx-auto max-w-6xl px-6 pb-20 pt-8 md:pt-12 lg:grid lg:grid-cols-2 lg:items-center lg:gap-16 lg:pb-28 lg:pt-16">
   <Image
     src={hero.image.url}
     width={hero.image.width}
     height={hero.image.height}
     alt={hero.imageAlt}
     widths={[640, 960, 1280, 1600]}
-    sizes="(min-width: 56rem) 56rem, 100vw"
+    sizes="(min-width: 64rem) 34rem, 100vw"
     loading="eager"
     fetchpriority="high"
-    class="mx-auto w-full max-w-4xl border border-border object-cover"
+    class="aspect-[2/1] w-full border border-border object-cover object-[50%_70%] sm:aspect-[16/10] lg:aspect-[4/5] lg:object-center"
   />
-  <div class="mx-auto mt-14 max-w-3xl">
-    <h1 class="text-6xl md:text-8xl">
+  <div class="mt-10 text-center lg:mt-0 lg:text-left">
+    <h1 class="text-6xl md:text-7xl lg:text-6xl xl:text-7xl">
       {hero.heading} <em class="text-primary">{hero.headingEmphasis}</em>
     </h1>
-    <p class="mx-auto mt-8 max-w-xl text-lg text-muted-foreground">
-      {hero.intro}
+    <p class="mx-auto mt-6 max-w-xl text-lg text-muted-foreground lg:mx-0">
+      {intro}
     </p>
-  </div>
-
-  <div id="join" class="mx-auto mt-14 max-w-2xl scroll-mt-28">
-    <h2 class="text-4xl md:text-5xl">{hero.signupHeading}</h2>
-    <p class="mx-auto mt-4 max-w-md text-muted-foreground">{hero.signupText}</p>
-    <SignupForm
-      source="Homepage hero"
-      button={hero.signupButton}
-      class="mt-8"
-    />
-  </div>
-
-  <div class="mt-12 flex flex-col items-center justify-center gap-4 text-sm sm:flex-row sm:gap-10">
-    <a href="#rsvp" class="underline underline-offset-4">
-      {hero.rsvpLink}
-    </a>
-    <a href="#evening" class="underline underline-offset-4">
-      {hero.eveningLink}
-    </a>
+    <p class="eyebrow mt-6 text-primary">{nextGathering}</p>
+    <div id="join" class="mt-8 scroll-mt-28">
+      <SignupForm source="Homepage" button={hero.signupButton} />
+      <p class="mt-4 text-sm text-muted-foreground">{hero.signupNote}</p>
+    </div>
   </div>
 </section>

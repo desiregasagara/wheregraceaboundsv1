@@ -1,27 +1,36 @@
 // Browser behaviour for the homepage forms and the hosting side panel.
 //
 // Markup contract (see src/components/):
-// - <form data-form="rsvp|host|signup"> inside a [data-form-wrap] element
-// - [data-done] elements in the wrap are shown on success (the RSVP form has two:
-//   data-done="seat" and data-done="waitlist")
+// - <form data-form="signup|host"> inside a [data-form-wrap] element
+// - a [data-done] element in the wrap is shown on success; a [data-name-template]
+//   inside it gets the person's first name filled in
 // - a [data-error] element inside the form is shown if sending fails; its
 //   a[data-fallback] mailto link is filled in with the visitor's details so they
 //   can email them instead
 import { submitToKit, type KitFields, type KitForm } from "../lib/kit";
 
-type Kind = "rsvp" | "host" | "signup";
+type Kind = "signup" | "host";
 
 const field = (data: FormData, name: string) =>
   String(data.get(name) ?? "").trim();
 
-type Options = { gathering?: string; source?: string };
+type Options = { source?: string };
 export type Submission = { subject: string; fields: Record<string, string> };
 type KitSubmission = { form: KitForm; fields: KitFields };
 
+/** What to send to Kit for a form. Free of DOM details so it can be tested. */
+export function kitSubmission(
+  kind: Kind,
+  data: FormData,
+  options: Options = {},
+): KitSubmission {
+  return kitSubmissions(kind, data, options)[0]!;
+}
+
 /**
- * What to send to Kit for a form. The first entry is the submission
- * itself; an RSVP with "keep me posted" ticked also joins the mailing list.
- * Free of DOM details so it can be tested.
+ * Everything to send to Kit for a form. The first entry is the submission
+ * itself; a sign-up with "open to hosting" ticked is also sent to the hosting
+ * form, so potential hosts are all in one place.
  */
 export function kitSubmissions(
   kind: Kind,
@@ -29,54 +38,33 @@ export function kitSubmissions(
   options: Options = {},
 ): KitSubmission[] {
   if (kind === "signup") {
+    const person = {
+      email: field(data, "email"),
+      first_name: field(data, "first_name"),
+      city: field(data, "city"),
+    };
+    const signup: KitSubmission = {
+      form: "mailingList",
+      fields: { ...person, signup_source: options.source ?? "Website" },
+    };
+    if (!data.has("openToHosting")) return [signup];
     return [
-      {
-        form: "mailingList",
-        fields: {
-          email: field(data, "email"),
-          city: field(data, "city"),
-          signup_source: options.source ?? "Website",
-        },
-      },
-    ];
-  }
-
-  const person = {
-    email: field(data, "email"),
-    first_name: field(data, "name"),
-    phone: field(data, "phone"),
-  };
-
-  if (kind === "host") {
-    return [
+      signup,
       {
         form: "gatherings",
-        fields: {
-          ...person,
-          form_type: "Hosting interest",
-          role: field(data, "role"),
-        },
+        fields: { ...person, form_type: "Open to hosting" },
       },
     ];
   }
-
-  const rsvp: KitSubmission = {
-    form: "gatherings",
-    fields: {
-      ...person,
-      form_type: data.has("waitlist") ? "Waitlist" : "RSVP",
-      gathering: options.gathering ?? "",
-    },
-  };
-  if (!data.has("keepPosted")) return [rsvp];
   return [
-    rsvp,
     {
-      form: "mailingList",
+      form: "gatherings",
       fields: {
-        email: person.email,
-        first_name: person.first_name,
-        signup_source: "RSVP form",
+        email: field(data, "email"),
+        first_name: field(data, "name"),
+        phone: field(data, "phone"),
+        form_type: "Hosting interest",
+        role: field(data, "role"),
       },
     },
   ];
@@ -88,31 +76,25 @@ export function buildSubmission(
   data: FormData,
   options: Options = {},
 ): Submission {
-  const [main] = kitSubmissions(kind, data, options);
-  const f: Record<string, string> = main?.fields ?? {};
+  const f: Record<string, string> = kitSubmission(kind, data, options).fields;
   if (kind === "signup") {
     return {
       subject: "Mailing list sign-up",
-      fields: { Email: f["email"] ?? "", City: f["city"] ?? "" },
-    };
-  }
-  const person = {
-    Name: f["first_name"] ?? "",
-    Email: f["email"] ?? "",
-    ...(f["phone"] && { Phone: f["phone"] }),
-  };
-  if (kind === "host") {
-    return {
-      subject: "Hosting interest",
-      fields: { ...person, Role: f["role"] ?? "" },
+      fields: {
+        Name: f["first_name"] ?? "",
+        Email: f["email"] ?? "",
+        City: f["city"] ?? "",
+        ...(data.has("openToHosting") && { "Open to hosting": "Yes" }),
+      },
     };
   }
   return {
-    subject: `${f["form_type"]}: ${f["gathering"]}`,
+    subject: "Hosting interest",
     fields: {
-      ...person,
-      Gathering: f["gathering"] ?? "",
-      "Keep me posted about new rooms": data.has("keepPosted") ? "Yes" : "No",
+      Name: f["first_name"] ?? "",
+      Email: f["email"] ?? "",
+      ...(f["phone"] && { Phone: f["phone"] }),
+      Role: f["role"] ?? "",
     },
   };
 }
@@ -127,7 +109,7 @@ export async function submitForm(
   if (!main) return;
   await submitToKit(main.form, main.fields);
   for (const { form, fields } of extra) {
-    // The RSVP is saved; a failed mailing list opt-in shouldn't undo that.
+    // The sign-up is saved; a failed hosting note shouldn't undo that.
     await submitToKit(form, fields).catch(console.error);
   }
 }
@@ -140,17 +122,24 @@ export function mailtoLink(to: string, { subject, fields }: Submission) {
   return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+/**
+ * Fills "{name}" in a message. Without a name, "{name}" and the comma or space
+ * before it are dropped: "Thank you, {name}." becomes "Thank you."
+ */
+export function withName(template: string, name: string) {
+  return name
+    ? template.replaceAll("{name}", name)
+    : template.replace(/,?\s*\{name\}/g, "");
+}
+
 function showDone(form: HTMLFormElement) {
-  const wrap = form.closest("[data-form-wrap]");
-  const variant =
-    form.dataset["form"] === "rsvp"
-      ? new FormData(form).has("waitlist")
-        ? "waitlist"
-        : "seat"
-      : "";
-  const done = wrap?.querySelector<HTMLElement>(
-    variant ? `[data-done="${variant}"]` : "[data-done]",
-  );
+  const done = form
+    .closest("[data-form-wrap]")
+    ?.querySelector<HTMLElement>("[data-done]");
+  const name = field(new FormData(form), "first_name");
+  done?.querySelectorAll<HTMLElement>("[data-name-template]").forEach((el) => {
+    el.textContent = withName(el.dataset["nameTemplate"] ?? "", name);
+  });
   form.hidden = true;
   if (done) done.hidden = false;
 }
@@ -159,18 +148,6 @@ function initForm(form: HTMLFormElement) {
   const kind = form.dataset["form"] as Kind;
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const error = form.querySelector<HTMLElement>("[data-error]");
-
-  // RSVP: the button reads "Join the Waitlist" while the waitlist box is ticked.
-  const waitlist = form.querySelector<HTMLInputElement>(
-    'input[name="waitlist"]',
-  );
-  const setRsvpLabel = () => {
-    if (!button || !waitlist) return;
-    button.textContent = waitlist.checked
-      ? (button.dataset["waitlistLabel"] ?? "")
-      : (button.dataset["label"] ?? "");
-  };
-  waitlist?.addEventListener("change", setRsvpLabel);
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -186,9 +163,6 @@ function initForm(form: HTMLFormElement) {
     if (error) error.hidden = true;
 
     const options: Options = {
-      ...(form.dataset["gathering"] && {
-        gathering: form.dataset["gathering"],
-      }),
       ...(form.dataset["source"] && { source: form.dataset["source"] }),
     };
     try {
@@ -227,9 +201,30 @@ function initHostPanel() {
   });
 }
 
+/** Links that point at the sign-up form also put the cursor in its first box. */
+function initSignupLinks() {
+  for (const link of document.querySelectorAll("[data-focus-signup]")) {
+    link.addEventListener("click", (event) => {
+      const input = document.querySelector<HTMLInputElement>(
+        '#join input[name="first_name"]',
+      );
+      if (!input) return;
+      // Scroll here rather than following the link, which would move the
+      // cursor back to the link itself.
+      event.preventDefault();
+      document
+        .getElementById("join")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      input.focus({ preventScroll: true });
+      history.replaceState(null, "", "#join");
+    });
+  }
+}
+
 export function init() {
   document
     .querySelectorAll<HTMLFormElement>("form[data-form]")
     .forEach(initForm);
   initHostPanel();
+  initSignupLinks();
 }

@@ -63,15 +63,10 @@ const site = defineCollection({
       z.object({
         label: text,
         url: z.url(),
-        icon: z.enum(["instagram", "youtube", "facebook", "email"]),
+        icon: z.enum(["instagram", "whatsapp", "youtube", "facebook"]),
       }),
     ),
-    footer: z.object({
-      tagline: text,
-      signupHeading: text,
-      signupButton: text,
-      playbookLink: text,
-    }),
+    footer: z.object({ tagline: text }),
   }),
 });
 
@@ -89,19 +84,10 @@ const home = defineCollection({
       week: z.enum(WEEKS),
       weekday: z.enum(WEEKDAYS),
       time: text,
-      seatsTotal: z.number().int().min(1),
       pausedMonths: z.array(z.enum(MONTHS)).nullish(),
-      sessionUpdates: z
-        .array(
-          z.object({
-            date: z.iso.date(),
-            seatsLeft: z.number().int().min(0).nullish(),
-            cancelled: z.boolean().nullish(),
-          }),
-        )
-        .nullish(),
+      cancelledDates: z.array(z.iso.date()).nullish(),
     }),
-    header: z.object({ eveningLink: text, hostLink: text, button: text }),
+    header: z.object({ hostLink: text, button: text }),
     hero: z.object({
       image: z.object({
         url: z.url(),
@@ -112,34 +98,15 @@ const home = defineCollection({
       heading: text,
       headingEmphasis: text,
       intro: text,
-      signupHeading: text,
-      signupText: text,
+      nextGatheringLabel: text,
       signupButton: text,
-      rsvpLink: text,
-      eveningLink: text,
+      signupNote: text,
     }),
     pillars: z.array(z.object({ title: text, text })).min(1),
     evening: z.object({
       eyebrow: text,
       heading: text,
       steps: z.array(z.object({ title: text, duration: text, text })).min(1),
-    }),
-    rsvp: z.object({
-      eyebrow: text,
-      location: text,
-      seatsLabel: text,
-      namePlaceholder: text,
-      emailPlaceholder: text,
-      phonePlaceholder: text,
-      waitlistLabel: text,
-      waitlistLabelEmphasis: text,
-      keepPostedLabel: text,
-      button: text,
-      waitlistButton: text,
-      doneHeading: text,
-      doneText: text,
-      waitlistDoneHeading: text,
-      waitlistDoneText: text,
     }),
     host: z.object({
       eyebrow: text,
@@ -160,9 +127,12 @@ const home = defineCollection({
       doneHeading: text,
       doneText: text,
     }),
+    closing: z.object({ heading: text, text, button: text }),
     forms: z.object({
+      firstNamePlaceholder: text,
       emailPlaceholder: text,
       cityPlaceholder: text,
+      openToHostingLabel: text,
       sending: text,
       signupDoneHeading: text,
       signupDone: text,

@@ -23,7 +23,8 @@ export const siteSettings = defineType({
     defineField({
       name: "socials",
       title: "Social links",
-      description: "The buttons in the footer. Drag to reorder.",
+      description:
+        "The buttons in the footer, next to Email (added automatically). Drag to reorder.",
       type: "array",
       of: [
         defineArrayMember({
@@ -34,6 +35,8 @@ export const siteSettings = defineType({
             defineField({
               name: "url",
               title: "Link",
+              description:
+                "For WhatsApp, use your invite link or https://wa.me/ followed by the number.",
               type: "url",
               validation: (rule) => rule.required(),
             }),
@@ -42,7 +45,7 @@ export const siteSettings = defineType({
               title: "Icon",
               type: "string",
               options: {
-                list: ["instagram", "youtube", "facebook", "email"],
+                list: ["instagram", "whatsapp", "youtube", "facebook"],
                 layout: "radio",
               },
               validation: (rule) => rule.required(),
@@ -58,13 +61,6 @@ export const siteSettings = defineType({
       type: "object",
       fields: [
         paragraph("tagline", "Tagline", "The italic line under the logo."),
-        line(
-          "signupHeading",
-          "Sign-up heading",
-          "Small heading above the footer sign-up form.",
-        ),
-        line("signupButton", "Sign-up button"),
-        line("playbookLink", "Playbook link text"),
       ],
     }),
   ],

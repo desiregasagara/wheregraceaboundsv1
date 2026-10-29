@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KIT_FORMS } from "../lib/kit";
 import {
   buildSubmission,
+  kitSubmission,
   kitSubmissions,
   mailtoLink,
   submitForm,
+  withName,
 } from "../scripts/forms";
 
 const LIST_URL = "https://kit.test/forms/1/subscriptions";
@@ -38,80 +40,69 @@ function mockKit(...responses: Array<{ status: number; body: unknown }>) {
     }));
 }
 
-describe("kitSubmissions", () => {
-  it("sends mailing list sign-ups to the mailing list form", () => {
+describe("kitSubmission", () => {
+  it("sends sign-ups to the mailing list form with first name and city", () => {
     expect(
-      kitSubmissions(
+      kitSubmission(
         "signup",
-        formData({ email: " ada@example.com ", city: "Leeds" }),
-        { source: "Footer" },
-      ),
-    ).toEqual([
-      {
-        form: "mailingList",
-        fields: {
+        formData({
+          first_name: " Ada ",
           email: "ada@example.com",
           city: "Leeds",
-          signup_source: "Footer",
-        },
-      },
-    ]);
-  });
-
-  it("sends RSVPs to the gatherings form, tagged with the gathering", () => {
-    expect(
-      kitSubmissions(
-        "rsvp",
-        formData({ name: "Ada", email: "ada@example.com", phone: "" }),
-        { gathering: "Friday, October 9, 7:30 PM" },
+        }),
+        { source: "Homepage" },
       ),
-    ).toEqual([
-      {
-        form: "gatherings",
-        fields: {
-          email: "ada@example.com",
-          first_name: "Ada",
-          phone: "",
-          form_type: "RSVP",
-          gathering: "Friday, October 9, 7:30 PM",
-        },
-      },
-    ]);
-  });
-
-  it("marks waitlist sign-ups, and adds the mailing list only when ticked", () => {
-    const [rsvp, list] = kitSubmissions(
-      "rsvp",
-      formData({
-        name: "Ada",
-        email: "ada@example.com",
-        waitlist: "on",
-        keepPosted: "on",
-      }),
-      { gathering: "Friday" },
-    );
-
-    expect(rsvp?.fields["form_type"]).toBe("Waitlist");
-    expect(list).toEqual({
+    ).toEqual({
       form: "mailingList",
       fields: {
         email: "ada@example.com",
         first_name: "Ada",
-        signup_source: "RSVP form",
+        city: "Leeds",
+        signup_source: "Homepage",
       },
     });
   });
 
-  it("sends hosting interest with the chosen role", () => {
-    const [host] = kitSubmissions(
-      "host",
-      formData({ name: "Ada", email: "ada@example.com", role: "The Anchor" }),
+  it("also sends sign-ups who are open to hosting to the hosting form", () => {
+    const [signup, host] = kitSubmissions(
+      "signup",
+      formData({
+        first_name: "Ada",
+        email: "ada@example.com",
+        city: "Leeds",
+        openToHosting: "on",
+      }),
     );
+    expect(signup?.form).toBe("mailingList");
+    expect(host).toEqual({
+      form: "gatherings",
+      fields: {
+        email: "ada@example.com",
+        first_name: "Ada",
+        city: "Leeds",
+        form_type: "Open to hosting",
+      },
+    });
+    expect(
+      kitSubmissions("signup", formData({ email: "ada@example.com" })),
+    ).toHaveLength(1);
+  });
 
-    expect(host?.form).toBe("gatherings");
-    expect(host?.fields).toMatchObject({
-      form_type: "Hosting interest",
-      role: "The Anchor",
+  it("sends hosting interest to the gatherings form with the chosen role", () => {
+    expect(
+      kitSubmission(
+        "host",
+        formData({ name: "Ada", email: "ada@example.com", role: "The Anchor" }),
+      ),
+    ).toEqual({
+      form: "gatherings",
+      fields: {
+        email: "ada@example.com",
+        first_name: "Ada",
+        phone: "",
+        form_type: "Hosting interest",
+        role: "The Anchor",
+      },
     });
   });
 });
@@ -131,9 +122,8 @@ describe("submitForm", () => {
     const sent = mockKit();
 
     await submitForm(
-      "rsvp",
+      "host",
       formData({ name: "Ada", email: "ada@example.com", phone: "" }),
-      { gathering: "Friday" },
     );
 
     expect(sent()).toEqual([
@@ -142,36 +132,22 @@ describe("submitForm", () => {
         fields: {
           email_address: "ada@example.com",
           "fields[first_name]": "Ada",
-          "fields[form_type]": "RSVP",
-          "fields[gathering]": "Friday",
+          "fields[form_type]": "Hosting interest",
         },
       },
     ]);
   });
 
-  it("also joins the mailing list when an RSVP ticks keep me posted", async () => {
-    const sent = mockKit();
-
-    await submitForm(
-      "rsvp",
-      formData({ name: "Ada", email: "ada@example.com", keepPosted: "on" }),
-      { gathering: "Friday" },
-    );
-
-    expect(sent().map((call) => call.url)).toEqual([GATHERINGS_URL, LIST_URL]);
-  });
-
-  it("still counts the RSVP as sent if only the mailing list opt-in fails", async () => {
+  it("still counts a sign-up as sent if only the hosting note fails", async () => {
     mockKit(
       { status: 200, body: { status: "success" } },
       { status: 500, body: {} },
     );
     vi.spyOn(console, "error").mockImplementation(() => {});
-
     await expect(
       submitForm(
-        "rsvp",
-        formData({ name: "Ada", email: "ada@example.com", keepPosted: "on" }),
+        "signup",
+        formData({ email: "ada@example.com", openToHosting: "on" }),
       ),
     ).resolves.toBeUndefined();
   });
@@ -191,28 +167,36 @@ describe("submitForm", () => {
   });
 });
 
+describe("withName", () => {
+  it("fills in the first name", () => {
+    expect(withName("Thank you for pulling up a chair, {name}.", "Ada")).toBe(
+      "Thank you for pulling up a chair, Ada.",
+    );
+  });
+
+  it("drops the placeholder cleanly when there's no name", () => {
+    expect(withName("Thank you for pulling up a chair, {name}.", "")).toBe(
+      "Thank you for pulling up a chair.",
+    );
+    expect(withName("Thank you for pulling up a chair.", "")).toBe(
+      "Thank you for pulling up a chair.",
+    );
+  });
+});
+
 describe("mailtoLink", () => {
   it("fills in the subject and the visitor's details for the fallback email", () => {
     const submission = buildSubmission(
-      "rsvp",
-      formData({ name: "Ada", email: "ada@example.com", phone: "+44 7000" }),
-      { gathering: "Friday, October 9, 7:30 PM" },
+      "signup",
+      formData({ first_name: "Ada", email: "ada@example.com", city: "Leeds" }),
     );
 
     const link = new URL(mailtoLink("inbox@example.com", submission));
 
     expect(link.pathname).toBe("inbox@example.com");
-    expect(link.searchParams.get("subject")).toBe(
-      "RSVP: Friday, October 9, 7:30 PM",
-    );
+    expect(link.searchParams.get("subject")).toBe("Mailing list sign-up");
     expect(link.searchParams.get("body")).toBe(
-      [
-        "Name: Ada",
-        "Email: ada@example.com",
-        "Phone: +44 7000",
-        "Gathering: Friday, October 9, 7:30 PM",
-        "Keep me posted about new rooms: No",
-      ].join("\n"),
+      "Name: Ada\nEmail: ada@example.com\nCity: Leeds",
     );
   });
 });

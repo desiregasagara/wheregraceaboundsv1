@@ -1,5 +1,7 @@
 ---
+import { getImage } from "astro:assets";
 import { getEntry } from "astro:content";
+import Closing from "../components/Closing.astro";
 import Evening from "../components/Evening.astro";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
@@ -7,12 +9,28 @@ import Hero from "../components/Hero.astro";
 import Host from "../components/Host.astro";
 import HostPanel from "../components/HostPanel.astro";
 import Pillars from "../components/Pillars.astro";
-import Rsvp from "../components/Rsvp.astro";
 import Base from "../layouts/Base.astro";
 import { nextGathering } from "../lib/schedule";
 
 // All copy, links and images come from the Homepage document in Sanity.
 const home = (await getEntry("home", "main"))!.data;
+
+const next = nextGathering(home.schedule, new Date());
+const intro = home.hero.intro
+  .replaceAll("{week}", home.schedule.week)
+  .replaceAll("{weekday}", home.schedule.weekday);
+const nextLabel = home.hero.nextGatheringLabel
+  .replaceAll("{date}", next.date)
+  .replaceAll("{time}", next.time);
+
+// The hero photo, cropped to the size link previews use.
+const share = await getImage({
+  src: home.hero.image.url,
+  width: 1200,
+  height: 630,
+  fit: "cover",
+  format: "jpg",
+});
 ---
 
 <Base
@@ -20,21 +38,18 @@ const home = (await getEntry("home", "main"))!.data;
   description={home.seo.description}
   shareTitle={home.seo.shareTitle}
   shareDescription={home.seo.shareDescription}
+  shareImage={new URL(share.src, Astro.site).href}
 >
   <div id="top" class="min-h-screen">
     <Header header={home.header} />
     <main>
-      <Hero hero={home.hero} />
+      <Hero hero={home.hero} intro={intro} nextGathering={nextLabel} />
       <Pillars pillars={home.pillars} />
       <Evening evening={home.evening} />
-      <Rsvp
-        rsvp={home.rsvp}
-        nextGathering={nextGathering(home.schedule, new Date())}
-        forms={home.forms}
-      />
       <Host host={home.host} />
+      <Closing closing={home.closing} />
     </main>
-    <Footer full />
+    <Footer home />
     <HostPanel
       panel={home.hostPanel}
       roles={home.host.roles}

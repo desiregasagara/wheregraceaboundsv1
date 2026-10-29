@@ -6,7 +6,6 @@ const schedule: Schedule = {
   week: "second",
   weekday: "Friday",
   time: "7:30 PM",
-  seatsTotal: 18,
   pausedMonths: ["January", "April", "September"],
 };
 const on = (date: string) => new Date(`${date}T05:00:00Z`);
@@ -19,8 +18,6 @@ describe("nextGathering", () => {
       isoDate: "2026-11-13",
       date: "Friday, November 13th",
       time: "7:30 PM",
-      seatsLeft: 18,
-      seatsTotal: 18,
     });
   });
 
@@ -35,19 +32,10 @@ describe("nextGathering", () => {
     expect(next("2027-08-14")).toBe("2027-10-08"); // no September
   });
 
-  it("uses seats left for that exact date, and starts each new date full", () => {
-    const s = {
-      ...schedule,
-      sessionUpdates: [{ date: "2026-11-13", seatsLeft: 4 }],
-    };
-    expect(nextGathering(s, on("2026-11-01")).seatsLeft).toBe(4);
-    expect(nextGathering(s, on("2026-11-14")).seatsLeft).toBe(18);
-  });
-
   it("skips a cancelled date", () => {
     const s = {
       ...schedule,
-      sessionUpdates: [{ date: "2026-12-11", cancelled: true }],
+      cancelledDates: ["2026-12-11"],
     };
     expect(next("2026-11-14", s)).toBe("2027-02-12");
   });

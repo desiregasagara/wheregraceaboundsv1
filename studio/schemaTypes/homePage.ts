@@ -4,12 +4,12 @@ import { line, paragraph } from "./fields";
 
 // One tab per section of the homepage, in the order they appear on the page.
 const groups = [
-  { name: "gathering", title: "Next gathering", default: true },
-  { name: "hero", title: "Top of page" },
+  { name: "hero", title: "Top of page", default: true },
+  { name: "gathering", title: "Gathering dates" },
   { name: "pillars", title: "Three columns" },
   { name: "evening", title: "The evening" },
-  { name: "rsvp", title: "RSVP" },
   { name: "host", title: "Hosting" },
+  { name: "closing", title: "Closing invitation" },
   { name: "forms", title: "Form messages" },
   { name: "header", title: "Menu" },
   { name: "seo", title: "Search & sharing" },
@@ -62,9 +62,53 @@ export const homePage = defineType({
   type: "document",
   groups,
   fields: [
+    section("hero", "Top of page", "hero", [
+      defineField({
+        name: "image",
+        title: "Photo",
+        type: "image",
+        description:
+          "Shown beside the heading on larger screens, and also used as the picture when the site is shared. Ideally at least 1600 pixels wide.",
+        options: { hotspot: true },
+        fields: [
+          defineField({
+            name: "alt",
+            title: "Photo description",
+            type: "string",
+            description:
+              "Describe the photo in a sentence, for people using screen readers.",
+            validation: (rule) => rule.required(),
+          }),
+        ],
+        validation: (rule) => rule.required(),
+      }),
+      line(
+        "heading",
+        "Heading",
+        "The first, plain part of the big heading, e.g. “Come as”.",
+      ),
+      line("headingEmphasis", "Heading (green italic part)", "e.g. “you are.”"),
+      paragraph(
+        "intro",
+        "Introduction",
+        "One or two sentences. {week} and {weekday} are filled in from the gathering dates, e.g. “second” and “Friday”.",
+      ),
+      line(
+        "nextGatheringLabel",
+        "Next gathering line",
+        "{date} and {time} are filled in automatically, e.g. “Next gathering: {date}, {time}”.",
+      ),
+      line("signupButton", "Sign-up button"),
+      line(
+        "signupNote",
+        "Line under the sign-up form",
+        "Tells people what happens next.",
+      ),
+    ]),
+
     defineField({
       name: "schedule",
-      title: "Gathering schedule",
+      title: "Gathering dates",
       type: "object",
       group: "gathering",
       description:
@@ -93,12 +137,6 @@ export const homePage = defineType({
         }),
         line("time", "Time", "e.g. 7:30 PM"),
         defineField({
-          name: "seatsTotal",
-          title: "Seats at each gathering",
-          type: "number",
-          validation: (rule) => rule.required().integer().min(1),
-        }),
-        defineField({
           name: "pausedMonths",
           title: "Months with no gathering",
           type: "array",
@@ -106,93 +144,21 @@ export const homePage = defineType({
           options: { list: [...MONTHS], layout: "grid" },
         }),
         defineField({
-          name: "sessionUpdates",
-          title: "Changes to particular dates",
+          name: "cancelledDates",
+          title: "Cancelled dates",
           description:
-            "Add a date here to set its seats left as RSVPs come in, or to cancel it. Every new date starts with all seats free.",
+            "Add a date to skip it. The website then shows the next one instead.",
           type: "array",
           of: [
             defineArrayMember({
-              type: "object",
-              name: "sessionUpdate",
-              fields: [
-                defineField({
-                  name: "date",
-                  title: "Date of the gathering",
-                  type: "date",
-                  options: { dateFormat: "dddd D MMMM YYYY" },
-                  validation: (rule) => rule.required(),
-                }),
-                defineField({
-                  name: "seatsLeft",
-                  title: "Seats left",
-                  type: "number",
-                  validation: (rule) => rule.integer().min(0),
-                }),
-                defineField({
-                  name: "cancelled",
-                  title: "Cancelled",
-                  description:
-                    "Skip this date. The website shows the next one instead.",
-                  type: "boolean",
-                  initialValue: false,
-                }),
-              ],
-              preview: {
-                select: {
-                  date: "date",
-                  seatsLeft: "seatsLeft",
-                  cancelled: "cancelled",
-                },
-                prepare: ({ date, seatsLeft, cancelled }) => ({
-                  title: date ?? "No date chosen",
-                  subtitle: cancelled
-                    ? "Cancelled"
-                    : seatsLeft != null
-                      ? `${seatsLeft} seats left`
-                      : "",
-                }),
-              },
+              type: "date",
+              options: { dateFormat: "dddd D MMMM YYYY" },
             }),
           ],
         }),
       ],
       validation: (rule) => rule.required(),
     }),
-
-    section("hero", "Top of page", "hero", [
-      defineField({
-        name: "image",
-        title: "Photo",
-        type: "image",
-        description:
-          "Ideally at least 1600 pixels wide. Smaller copies for phones are made automatically.",
-        options: { hotspot: true },
-        fields: [
-          defineField({
-            name: "alt",
-            title: "Photo description",
-            type: "string",
-            description:
-              "Describe the photo in a sentence, for people using screen readers.",
-            validation: (rule) => rule.required(),
-          }),
-        ],
-        validation: (rule) => rule.required(),
-      }),
-      line(
-        "heading",
-        "Heading",
-        "The first, plain part of the big heading, e.g. “Come as”.",
-      ),
-      line("headingEmphasis", "Heading (green italic part)", "e.g. “you are.”"),
-      paragraph("intro", "Introduction"),
-      line("signupHeading", "Sign-up heading"),
-      paragraph("signupText", "Sign-up text"),
-      line("signupButton", "Sign-up button"),
-      line("rsvpLink", "Link to the RSVP section"),
-      line("eveningLink", "Link to “The evening” section"),
-    ]),
 
     list(
       "pillars",
@@ -216,36 +182,6 @@ export const homePage = defineType({
         ],
         "Numbered automatically. Drag to reorder.",
       ),
-    ]),
-
-    section("rsvp", "RSVP", "rsvp", [
-      line("eyebrow", "Small heading"),
-      line("location", "Location line"),
-      line(
-        "seatsLabel",
-        "Seats label",
-        "{left} and {total} are filled in from the next gathering's seats.",
-      ),
-      line("namePlaceholder", "Name box hint"),
-      line("emailPlaceholder", "Email box hint"),
-      line("phonePlaceholder", "Phone box hint"),
-      line(
-        "waitlistLabelEmphasis",
-        "Waitlist tick box (italic start)",
-        "e.g. “Room full?”",
-      ),
-      line("waitlistLabel", "Waitlist tick box"),
-      line("keepPostedLabel", "Mailing list tick box"),
-      line(
-        "button",
-        "Button",
-        "{date} is filled in from the next gathering's date.",
-      ),
-      line("waitlistButton", "Button when joining the waitlist"),
-      line("doneHeading", "Thank-you heading"),
-      line("doneText", "Thank-you text"),
-      line("waitlistDoneHeading", "Waitlist thank-you heading"),
-      line("waitlistDoneText", "Waitlist thank-you text"),
     ]),
 
     section("host", "Hosting section", "host", [
@@ -280,7 +216,19 @@ export const homePage = defineType({
         line("doneHeading", "Thank-you heading"),
         paragraph("doneText", "Thank-you text"),
       ],
-      "The side panel that opens from “Express Interest in Hosting”.",
+      "The side panel that opens from the hosting button.",
+    ),
+
+    section(
+      "closing",
+      "Closing invitation",
+      "closing",
+      [
+        line("heading", "Heading"),
+        paragraph("text", "Text"),
+        line("button", "Button", "Takes people back up to the sign-up form."),
+      ],
+      "The band at the bottom of the page, just above the footer.",
     ),
 
     section(
@@ -288,14 +236,24 @@ export const homePage = defineType({
       "Form messages",
       "forms",
       [
-        line("emailPlaceholder", "Mailing list: email box hint"),
-        line("cityPlaceholder", "Mailing list: city box hint"),
+        line("firstNamePlaceholder", "Sign-up: first name box hint"),
+        line("emailPlaceholder", "Sign-up: email box hint"),
+        line("cityPlaceholder", "Sign-up: city box hint"),
+        line(
+          "openToHostingLabel",
+          "Sign-up: “open to hosting” tick box",
+          "If ticked, the person is also added to the Gatherings & hosting form in Kit as “Open to hosting”.",
+        ),
         line("sending", "Button text while sending"),
-        line("signupDoneHeading", "Mailing list thank-you heading"),
-        paragraph("signupDone", "Mailing list thank-you text"),
+        line(
+          "signupDoneHeading",
+          "Sign-up thank-you heading",
+          "{name} is filled in with the person's first name.",
+        ),
+        paragraph("signupDone", "Sign-up thank-you text"),
         defineField({
           name: "signupConfirm",
-          title: "Mailing list “confirm your email” line",
+          title: "Sign-up “confirm your email” line",
           type: "string",
           description:
             "Leave empty if the Kit form's confirmation email is ever turned off.",
@@ -310,16 +268,15 @@ export const homePage = defineType({
           "Error message link",
           "Opens the visitor's email app with their details filled in.",
         ),
-        line("privacyNote", "Note under the RSVP and hosting forms"),
+        line("privacyNote", "Note under the hosting form"),
         line("privacyLink", "Privacy policy link text"),
       ],
-      "Messages shared by every form on the page.",
+      "Messages shared by the forms on the page.",
     ),
 
     section("header", "Menu", "header", [
-      line("eveningLink", "Link to “The evening”"),
       line("hostLink", "Link to hosting"),
-      line("button", "Button"),
+      line("button", "Button", "Takes people to the sign-up form."),
     ]),
 
     section("seo", "Search & sharing", "seo", [

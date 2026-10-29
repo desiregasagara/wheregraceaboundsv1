@@ -21,14 +21,15 @@ site owner. You can bookmark the page, and it works on a phone too.
 
 The menu on the left has three items:
 
-| To change…                                                                   | Open              |
-| ---------------------------------------------------------------------------- | ----------------- |
-| Any text on the homepage, the next gathering, seats left, the photo, buttons | **Homepage**      |
-| Social media links, the contact email, the footer text                       | **Site settings** |
-| The privacy policy, or any other text page                                   | **Text pages**    |
+| To change…                                                    | Open              |
+| ------------------------------------------------------------- | ----------------- |
+| Any text on the homepage, gathering dates, the photo, buttons | **Homepage**      |
+| Social media links, the contact email, the footer text        | **Site settings** |
+| The privacy policy, or any other text page                    | **Text pages**    |
 
-**Homepage** is split into tabs along the top: Next gathering, Top of page, Three
-columns, The evening, RSVP, Hosting, Form messages, Menu, and Search & sharing. Each
+**Homepage** is split into tabs along the top: Top of page, Gathering dates, Three
+columns, The evening, Hosting, Closing invitation, Form messages, Menu, and Search &
+sharing. Each
 box has a short note underneath saying what it's for.
 
 ---
@@ -52,25 +53,16 @@ That's it. The live site updates within a couple of minutes.
 ### Gathering dates (automatic)
 
 **You don't need to change the date.** The website works it out from the pattern in
-**Homepage → Next gathering → Gathering schedule**: currently the **second Friday** of
-each month at **7:30 PM**, with no gathering in **January, April or September**. The
-morning after each gathering, the site moves on to the next date by itself, with all
-seats free again.
+**Homepage → Gathering dates**: currently the **second Friday** of each month at
+**7:30 PM**, with no gathering in **January, April or September**. The morning after
+each gathering, the site moves on to the next date by itself. It appears at the top of
+the page as "Next gathering: …".
 
-**As RSVPs come in**, under **Changes to particular dates**:
-
-1. Click **Add item**.
-2. Pick the **Date of the gathering**.
-3. Enter **Seats left**, and publish.
-
-Next time, just update the same item's number. You can delete old items once their
-date has passed, or leave them; they're ignored.
-
-**To cancel a gathering**, add an item for that date and tick **Cancelled**. The
-website then shows the next date instead.
-
-**To change the pattern**, for example a different week, day, time, number of seats or
-months off, edit **Gathering schedule** and publish.
+- **To skip a date**, add it under **Cancelled dates** and publish. The website then
+  shows the following one instead.
+- **To change the pattern**, for example a different week, day, time or months off,
+  edit **Gathering dates** and publish. The introduction at the top of the page uses
+  `{week}` and `{weekday}`, so it updates too.
 
 ### Lists (columns, steps of the evening, host roles)
 
@@ -79,6 +71,13 @@ months off, edit **Gathering schedule** and publish.
 - **To remove one**, click the **⋯** menu on the item and choose **Remove**.
 
 ---
+
+## Social links
+
+**Site settings → Social links** sets the buttons in the footer. Email is added
+automatically from **Contact email**. To add WhatsApp, click **Add item**, choose the
+WhatsApp icon, and paste your group invite link or `https://wa.me/` followed by the
+phone number in international format (for example `https://wa.me/447700900123`).
 
 ## Changing the photo
 
@@ -111,17 +110,16 @@ Everything people send through the website is stored in **Kit**. Log in at
 <https://app.kit.com> and go to **Grow → Subscribers**.
 
 - Filter by form to see each list:
-  - **Gatherings & hosting:** everyone who RSVPed, joined a waitlist or offered to
-    host. The `form_type` field says which (RSVP, Waitlist or Hosting interest), and
-    `gathering` says which date they're coming to.
-  - **Mailing list:** people who signed up for news and confirmed by email. `city`
-    shows where they are.
-- To see who's coming to a particular gathering, filter Gatherings & hosting
-  subscribers by the `gathering` field.
+  - **Mailing list:** everyone who pulled up a chair and confirmed by email. It
+    shows their first name and `city`. This is who you invite when a room opens near
+    them.
+  - **Gatherings & hosting:** possible hosts. `form_type` says how they got there:
+    **Hosting interest** (they used the hosting form, and `role` says which role) or
+    **Open to hosting** (they ticked the box when signing up).
 - To get an email when someone new arrives, turn on **Settings → Notifications →
   Subscribes**. Kit sends these in an hourly batch.
 - **Only send broadcasts to Mailing list subscribers.** People in Gatherings &
-  hosting agreed to hear about their gathering, not to receive news.
+  hosting agreed to talk about hosting, not to receive news.
 
 Some people may email their details to hello@wheregraceabounds.com instead. The
 website offers that if a form ever fails to send, so check the inbox too.

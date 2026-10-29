@@ -1,5 +1,5 @@
 // Works out the next gathering from the repeating schedule set in Sanity
-// (Homepage → Next gathering), e.g. "the second Friday of each month, except
+// (Homepage → Gathering dates), e.g. "the second Friday of each month, except
 // January, April and September".
 //
 // The site is rebuilt every morning (see worker/index.js), so the date moves
@@ -34,17 +34,9 @@ export type Schedule = {
   week: (typeof WEEKS)[number];
   weekday: (typeof WEEKDAYS)[number];
   time: string;
-  seatsTotal: number;
   pausedMonths?: string[] | null | undefined;
-  /** Changes for one particular date: seats left, or cancelled. */
-  sessionUpdates?:
-    | {
-        date: string;
-        seatsLeft?: number | null | undefined;
-        cancelled?: boolean | null | undefined;
-      }[]
-    | null
-    | undefined;
+  /** Dates (YYYY-MM-DD) to skip. */
+  cancelledDates?: string[] | null | undefined;
 };
 
 export type Gathering = {
@@ -53,8 +45,6 @@ export type Gathering = {
   /** e.g. "Friday, November 13th" */
   date: string;
   time: string;
-  seatsLeft: number;
-  seatsTotal: number;
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -87,9 +77,7 @@ function dayInMonth(year: number, month: number, schedule: Schedule): Date {
 export function nextGathering(schedule: Schedule, today: Date): Gathering {
   const todayIso = iso(today);
   const paused = new Set(schedule.pausedMonths ?? []);
-  const updates = new Map(
-    (schedule.sessionUpdates ?? []).map((u) => [u.date, u]),
-  );
+  const cancelled = new Set(schedule.cancelledDates ?? []);
 
   // Look up to two years ahead; a schedule with every month paused is a mistake.
   for (let i = 0; i < 24; i++) {
@@ -99,18 +87,15 @@ export function nextGathering(schedule: Schedule, today: Date): Gathering {
     const dayIso = iso(day);
     if (dayIso < todayIso) continue;
     if (paused.has(MONTHS[day.getUTCMonth()]!)) continue;
-    const update = updates.get(dayIso);
-    if (update?.cancelled) continue;
+    if (cancelled.has(dayIso)) continue;
 
     return {
       isoDate: dayIso,
       date: `${WEEKDAYS[day.getUTCDay()]}, ${MONTHS[day.getUTCMonth()]} ${ordinal(day.getUTCDate())}`,
       time: schedule.time,
-      seatsLeft: update?.seatsLeft ?? schedule.seatsTotal,
-      seatsTotal: schedule.seatsTotal,
     };
   }
   throw new Error(
-    "No gathering found in the next two years. Check the schedule in Sanity (Homepage → Next gathering): are all months paused?",
+    "No gathering found in the next two years. Check the schedule in Sanity (Homepage → Gathering dates): are all months paused?",
   );
 }

@@ -1,0 +1,18 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+type Props = { closing: CollectionEntry<"home">["data"]["closing"] };
+const { closing } = Astro.props;
+---
+
+<section class="border-t border-border bg-card">
+  <div class="mx-auto max-w-2xl px-6 py-24 text-center">
+    <h2 class="text-5xl md:text-6xl">{closing.heading}</h2>
+    <p class="mx-auto mt-6 max-w-md text-lg text-muted-foreground">
+      {closing.text}
+    </p>
+    <a href="#join" data-focus-signup class="btn-primary mt-10">
+      {closing.button}
+    </a>
+  </div>
+</section>
