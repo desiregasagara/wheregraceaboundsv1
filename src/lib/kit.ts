@@ -9,7 +9,7 @@
 // To connect a form: open it in Kit, click Embed → HTML, and copy the address in
 // the <form action="..."> attribute (https://app.kit.com/forms/<id>/subscriptions).
 export const KIT_FORMS = {
-  mailingList: "",
+  mailingList: "https://app.kit.com/forms/10115999/subscriptions",
   gatherings: "",
 };
 
