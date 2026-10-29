@@ -65,10 +65,20 @@ const button = rsvp.button.replace("{date}", nextGathering.date);
         />
         <input
           required
-          name="contact"
+          type="email"
+          name="email"
+          autocomplete="email"
           class="field"
-          placeholder={rsvp.contactPlaceholder}
-          aria-label="Email or WhatsApp"
+          placeholder={rsvp.emailPlaceholder}
+          aria-label="Email"
+        />
+        <input
+          type="tel"
+          name="phone"
+          autocomplete="tel"
+          class="field"
+          placeholder={rsvp.phonePlaceholder}
+          aria-label="WhatsApp number (optional)"
         />
         <label class="flex cursor-pointer items-start gap-3 pt-2 text-sm opacity-90">
           <input type="checkbox" name="waitlist" class="mt-1 accent-primary" />

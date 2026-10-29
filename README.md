@@ -6,7 +6,7 @@ held in living rooms around the world.
 It's a single landing page, plus a privacy policy. It introduces the idea, walks
 through the rhythm of an evening, invites visitors to join the mailing list, lets
 them reserve a seat at the next gathering, and asks people to host a room. Form
-submissions are emailed to **wgaworshipnights@gmail.com**.
+submissions are stored in **MailerLite**.
 
 > [!WARNING]
 > **Pushing to `main` deploys to the live site.** The site runs on Cloudflare, which
@@ -52,7 +52,7 @@ Edit a file and the browser updates on its own.
 | [Astro](https://astro.build)                         | Builds the site into plain HTML files. There's no server to run or maintain.       |
 | [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written in the markup. |
 | [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the built files. `wrangler` is Cloudflare's command-line tool.               |
-| [FormSubmit](https://formsubmit.co)                  | Free service that turns form submissions into emails. No account needed.           |
+| [MailerLite](https://www.mailerlite.com)             | Stores every form submission and sends the mailing list emails.                    |
 | TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.         |
 
 Fonts (Cormorant Garamond, Great Vibes, Plus Jakarta Sans) are downloaded from Google
@@ -80,8 +80,7 @@ Google. They're set up in `astro.config.mjs`.
 │   │   └── Prose.astro      ← Layout for text pages like the privacy policy.
 │   ├── scripts/forms.ts     ← Browser code: form sending, success/error states, host panel.
 │   ├── lib/
-│   │   ├── send-form.ts     ← Emails a form submission via FormSubmit.
-│   │   └── mailing-list.ts  ← Mailing list sign-ups (swap in MailerLite here later).
+│   │   └── mailerlite.ts    ← Sends forms to MailerLite. The two form addresses go here.
 │   ├── content.config.ts    ← The shape every content file must have (checked on build).
 │   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
 │   └── test/                ← Tests.
@@ -122,27 +121,32 @@ Google. They're set up in `astro.config.mjs`.
 
 ## Forms
 
-| Form                                                                         | Email subject                          | Fields                                             |
-| ---------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------- |
-| Mailing list ("Pull up a chair" in the hero, "Keep me posted" in the footer) | `Mailing list sign-up`                 | Email, City, Signed up from                        |
-| RSVP                                                                         | `RSVP: Friday, October 9, 7:30 PM`     | Name, Contact, Gathering, Waitlist, Keep me posted |
-| Waitlist (RSVP with "Room full?" ticked)                                     | `Waitlist: Friday, October 9, 7:30 PM` | Same as RSVP                                       |
-| Host interest (side panel)                                                   | `Hosting interest`                     | Name, Contact, Role                                |
+Every form sends to [MailerLite](https://www.mailerlite.com) (`src/lib/mailerlite.ts`),
+which stores each person as a subscriber. There are two MailerLite embedded forms:
 
-All of them are emailed to **wgaworshipnights@gmail.com** through
-[FormSubmit](https://formsubmit.co) (`src/lib/send-form.ts`).
+| MailerLite form          | Double opt-in | Used by                                                                                   | Fields sent                                                |
+| ------------------------ | ------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Mailing list**         | On            | "Pull up a chair" (hero), "Keep me posted" (footer), and RSVPs that tick "keep me posted" | `email`, `city`, `name`, `signup_source`                   |
+| **Gatherings & hosting** | Off           | RSVP, waitlist, and the hosting panel                                                     | `email`, `name`, `phone`, `form_type`, `gathering`, `role` |
 
-- **One-time setup:** the first time anyone submits a form, FormSubmit sends an
-  "Activate form" email to that inbox. **Nothing is delivered until you click its
-  link.** Submit a test on the live site after deploying, and check spam.
-- **Optional:** after activating, FormSubmit offers a random alias. Paste it into
-  `FORM_ENDPOINT` in `src/lib/send-form.ts` to keep the Gmail address out of the page
-  source.
-- **Mailing list:** until MailerLite is set up (roadmap chunk 1.1), sign-ups arrive as
-  emails. Keep them, because they can be imported into MailerLite later. To switch,
-  change only the `subscribe()` function in `src/lib/mailing-list.ts`.
-- **Spam:** a hidden "honeypot" field catches most bots. If sending fails, the visitor
-  sees a "please try again" message and keeps what they typed.
+`form_type` is `RSVP`, `Waitlist` or `Hosting interest`, so you can filter by it in
+MailerLite. **Only send campaigns to the Mailing list group.** People in Gatherings &
+hosting haven't agreed to newsletters.
+
+**Connecting the forms:** paste each form's address into `MAILERLITE_FORMS` in
+`src/lib/mailerlite.ts`. Find it in MailerLite under **Forms → Embedded forms → (the
+form) → Overview → Embed form to your website → HTML**: it's the `action="…"` URL. The
+setup steps are in [docs/ROADMAP.md](docs/ROADMAP.md), chunk 1.1. Until a form is
+connected, submitting it fails and shows the fallback below.
+
+**If sending fails** for any reason, the visitor sees a "please try again" message
+with an **"email us your details instead"** link. It opens their email app with a
+message to wgaworshipnights@gmail.com, with the subject and all their details already
+filled in, so nobody is lost. A hidden "honeypot" field filters out most spam bots.
+
+**Free plan limits:** MailerLite's free plan allows 250 subscribers and 3 forms.
+Everyone who RSVPs or offers to host counts toward the 250, not just the mailing
+list. Above 250, MailerLite locks sending until you upgrade.
 
 ---
 
@@ -180,8 +184,8 @@ bun run preview   # the site works when run the way Cloudflare runs it
 Tests live in `src/test/` and use a fake network, so running them never sends real
 emails.
 
-- `forms.test.ts` checks that each form sends the right subject and fields.
-- `send-form.test.ts` checks the FormSubmit request and its error handling.
+- `forms.test.ts` checks what each form sends to MailerLite, the RSVP "keep me
+  posted" opt-in, error handling, and the fallback email.
 
 Add new tests there as `*.test.ts` files.
 

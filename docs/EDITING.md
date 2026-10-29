@@ -67,7 +67,7 @@ nextGathering:
   seatsTotal: 18
 ```
 
-As RSVPs arrive in the inbox, lower `seatsLeft`. It must be a plain number, with no
+As RSVPs come in (see [Seeing RSVPs and sign-ups](#seeing-rsvps-and-sign-ups)), lower `seatsLeft`. It must be a plain number, with no
 words. The RSVP button and the email subjects update by themselves.
 
 ### Adding or removing a list item
@@ -76,6 +76,27 @@ Some sections are lists, such as the three pillars, the steps of the evening and
 host roles. Each item starts with `- `. To add one, copy an existing item, including
 its `- ` line and the indented lines under it, paste it below, and edit the text. To
 remove one, delete the whole item.
+
+---
+
+## Seeing RSVPs and sign-ups
+
+Everything people send through the website is stored in **MailerLite**, not emailed.
+Log in at <https://dashboard.mailerlite.com> and go to **Subscribers**.
+
+- **Groups** shows two lists:
+  - **Gatherings & hosting:** everyone who RSVPed, joined a waitlist or offered to
+    host. The `form_type` column says which (RSVP, Waitlist or Hosting interest), and
+    `gathering` says which date they're coming to.
+  - **Mailing list:** people who signed up for news and confirmed by email. `city`
+    shows where they are.
+- To see who's coming to a particular gathering, open **Gatherings & hosting** and
+  filter by `gathering`.
+- **Only send newsletters to the Mailing list group.** People in Gatherings & hosting
+  agreed to hear about their gathering, not to receive news.
+
+Some people may email their details to wgaworshipnights@gmail.com instead. The
+website offers that if a form ever fails to send, so check the inbox too.
 
 ---
 

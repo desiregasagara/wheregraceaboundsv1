@@ -19,11 +19,11 @@ what you can ask us to do with it.
 
 Only what you type into our forms:
 
-- **Reserving a seat or joining the waitlist:** your name, an email address or
-  WhatsApp number, whether you joined the waitlist, and whether you'd like to
-  hear about new rooms.
-- **Expressing interest in hosting:** your name, an email address or phone
-  number, and the role you're interested in.
+- **Reserving a seat or joining the waitlist:** your name, your email address,
+  your WhatsApp number if you give it, which gathering you're coming to, and
+  whether you joined the waitlist.
+- **Expressing interest in hosting:** your name, your email address, your phone
+  number if you give it, and the role you're interested in.
 - **Joining the mailing list:** your email address and the city you live in or
   near.
 
@@ -36,15 +36,19 @@ We don't use cookies, advertising or tracking on this website.
 - To talk with you about hosting, if you've offered to.
 - If you joined the mailing list, to let you know when a room opens near you and
   to send occasional news, never more than once a month. Your city helps us
-  see where people are waiting, so we know where to open rooms next.
+  see where people are waiting, so we know where to open rooms next. You'll
+  get an email asking you to confirm first, and you're only added once you do.
+
+Reserving a seat or offering to host doesn't add you to the mailing list. You
+only join it if you sign up for it, or tick "keep me posted" and then confirm.
 
 We never sell your details or share them with anyone for their own use.
 
 ## Who handles it for us
 
-- **FormSubmit** (formsubmit.co) passes what you type into our forms on to our
-  email inbox.
-- **Google** (Gmail) hosts that inbox.
+- **MailerLite** (mailerlite.com) stores what you type into our forms and sends
+  our emails, including the mailing list.
+- **Google** (Gmail) hosts our inbox, if you email us directly.
 - **Cloudflare** hosts this website. Like any web host, it briefly processes
   technical details such as your IP address to deliver pages and protect the
   site from attacks.

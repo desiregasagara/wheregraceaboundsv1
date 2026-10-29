@@ -7,8 +7,11 @@
 // - a [data-error] element inside the form is shown if sending fails; its
 //   a[data-fallback] mailto link is filled in with the visitor's details so they
 //   can email them instead
-import { subscribe } from "../lib/mailing-list";
-import { sendForm } from "../lib/send-form";
+import {
+  submitToMailerLite,
+  type MailerLiteFields,
+  type MailerLiteForm,
+} from "../lib/mailerlite";
 
 type Kind = "rsvp" | "host" | "signup";
 
@@ -17,61 +20,120 @@ const field = (data: FormData, name: string) =>
 
 type Options = { gathering?: string; source?: string };
 export type Submission = { subject: string; fields: Record<string, string> };
+type MailerLiteSubmission = { form: MailerLiteForm; fields: MailerLiteFields };
 
-/** Works out the email subject and fields for a form. Free of DOM details so it can be tested. */
+/**
+ * What to send to MailerLite for a form. The first entry is the submission
+ * itself; an RSVP with "keep me posted" ticked also joins the mailing list.
+ * Free of DOM details so it can be tested.
+ */
+export function mailerLiteSubmissions(
+  kind: Kind,
+  data: FormData,
+  options: Options = {},
+): MailerLiteSubmission[] {
+  if (kind === "signup") {
+    return [
+      {
+        form: "mailingList",
+        fields: {
+          email: field(data, "email"),
+          city: field(data, "city"),
+          signup_source: options.source ?? "Website",
+        },
+      },
+    ];
+  }
+
+  const person = {
+    email: field(data, "email"),
+    name: field(data, "name"),
+    phone: field(data, "phone"),
+  };
+
+  if (kind === "host") {
+    return [
+      {
+        form: "gatherings",
+        fields: {
+          ...person,
+          form_type: "Hosting interest",
+          role: field(data, "role"),
+        },
+      },
+    ];
+  }
+
+  const rsvp: MailerLiteSubmission = {
+    form: "gatherings",
+    fields: {
+      ...person,
+      form_type: data.has("waitlist") ? "Waitlist" : "RSVP",
+      gathering: options.gathering ?? "",
+    },
+  };
+  if (!data.has("keepPosted")) return [rsvp];
+  return [
+    rsvp,
+    {
+      form: "mailingList",
+      fields: {
+        email: person.email,
+        name: person.name,
+        signup_source: "RSVP form",
+      },
+    },
+  ];
+}
+
+/** The same submission written out for a person, used for the fallback email. */
 export function buildSubmission(
   kind: Kind,
   data: FormData,
   options: Options = {},
 ): Submission {
+  const [main] = mailerLiteSubmissions(kind, data, options);
+  const f = main?.fields ?? {};
   if (kind === "signup") {
     return {
       subject: "Mailing list sign-up",
-      fields: {
-        Email: field(data, "email"),
-        City: field(data, "city"),
-        "Signed up from": options.source ?? "Website",
-      },
+      fields: { Email: f["email"] ?? "", City: f["city"] ?? "" },
     };
   }
-
-  const person = { Name: field(data, "name"), Contact: field(data, "contact") };
-
+  const person = {
+    Name: f["name"] ?? "",
+    Email: f["email"] ?? "",
+    ...(f["phone"] && { Phone: f["phone"] }),
+  };
   if (kind === "host") {
     return {
       subject: "Hosting interest",
-      fields: { ...person, Role: field(data, "role") },
+      fields: { ...person, Role: f["role"] ?? "" },
     };
   }
-
-  const waitlist = data.has("waitlist");
-  const gathering = options.gathering ?? "";
   return {
-    subject: `${waitlist ? "Waitlist" : "RSVP"}: ${gathering}`,
+    subject: `${f["form_type"]}: ${f["gathering"]}`,
     fields: {
       ...person,
-      Gathering: gathering,
-      Waitlist: waitlist ? "Yes" : "No",
+      Gathering: f["gathering"] ?? "",
       "Keep me posted about new rooms": data.has("keepPosted") ? "Yes" : "No",
     },
   };
 }
 
-/** Sends one form submission. */
+/** Sends one form submission. Fails only if the main submission fails. */
 export async function submitForm(
   kind: Kind,
   data: FormData,
   options: Options = {},
 ): Promise<void> {
-  const { subject, fields } = buildSubmission(kind, data, options);
-  if (kind === "signup") {
-    return subscribe({
-      email: fields["Email"] ?? "",
-      city: fields["City"] ?? "",
-      source: fields["Signed up from"] ?? "",
-    });
+  const [main, ...extra] = mailerLiteSubmissions(kind, data, options);
+  if (!main) return;
+  await submitToMailerLite(main.form, main.fields);
+  for (const { form, fields } of extra) {
+    // The RSVP is saved; a failed mailing list opt-in shouldn't undo that.
+    await submitToMailerLite(form, fields).catch(console.error);
   }
-  return sendForm(subject, fields);
 }
 
 /** A mailto: link that opens the visitor's email app with their details filled in. */

@@ -65,7 +65,7 @@ needing attention.
 | Copy, images, pages, resources      | Sanity                                  | Sanity Studio        |
 | Mailing list                        | MailerLite                              | MailerLite dashboard |
 | Gatherings, RSVPs, seats, waitlists | Luma                                    | Luma dashboard       |
-| Host interest form (until Luma)     | FormSubmit → wgaworshipnights@gmail.com | Gmail                |
+| Form submissions (until Luma)       | MailerLite                              | MailerLite dashboard |
 | Donations                           | Stripe Payment Links, or Fourthwall     | That service         |
 | Merch                               | Fourthwall (print on demand) or Shopify | That service         |
 
@@ -73,27 +73,27 @@ needing attention.
 
 ## Status
 
-| ID  | Chunk                                      | Type  | Status                                    |
-| --- | ------------------------------------------ | ----- | ----------------------------------------- |
-| 0.1 | Activate FormSubmit                        | HUMAN | Not started                               |
-| 1.1 | Set up MailerLite                          | HUMAN | Not started                               |
-| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval     |
-| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Built; MailerLite hookup waits on 1.1     |
-| 2.1 | Port the site to Astro (content in files)  | BUILD | Done (`astro` branch)                     |
-| 2.2 | Set up Sanity and the content model        | HUMAN | Not started                               |
-| 2.3 | Read content from Sanity                   | BUILD | Not started                               |
-| 2.4 | Rebuild the site when content is published | BUILD | Not started                               |
-| 2.5 | Switch production to the Astro site        | BUILD | Ready; needs founder sign-off             |
-| 2.6 | Editor guide for the non-technical editor  | BUILD | Done for content files; redo after Sanity |
-| 3.1 | Set up Luma                                | HUMAN | Not started                               |
-| 3.2 | "Find a Gathering" page                    | BUILD | Not started                               |
-| 3.3 | Host onboarding guide                      | HUMAN | Not started                               |
-| 4.1 | Resources section                          | BUILD | Not started                               |
-| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                               |
-| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                               |
-| 5.1 | Choose donation and merch providers        | HUMAN | Not started                               |
-| 5.2 | Support page                               | BUILD | Not started                               |
-| X.1 | Privacy-friendly analytics                 | BUILD | Optional                                  |
+| ID  | Chunk                                      | Type  | Status                                     |
+| --- | ------------------------------------------ | ----- | ------------------------------------------ |
+| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: FormSubmit replaced by MailerLite |
+| 1.1 | Set up MailerLite                          | HUMAN | **Next: blocks forms going live**          |
+| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval      |
+| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Built; needs the 2 form URLs from 1.1      |
+| 2.1 | Port the site to Astro (content in files)  | BUILD | Done (`astro` branch)                      |
+| 2.2 | Set up Sanity and the content model        | HUMAN | Not started                                |
+| 2.3 | Read content from Sanity                   | BUILD | Not started                                |
+| 2.4 | Rebuild the site when content is published | BUILD | Not started                                |
+| 2.5 | Switch production to the Astro site        | BUILD | Ready; needs founder sign-off              |
+| 2.6 | Editor guide for the non-technical editor  | BUILD | Done for content files; redo after Sanity  |
+| 3.1 | Set up Luma                                | HUMAN | Not started                                |
+| 3.2 | "Find a Gathering" page                    | BUILD | Not started                                |
+| 3.3 | Host onboarding guide                      | HUMAN | Not started                                |
+| 4.1 | Resources section                          | BUILD | Not started                                |
+| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                                |
+| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                                |
+| 5.1 | Choose donation and merch providers        | HUMAN | Not started                                |
+| 5.2 | Support page                               | BUILD | Not started                                |
+| X.1 | Privacy-friendly analytics                 | BUILD | Optional                                   |
 
 **Order:** Phase 0 → 1 → 2. After that, Phases 3, 4 and 5 can run in any order or in
 parallel, each starting when its trigger is met.
@@ -107,21 +107,11 @@ account, a decision or writing from a person first.
 
 ## Phase 0: Finish the current setup
 
-### 0.1 Activate FormSubmit · `HUMAN`
+### 0.1 Activate FormSubmit · retired
 
-**Depends on:** the current site being live.
-
-The RSVP and host forms send email through FormSubmit, but nothing is delivered
-until the inbox owner confirms it.
-
-1. Submit the RSVP form on the live site.
-2. In wgaworshipnights@gmail.com, open the "Activate form" email from FormSubmit and
-   click the link. Check spam if it isn't there.
-3. Optional: FormSubmit then shows a random alias. Replace the Gmail address in
-   `FORM_ENDPOINT` in `src/lib/send-form.ts` with it, so the address isn't visible in
-   the page source.
-
-**Done when:** a test RSVP arrives in the inbox.
+FormSubmit went down on 2026-10-29: every request returned HTTP 521, which browsers
+report as a CORS error, and live form submissions were lost. All forms now use
+MailerLite (1.1 and 1.3) instead.
 
 ---
 
@@ -134,20 +124,41 @@ built on the current site; 2.1 carries them over to Astro.
 
 ### 1.1 Set up MailerLite · `HUMAN`
 
-**Depends on:** none.
+**Depends on:** none. **This blocks every form on the site**: until it's done, forms
+show the "email us your details instead" fallback.
 
-1. Create a MailerLite account (the free plan is enough to start).
-2. Create a group, e.g. "Where Grace Abounds list".
-3. Add a custom field **`city`** (text).
-4. Turn on **double opt-in**, so subscribers confirm by email. This is required for
-   a worldwide audience.
-5. Create an **embedded form** that collects email and city. Copy its form action
-   URL into this chunk as a note, or share it with whoever builds 1.3.
-6. Write the welcome email (the confirmation follow-up). Suggested tone: "Thank you for
-   pulling up a chair. Here's what to expect…"
+MailerLite stores **every** form submission, not just the mailing list. There are two
+MailerLite forms, because RSVPs mustn't get a "confirm your subscription" email
+while mailing list sign-ups must.
 
-**Done when:** the form action URL is recorded and a test sign-up appears in
-MailerLite with its city filled in.
+1. **Create the account** (Free plan) and invite your partner as an admin (the Free
+   plan has 2 seats).
+2. **Fields:** Name, Email, Phone and City already exist. Under **Subscribers →
+   Fields → Create field**, add five **Text** fields with exactly these names:
+   `signup_source`, `form_type`, `gathering`, `role`, `waitlist`. (`waitlist` isn't
+   used yet; skip it if you prefer.)
+3. **Groups:** under **Subscribers → Groups**, create **Mailing list** and
+   **Gatherings & hosting**.
+4. **Form 1, "Mailing list":** **Forms → Embedded forms → Create**.
+   - Group: **Mailing list**. Double opt-in: **on**.
+   - Fields on the form: Email, City, Name, `signup_source`. They can look any way
+     you like, because the site uses its own design and only needs them to exist.
+     None should be required except Email.
+   - Write the confirmation email, for example: "Thank you for pulling up a chair.
+     Tap below to confirm, and we'll let you know when a room opens near you."
+5. **Form 2, "Gatherings & hosting":** another embedded form.
+   - Group: **Gatherings & hosting**. Double opt-in: **off**.
+   - Fields: Email, Name, Phone, `form_type`, `gathering`, `role`. Only Email
+     required.
+6. For each form, open **Overview → Embed form to your website → HTML**, and send
+   the whole HTML snippet to whoever does the BUILD step in 1.3. The `action="…"`
+   address is the part that matters.
+
+**Free plan limits to know about:** 250 subscribers, counting **everyone** in both
+groups, and 3 forms (this uses 2). Above 250 subscribers, MailerLite locks sending
+until you upgrade. The cheapest paid plan lifts the limit.
+
+**Done when:** both forms exist and their HTML snippets have been handed over.
 
 ### 1.2 Privacy policy page · `BUILD`
 
@@ -156,7 +167,7 @@ MailerLite with its city filled in.
 We collect names, emails, cities and phone or WhatsApp numbers.
 
 1. Add a `/privacy` page that says what is collected, why, which services process it
-   (MailerLite, FormSubmit, and later Luma), how long it's kept, how to unsubscribe
+   (MailerLite, and later Luma), how long it's kept, how to unsubscribe
    or ask for deletion, and a contact address.
 2. Link to it in the footer and under every form.
 3. Keep the text where a non-technical person can edit it: a Markdown file now, Sanity
@@ -166,11 +177,11 @@ We collect names, emails, cities and phone or WhatsApp numbers.
 founder has approved the wording.
 
 **Status:** built as `src/pages/privacy.md`, linked from the footer and under every
-form. It describes FormSubmit, Gmail and Cloudflare, says the site uses no cookies or
-tracking (fonts are self-hosted, so Google Fonts isn't contacted), and gives
-wgaworshipnights@gmail.com as the contact. **Remaining:** the founder reads and
-approves it. Add MailerLite (1.3) and Luma (3.2) to "Who handles it for us" when each
-goes live.
+form. It describes MailerLite, Gmail (only if someone emails us) and Cloudflare. It
+says the site uses no cookies or tracking (fonts are self-hosted, so Google Fonts
+isn't contacted), says RSVPs aren't added to the mailing list without their opt-in,
+and gives wgaworshipnights@gmail.com as the contact. **Remaining:** the founder reads
+and approves it. Add Luma (3.2) to "Who handles it for us" when it goes live.
 
 ### 1.3 Mailing list sign-up and CTA refresh · `BUILD`
 
@@ -202,26 +213,39 @@ Steps:
    rooms". If ticked, also send that person to MailerLite. Don't sign anyone up
    without their tick.
 5. Add tests for the sign-up's success and error states, with the network mocked as
-   in `src/test/send-form.test.ts`.
+   in `src/test/forms.test.ts`.
 6. Update the README's Forms section.
 
 **Done when:** sign-ups from the hero, the footer and the RSVP opt-in all reach
 MailerLite with their city; all the copy above is in place; and tests, lint and
 preview pass.
 
-**Status:** everything above is built, except the MailerLite connection. Until 1.1 is
-done, sign-ups are **emailed to the inbox** ("Mailing list sign-up", with email, city
-and where they signed up), so none are lost. RSVPs record the "keep me posted" tick in
-the RSVP email. **Remaining, once 1.1 is done:**
+**Status:** built and wired to MailerLite (`src/lib/mailerlite.ts`).
 
-1. Replace the body of `subscribe()` in `src/lib/mailing-list.ts` with a post to the
-   MailerLite form action URL. Check MailerLite's current embedded-form format first.
-   Nothing else in the site needs to change.
-2. Change the success message (`forms.signupDone` in `src/content/home.yaml`) to
-   "Check your inbox to confirm", since double opt-in is on.
-3. Import the sign-ups that arrived by email into MailerLite (CSV import), along with
-   RSVPs who ticked "keep me posted" and gave an email address.
-4. Update the privacy page and the test in `src/test/forms.test.ts`.
+- Sign-ups go to the **Mailing list** form.
+- RSVPs, waitlist sign-ups and hosting interest go to **Gatherings & hosting**, told
+  apart by `form_type`.
+- An RSVP that ticks "keep me posted" is also sent to the Mailing list form, so they
+  get the double opt-in confirmation. If only that second step fails, the RSVP still
+  counts as sent.
+- RSVP and host forms now require an email address, with an optional WhatsApp or
+  phone number.
+- If any submission fails, the visitor gets a pre-filled "email us your details
+  instead" link to wgaworshipnights@gmail.com.
+
+The submission format (`fields[name]`, `ml-submit`, `anticsrf`) follows MailerLite's
+embed code. MailerLite's endpoint allows submissions from any site
+(`access-control-allow-origin: *`, checked 2026-10-29).
+
+**Remaining, once 1.1 hands over the two HTML snippets:**
+
+1. Paste the two `action` URLs into `MAILERLITE_FORMS` in `src/lib/mailerlite.ts`.
+2. Check the snippets' field names match what the site sends (`email`, `name`,
+   `phone`, `city`, `signup_source`, `form_type`, `gathering`, `role`). Custom fields
+   appear as `fields[<name>]`. Adjust `mailerLiteSubmissions()` in
+   `src/scripts/forms.ts` if MailerLite named any differently.
+3. Submit each form once on a preview or live build, and confirm the subscriber shows
+   up in the right group with every field filled in.
 
 ---
 
@@ -251,7 +275,7 @@ the content to Sanity (2.3). That keeps each step small and easy to check.
    lists and every inline heading and paragraph.
 4. Move the hero image to where content can refer to it (e.g. `public/images/`).
 5. Keep the interactive parts as small client-side scripts or islands: the RSVP form,
-   the host side panel, the mailing list form, and `src/lib/send-form.ts`.
+   the host side panel, the mailing list form, and the form-sending code.
 6. Keep the page `<head>`: title, description and Open Graph tags.
 7. Build to static files for Cloudflare. Add a `wrangler.jsonc` that serves the
    output as static assets, and make `bun run preview` serve the built site
@@ -272,7 +296,7 @@ tests, lint and preview pass.
   with no front-end framework.
 - Side-by-side screenshots against the old build matched at desktop and phone widths.
   The only differences are the Phase 1 changes.
-- A browser run with FormSubmit mocked passed 16 checks: every form, the success and
+- A browser run with the form service mocked passed 16 checks: every form, the success and
   error states, the waitlist toggle, the host panel (open, Escape, backdrop click) and
   the honeypot.
 - Fonts are self-hosted through Astro's fonts feature, and the page makes no
@@ -353,7 +377,7 @@ live before Sanity. Chunks 2.2–2.4 can follow at any time.)_
    `wrangler.jsonc` points to.
 4. Optional: push the `astro` branch first. If Cloudflare builds non-production
    branches, check its preview URL.
-5. Merge into `main`, then check the live site: every section, all forms (after 0.1),
+5. Merge into `main`, then check the live site: every section, all forms (after 1.1 and 1.3),
    `/privacy`, a missing page showing the 404, the share preview, the favicon, and
    `robots.txt`.
 6. **Rollback:** if anything is wrong, roll back to the previous deployment in the
@@ -532,25 +556,28 @@ page.
 
 Decisions already made, and why. Add new ones at the bottom.
 
-| Date       | Decision                                                                                               | Why                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| 2026-10-29 | Removed Lovable; the founder maintains the code directly                                               | Full ownership                                                                       |
-| 2026-10-29 | Host on Cloudflare; pushing to `main` deploys to production                                            | Existing setup                                                                       |
-| 2026-10-29 | Forms are emailed via FormSubmit to wgaworshipnights@gmail.com                                         | No backend or account needed                                                         |
-| 2026-10-29 | Removed the unused shadcn/ui component kit                                                             | Nothing used it                                                                      |
-| 2026-10-29 | Move to static Astro instead of TanStack Start                                                         | Fewer moving parts; content-first; no server to maintain                             |
-| 2026-10-29 | Sanity for content, rather than a Git-based CMS                                                        | The non-technical editor needs no GitHub account; better for long articles and files |
-| 2026-10-29 | Luma for gatherings and RSVPs; don't build our own                                                     | Seats, waitlists, reminders and address privacy are solved problems                  |
-| 2026-10-29 | MailerLite for the mailing list, with a `city` field and double opt-in                                 | Easy for non-technical users; city data shows where to open rooms                    |
-| 2026-10-29 | Main CTA is the mailing list: "There's a seat for you" / "Pull up a chair". Don't use "invite" wording | "Get an invite" clashes with "Come as you are"                                       |
-| 2026-10-29 | Payments only through third-party embeds                                                               | No card data or payment code in our code                                             |
-| 2026-10-29 | Contact email is wgaworshipnights@gmail.com (replaces hello@wheregraceabounds.org)                     | The address that's actually monitored                                                |
-| 2026-10-29 | Not a registered charity; donations via Stripe Payment Links or Fourthwall                             | Nonprofit-only tools don't apply; no tax receipts                                    |
-| 2026-10-29 | The Gathering Playbook is email-only                                                                   | Grows the mailing list                                                               |
-| 2026-10-29 | The founder's partner gets admin access to Sanity and Luma                                             | Two people can run the site day to day                                               |
-| 2026-10-29 | Astro can go live before Sanity; content lives in YAML files until then                                | The site is complete without a CMS; Sanity becomes an independent later step         |
-| 2026-10-29 | Self-host fonts with Astro's fonts feature                                                             | No visitor data sent to Google; supports the privacy page's "no tracking" claim      |
-| 2026-10-29 | Until MailerLite exists, mailing list sign-ups are emailed to the inbox                                | No sign-ups lost while the account is being set up                                   |
+| Date       | Decision                                                                                                                  | Why                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 2026-10-29 | Removed Lovable; the founder maintains the code directly                                                                  | Full ownership                                                                       |
+| 2026-10-29 | Host on Cloudflare; pushing to `main` deploys to production                                                               | Existing setup                                                                       |
+| 2026-10-29 | ~~Forms are emailed via FormSubmit~~ (superseded below)                                                                   | —                                                                                    |
+| 2026-10-29 | Removed the unused shadcn/ui component kit                                                                                | Nothing used it                                                                      |
+| 2026-10-29 | Move to static Astro instead of TanStack Start                                                                            | Fewer moving parts; content-first; no server to maintain                             |
+| 2026-10-29 | Sanity for content, rather than a Git-based CMS                                                                           | The non-technical editor needs no GitHub account; better for long articles and files |
+| 2026-10-29 | Luma for gatherings and RSVPs; don't build our own                                                                        | Seats, waitlists, reminders and address privacy are solved problems                  |
+| 2026-10-29 | MailerLite for the mailing list, with a `city` field and double opt-in                                                    | Easy for non-technical users; city data shows where to open rooms                    |
+| 2026-10-29 | Main CTA is the mailing list: "There's a seat for you" / "Pull up a chair". Don't use "invite" wording                    | "Get an invite" clashes with "Come as you are"                                       |
+| 2026-10-29 | Payments only through third-party embeds                                                                                  | No card data or payment code in our code                                             |
+| 2026-10-29 | Contact email is wgaworshipnights@gmail.com (replaces hello@wheregraceabounds.org)                                        | The address that's actually monitored                                                |
+| 2026-10-29 | Not a registered charity; donations via Stripe Payment Links or Fourthwall                                                | Nonprofit-only tools don't apply; no tax receipts                                    |
+| 2026-10-29 | The Gathering Playbook is email-only                                                                                      | Grows the mailing list                                                               |
+| 2026-10-29 | The founder's partner gets admin access to Sanity and Luma                                                                | Two people can run the site day to day                                               |
+| 2026-10-29 | Astro can go live before Sanity; content lives in YAML files until then                                                   | The site is complete without a CMS; Sanity becomes an independent later step         |
+| 2026-10-29 | Self-host fonts with Astro's fonts feature                                                                                | No visitor data sent to Google; supports the privacy page's "no tracking" claim      |
+| 2026-10-29 | ~~Until MailerLite exists, mailing list sign-ups are emailed to the inbox~~ (superseded below)                            | —                                                                                    |
+| 2026-10-29 | **All forms go to MailerLite** (one tool): Mailing list form with double opt-in, plus a Gatherings & hosting form without | FormSubmit went down and lost submissions; one dashboard for the founder and partner |
+| 2026-10-29 | RSVP and host forms require email; WhatsApp or phone is optional                                                          | MailerLite stores people by email address                                            |
+| 2026-10-29 | A failed submission offers a pre-filled email to the inbox                                                                | No submission is ever silently lost                                                  |
 
 ## Open questions
 

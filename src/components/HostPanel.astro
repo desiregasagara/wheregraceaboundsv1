@@ -45,10 +45,20 @@ const { panel, roles, forms } = Astro.props;
       />
       <input
         required
-        name="contact"
+        type="email"
+        name="email"
+        autocomplete="email"
         class="field"
-        placeholder={panel.contactPlaceholder}
-        aria-label="Contact"
+        placeholder={panel.emailPlaceholder}
+        aria-label="Email"
+      />
+      <input
+        type="tel"
+        name="phone"
+        autocomplete="tel"
+        class="field"
+        placeholder={panel.phonePlaceholder}
+        aria-label="Phone number (optional)"
       />
       <fieldset>
         <legend class="eyebrow mb-4">{panel.roleQuestion}</legend>

@@ -74,7 +74,8 @@ rsvp:
   # "{left}" and "{total}" are filled in from nextGathering above.
   seatsLabel: "{left} of {total} seats remaining"
   namePlaceholder: Your name
-  contactPlaceholder: Email or WhatsApp
+  emailPlaceholder: Your email
+  phonePlaceholder: WhatsApp number (optional)
   waitlistLabel: Join the waitlist to get first invite to the next session.
   waitlistLabelEmphasis: Room full?
   keepPostedLabel: Also keep me posted about new rooms
@@ -108,7 +109,8 @@ hostPanel:
   eyebrow: The Gathering Playbook
   heading: Express interest in hosting
   namePlaceholder: Your name
-  contactPlaceholder: Email or phone
+  emailPlaceholder: Your email
+  phonePlaceholder: Phone number (optional)
   roleQuestion: Which role resonates?
   button: Send
   doneHeading: Thank you.
@@ -119,7 +121,8 @@ forms:
   emailPlaceholder: Your email
   cityPlaceholder: Your city
   sending: Sending…
-  signupDone: Thank you — we'll be in touch when a room opens near you.
+  # Sign-ups must confirm by email (double opt-in) before they join the list.
+  signupDone: Almost there — check your inbox and confirm, and we'll be in touch when a room opens near you.
   error: Sorry, that didn't go through. Please try again in a moment, or
   # Link that opens the visitor's email app with their details filled in.
   errorFallback: email us your details instead.
