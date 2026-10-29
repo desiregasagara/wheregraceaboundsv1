@@ -6,7 +6,7 @@ held in living rooms around the world.
 It's a single landing page, plus a privacy policy. It introduces the idea, walks
 through the rhythm of an evening, invites visitors to join the mailing list, lets
 them reserve a seat at the next gathering, and asks people to host a room. Form
-submissions are stored in **MailerLite**.
+submissions are stored in **Kit**.
 
 > [!WARNING]
 > **Pushing to `main` deploys to the live site.** The site runs on Cloudflare, which
@@ -52,7 +52,7 @@ Edit a file and the browser updates on its own.
 | [Astro](https://astro.build)                         | Builds the site into plain HTML files. There's no server to run or maintain.       |
 | [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written in the markup. |
 | [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the built files. `wrangler` is Cloudflare's command-line tool.               |
-| [MailerLite](https://www.mailerlite.com)             | Stores every form submission and sends the mailing list emails.                    |
+| [Kit](https://kit.com)                               | Stores every form submission and sends the mailing list emails.                    |
 | TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.         |
 
 Fonts (Cormorant Garamond, Great Vibes, Plus Jakarta Sans) are downloaded from Google
@@ -80,7 +80,7 @@ Google. They're set up in `astro.config.mjs`.
 │   │   └── Prose.astro      ← Layout for text pages like the privacy policy.
 │   ├── scripts/forms.ts     ← Browser code: form sending, success/error states, host panel.
 │   ├── lib/
-│   │   └── mailerlite.ts    ← Sends forms to MailerLite. The two form addresses go here.
+│   │   └── kit.ts           ← Sends forms to Kit. The two form addresses go here.
 │   ├── content.config.ts    ← The shape every content file must have (checked on build).
 │   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
 │   └── test/                ← Tests.
@@ -121,22 +121,22 @@ Google. They're set up in `astro.config.mjs`.
 
 ## Forms
 
-Every form sends to [MailerLite](https://www.mailerlite.com) (`src/lib/mailerlite.ts`),
-which stores each person as a subscriber. There are two MailerLite embedded forms:
+Every form sends to [Kit](https://kit.com) (`src/lib/kit.ts`), which stores each
+person as a subscriber. There are two Kit forms:
 
-| MailerLite form          | Double opt-in | Used by                                                                                   | Fields sent                                                |
-| ------------------------ | ------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| **Mailing list**         | On            | "Pull up a chair" (hero), "Keep me posted" (footer), and RSVPs that tick "keep me posted" | `email`, `city`, `name`, `signup_source`                   |
-| **Gatherings & hosting** | Off           | RSVP, waitlist, and the hosting panel                                                     | `email`, `name`, `phone`, `form_type`, `gathering`, `role` |
+| Kit form                 | Confirmation email (double opt-in)   | Used by                                                                                   | Fields sent                                                    |
+| ------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **Mailing list**         | On                                   | "Pull up a chair" (hero), "Keep me posted" (footer), and RSVPs that tick "keep me posted" | email, `first_name`, `city`, `signup_source`                   |
+| **Gatherings & hosting** | Off ("Auto-confirm new subscribers") | RSVP, waitlist, and the hosting panel                                                     | email, `first_name`, `phone`, `form_type`, `gathering`, `role` |
 
-`form_type` is `RSVP`, `Waitlist` or `Hosting interest`, so you can filter by it in
-MailerLite. **Only send campaigns to the Mailing list group.** People in Gatherings &
-hosting haven't agreed to newsletters.
+`form_type` is `RSVP`, `Waitlist` or `Hosting interest`. **Only send broadcasts to
+subscribers of the Mailing list form**, using a segment of "subscribed via Mailing
+list". People in Gatherings & hosting haven't agreed to newsletters.
 
-**Connecting the forms:** paste each form's address into `MAILERLITE_FORMS` in
-`src/lib/mailerlite.ts`. Find it in MailerLite under **Forms → Embedded forms → (the
-form) → Overview → Embed form to your website → HTML**: it's the `action="…"` URL. The
-setup steps are in [docs/ROADMAP.md](docs/ROADMAP.md), chunk 1.1. Until a form is
+**Connecting the forms:** paste each form's address into `KIT_FORMS` in
+`src/lib/kit.ts`. Find it in Kit by opening the form and clicking **Embed → HTML**:
+it's the `action="…"` URL, which looks like `https://app.kit.com/forms/<id>/subscriptions`.
+The setup steps are in [docs/ROADMAP.md](docs/ROADMAP.md), chunk 1.1. Until a form is
 connected, submitting it fails and shows the fallback below.
 
 **If sending fails** for any reason, the visitor sees a "please try again" message
@@ -144,9 +144,8 @@ with an **"email us your details instead"** link. It opens their email app with 
 message to wgaworshipnights@gmail.com, with the subject and all their details already
 filled in, so nobody is lost. A hidden "honeypot" field filters out most spam bots.
 
-**Free plan limits:** MailerLite's free plan allows 250 subscribers and 3 forms.
-Everyone who RSVPs or offers to host counts toward the 250, not just the mailing
-list. Above 250, MailerLite locks sending until you upgrade.
+**Kit's free plan** allows up to 10,000 subscribers and unlimited forms, but only
+**one login**. A second login (for a partner) needs a paid plan.
 
 ---
 
@@ -184,7 +183,7 @@ bun run preview   # the site works when run the way Cloudflare runs it
 Tests live in `src/test/` and use a fake network, so running them never sends real
 emails.
 
-- `forms.test.ts` checks what each form sends to MailerLite, the RSVP "keep me
+- `forms.test.ts` checks what each form sends to Kit, the RSVP "keep me
   posted" opt-in, error handling, and the fallback email.
 
 Add new tests there as `*.test.ts` files.

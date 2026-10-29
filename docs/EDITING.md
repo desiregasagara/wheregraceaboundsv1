@@ -81,19 +81,21 @@ remove one, delete the whole item.
 
 ## Seeing RSVPs and sign-ups
 
-Everything people send through the website is stored in **MailerLite**, not emailed.
-Log in at <https://dashboard.mailerlite.com> and go to **Subscribers**.
+Everything people send through the website is stored in **Kit**. Log in at
+<https://app.kit.com> and go to **Grow → Subscribers**.
 
-- **Groups** shows two lists:
+- Filter by form to see each list:
   - **Gatherings & hosting:** everyone who RSVPed, joined a waitlist or offered to
-    host. The `form_type` column says which (RSVP, Waitlist or Hosting interest), and
+    host. The `form_type` field says which (RSVP, Waitlist or Hosting interest), and
     `gathering` says which date they're coming to.
   - **Mailing list:** people who signed up for news and confirmed by email. `city`
     shows where they are.
-- To see who's coming to a particular gathering, open **Gatherings & hosting** and
-  filter by `gathering`.
-- **Only send newsletters to the Mailing list group.** People in Gatherings & hosting
-  agreed to hear about their gathering, not to receive news.
+- To see who's coming to a particular gathering, filter Gatherings & hosting
+  subscribers by the `gathering` field.
+- To get an email when someone new arrives, turn on **Settings → Notifications →
+  Subscribes**. Kit sends these in an hourly batch.
+- **Only send broadcasts to Mailing list subscribers.** People in Gatherings &
+  hosting agreed to hear about their gathering, not to receive news.
 
 Some people may email their details to wgaworshipnights@gmail.com instead. The
 website offers that if a form ever fails to send, so check the inbox too.

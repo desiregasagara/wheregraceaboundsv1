@@ -50,7 +50,7 @@ A site that:
 ### The approach in one paragraph
 
 The website only presents things. Specialist services handle the hard parts: **Luma**
-for gatherings and RSVPs, **MailerLite** for the mailing list, **Sanity** for content
+for gatherings and RSVPs, **Kit** for the mailing list and form submissions, **Sanity** for content
 editing, a **donation platform** for giving, and **Fourthwall or Shopify** for merch.
 Each one has its own dashboard that a non-technical person can use. The site itself
 moves from a server-rendered app (TanStack Start) to a static **Astro** site on
@@ -59,41 +59,41 @@ needing attention.
 
 ### Target architecture
 
-| Need                                | Service                                 | Managed in           |
-| ----------------------------------- | --------------------------------------- | -------------------- |
-| Website                             | Astro (static), hosted on Cloudflare    | This repo            |
-| Copy, images, pages, resources      | Sanity                                  | Sanity Studio        |
-| Mailing list                        | MailerLite                              | MailerLite dashboard |
-| Gatherings, RSVPs, seats, waitlists | Luma                                    | Luma dashboard       |
-| Form submissions (until Luma)       | MailerLite                              | MailerLite dashboard |
-| Donations                           | Stripe Payment Links, or Fourthwall     | That service         |
-| Merch                               | Fourthwall (print on demand) or Shopify | That service         |
+| Need                                | Service                                 | Managed in     |
+| ----------------------------------- | --------------------------------------- | -------------- |
+| Website                             | Astro (static), hosted on Cloudflare    | This repo      |
+| Copy, images, pages, resources      | Sanity                                  | Sanity Studio  |
+| Mailing list                        | Kit                                     | Kit dashboard  |
+| Gatherings, RSVPs, seats, waitlists | Luma                                    | Luma dashboard |
+| Form submissions (until Luma)       | Kit                                     | Kit dashboard  |
+| Donations                           | Stripe Payment Links, or Fourthwall     | That service   |
+| Merch                               | Fourthwall (print on demand) or Shopify | That service   |
 
 ---
 
 ## Status
 
-| ID  | Chunk                                      | Type  | Status                                     |
-| --- | ------------------------------------------ | ----- | ------------------------------------------ |
-| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: FormSubmit replaced by MailerLite |
-| 1.1 | Set up MailerLite                          | HUMAN | **Next: blocks forms going live**          |
-| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval      |
-| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Built; needs the 2 form URLs from 1.1      |
-| 2.1 | Port the site to Astro (content in files)  | BUILD | Done (`astro` branch)                      |
-| 2.2 | Set up Sanity and the content model        | HUMAN | Not started                                |
-| 2.3 | Read content from Sanity                   | BUILD | Not started                                |
-| 2.4 | Rebuild the site when content is published | BUILD | Not started                                |
-| 2.5 | Switch production to the Astro site        | BUILD | Ready; needs founder sign-off              |
-| 2.6 | Editor guide for the non-technical editor  | BUILD | Done for content files; redo after Sanity  |
-| 3.1 | Set up Luma                                | HUMAN | Not started                                |
-| 3.2 | "Find a Gathering" page                    | BUILD | Not started                                |
-| 3.3 | Host onboarding guide                      | HUMAN | Not started                                |
-| 4.1 | Resources section                          | BUILD | Not started                                |
-| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                                |
-| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                                |
-| 5.1 | Choose donation and merch providers        | HUMAN | Not started                                |
-| 5.2 | Support page                               | BUILD | Not started                                |
-| X.1 | Privacy-friendly analytics                 | BUILD | Optional                                   |
+| ID  | Chunk                                      | Type  | Status                                    |
+| --- | ------------------------------------------ | ----- | ----------------------------------------- |
+| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit                  |
+| 1.1 | Set up Kit                                 | HUMAN | **Next: blocks forms going live**         |
+| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval     |
+| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Built; needs the 2 form URLs from 1.1     |
+| 2.1 | Port the site to Astro (content in files)  | BUILD | Done (`astro` branch)                     |
+| 2.2 | Set up Sanity and the content model        | HUMAN | Not started                               |
+| 2.3 | Read content from Sanity                   | BUILD | Not started                               |
+| 2.4 | Rebuild the site when content is published | BUILD | Not started                               |
+| 2.5 | Switch production to the Astro site        | BUILD | Ready; needs founder sign-off             |
+| 2.6 | Editor guide for the non-technical editor  | BUILD | Done for content files; redo after Sanity |
+| 3.1 | Set up Luma                                | HUMAN | Not started                               |
+| 3.2 | "Find a Gathering" page                    | BUILD | Not started                               |
+| 3.3 | Host onboarding guide                      | HUMAN | Not started                               |
+| 4.1 | Resources section                          | BUILD | Not started                               |
+| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                               |
+| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                               |
+| 5.1 | Choose donation and merch providers        | HUMAN | Not started                               |
+| 5.2 | Support page                               | BUILD | Not started                               |
+| X.1 | Privacy-friendly analytics                 | BUILD | Optional                                  |
 
 **Order:** Phase 0 → 1 → 2. After that, Phases 3, 4 and 5 can run in any order or in
 parallel, each starting when its trigger is met.
@@ -111,7 +111,7 @@ account, a decision or writing from a person first.
 
 FormSubmit went down on 2026-10-29: every request returned HTTP 521, which browsers
 report as a CORS error, and live form submissions were lost. All forms now use
-MailerLite (1.1 and 1.3) instead.
+Kit (1.1 and 1.3) instead.
 
 ---
 
@@ -122,41 +122,43 @@ everyone something to do. Asking for their city shows where demand is, helps fin
 hosts, and lets us email people when a room opens near them. These chunks can be
 built on the current site; 2.1 carries them over to Astro.
 
-### 1.1 Set up MailerLite · `HUMAN`
+### 1.1 Set up Kit · `HUMAN`
 
 **Depends on:** none. **This blocks every form on the site**: until it's done, forms
 show the "email us your details instead" fallback.
 
-MailerLite stores **every** form submission, not just the mailing list. There are two
-MailerLite forms, because RSVPs mustn't get a "confirm your subscription" email
-while mailing list sign-ups must.
+Kit stores **every** form submission, not just the mailing list. There are two Kit
+forms, because RSVPs mustn't get a "confirm your subscription" email while mailing
+list sign-ups must.
 
-1. **Create the account** (Free plan) and invite your partner as an admin (the Free
-   plan has 2 seats).
-2. **Fields:** Name, Email, Phone and City already exist. Under **Subscribers →
-   Fields → Create field**, add five **Text** fields with exactly these names:
-   `signup_source`, `form_type`, `gathering`, `role`, `waitlist`. (`waitlist` isn't
-   used yet; skip it if you prefer.)
-3. **Groups:** under **Subscribers → Groups**, create **Mailing list** and
-   **Gatherings & hosting**.
-4. **Form 1, "Mailing list":** **Forms → Embedded forms → Create**.
-   - Group: **Mailing list**. Double opt-in: **on**.
-   - Fields on the form: Email, City, Name, `signup_source`. They can look any way
-     you like, because the site uses its own design and only needs them to exist.
-     None should be required except Email.
-   - Write the confirmation email, for example: "Thank you for pulling up a chair.
-     Tap below to confirm, and we'll let you know when a room opens near you."
-5. **Form 2, "Gatherings & hosting":** another embedded form.
-   - Group: **Gatherings & hosting**. Double opt-in: **off**.
-   - Fields: Email, Name, Phone, `form_type`, `gathering`, `role`. Only Email
+1. **Create the account** at kit.com on the Free plan.
+   - **The Free plan has one login.** For your partner to have their own admin
+     access, upgrade to a plan with two seats; Creator was $33/month on 2026-10-29.
+     Otherwise, share the one login.
+2. **Form 1, "Mailing list":** go to **Grow → Landing Pages & Forms → Create new →
+   Form**, and choose any style; the site uses its own design.
+   - Fields, added with **+** and **Save as: Custom field** (type a name to create
+     it): `city` and `signup_source`. Also add **First name**. Only email should be
      required.
-6. For each form, open **Overview → Embed form to your website → HTML**, and send
-   the whole HTML snippet to whoever does the BUILD step in 1.3. The `action="…"`
-   address is the part that matters.
+   - Under **Settings → Incentive / Confirmation email**: keep **"Send confirmation
+     email"** on, and keep **"Auto-confirm new subscribers"** off. Write the email,
+     for example: "Thank you for pulling up a chair. Tap below to confirm, and we'll
+     let you know when a room opens near you."
+3. **Form 2, "Gatherings & hosting":** another form.
+   - Fields: First name, plus custom fields `phone`, `form_type`, `gathering`,
+     `role`. Only email required.
+   - Confirmation email: **off**, with **"Auto-confirm new subscribers"** on.
+4. **Notifications (optional):** Settings → Notifications → turn on **Subscribes**
+   to get an hourly email listing new subscribers.
+5. **Hand over the HTML:** for each form, click **Embed → HTML** and send the whole
+   snippet to whoever does the BUILD step in 1.3. The `action="…"` address is the
+   part that matters.
 
-**Free plan limits to know about:** 250 subscribers, counting **everyone** in both
-groups, and 3 forms (this uses 2). Above 250 subscribers, MailerLite locks sending
-until you upgrade. The cheapest paid plan lifts the limit.
+Custom field names must be exactly as written above (lowercase, underscores). Kit
+turns a field's label into its key that way.
+
+**Free plan limits (2026-10-29):** up to 10,000 subscribers, unlimited forms, one
+login, and no automated email sequences.
 
 **Done when:** both forms exist and their HTML snippets have been handed over.
 
@@ -167,7 +169,7 @@ until you upgrade. The cheapest paid plan lifts the limit.
 We collect names, emails, cities and phone or WhatsApp numbers.
 
 1. Add a `/privacy` page that says what is collected, why, which services process it
-   (MailerLite, and later Luma), how long it's kept, how to unsubscribe
+   (Kit, and later Luma), how long it's kept, how to unsubscribe
    or ask for deletion, and a contact address.
 2. Link to it in the footer and under every form.
 3. Keep the text where a non-technical person can edit it: a Markdown file now, Sanity
@@ -177,7 +179,7 @@ We collect names, emails, cities and phone or WhatsApp numbers.
 founder has approved the wording.
 
 **Status:** built as `src/pages/privacy.md`, linked from the footer and under every
-form. It describes MailerLite, Gmail (only if someone emails us) and Cloudflare. It
+form. It describes Kit, Gmail (only if someone emails us) and Cloudflare. It
 says the site uses no cookies or tracking (fonts are self-hosted, so Google Fonts
 isn't contacted), says RSVPs aren't added to the mailing list without their opt-in,
 and gives wgaworshipnights@gmail.com as the contact. **Remaining:** the founder reads
@@ -203,49 +205,53 @@ The agreed wording. Don't swap in "invite" wording: it clashes with "Come as you
 Steps:
 
 1. Build one reusable sign-up form (email + city) and use it in the hero and the
-   footer. It posts to the MailerLite form action URL from 1.1. That URL is public,
+   footer. It posts to the Kit form action URL from 1.1. That URL is public,
    so it needs no API key or server.
 2. After submitting, show "Check your inbox to confirm", since double opt-in is on.
    On error, show the same retry message the other forms use.
 3. Keep "Reserve a seat for Friday" as a smaller second link in the hero, pointing to
    `#rsvp`.
 4. Add an **unticked** checkbox to the RSVP form: "Also keep me posted about new
-   rooms". If ticked, also send that person to MailerLite. Don't sign anyone up
+   rooms". If ticked, also send that person to Kit. Don't sign anyone up
    without their tick.
 5. Add tests for the sign-up's success and error states, with the network mocked as
    in `src/test/forms.test.ts`.
 6. Update the README's Forms section.
 
 **Done when:** sign-ups from the hero, the footer and the RSVP opt-in all reach
-MailerLite with their city; all the copy above is in place; and tests, lint and
+Kit with their city; all the copy above is in place; and tests, lint and
 preview pass.
 
-**Status:** built and wired to MailerLite (`src/lib/mailerlite.ts`).
+**Status:** built and wired to Kit (`src/lib/kit.ts`).
 
 - Sign-ups go to the **Mailing list** form.
 - RSVPs, waitlist sign-ups and hosting interest go to **Gatherings & hosting**, told
   apart by `form_type`.
 - An RSVP that ticks "keep me posted" is also sent to the Mailing list form, so they
-  get the double opt-in confirmation. If only that second step fails, the RSVP still
-  counts as sent.
-- RSVP and host forms now require an email address, with an optional WhatsApp or
-  phone number.
+  get the confirmation email. If only that second step fails, the RSVP still counts
+  as sent.
+- RSVP and host forms require an email address, with an optional WhatsApp or phone
+  number.
 - If any submission fails, the visitor gets a pre-filled "email us your details
   instead" link to wgaworshipnights@gmail.com.
 
-The submission format (`fields[name]`, `ml-submit`, `anticsrf`) follows MailerLite's
-embed code. MailerLite's endpoint allows submissions from any site
-(`access-control-allow-origin: *`, checked 2026-10-29).
+The submission format (`email_address`, then `fields[<key>]` for first name and custom
+fields) matches Kit's HTML forms. Kit's endpoint allows submissions from any site
+(`access-control-allow-origin: *`) and answers rejections with HTTP 200 and
+`{"status":"failed", ...}`, which the site treats as a failure (checked 2026-10-29).
+Kit doesn't publicly document this endpoint, so check it against the real embed code.
 
 **Remaining, once 1.1 hands over the two HTML snippets:**
 
-1. Paste the two `action` URLs into `MAILERLITE_FORMS` in `src/lib/mailerlite.ts`.
-2. Check the snippets' field names match what the site sends (`email`, `name`,
-   `phone`, `city`, `signup_source`, `form_type`, `gathering`, `role`). Custom fields
-   appear as `fields[<name>]`. Adjust `mailerLiteSubmissions()` in
-   `src/scripts/forms.ts` if MailerLite named any differently.
+1. Paste the two `action` URLs into `KIT_FORMS` in `src/lib/kit.ts`.
+2. Check the snippets' input names match what the site sends: `email_address`,
+   `fields[first_name]`, `fields[city]`, `fields[signup_source]`, `fields[phone]`,
+   `fields[form_type]`, `fields[gathering]`, `fields[role]`. Adjust
+   `kitSubmissions()` in `src/scripts/forms.ts` and `submitToKit()` if Kit uses
+   different names.
 3. Submit each form once on a preview or live build, and confirm the subscriber shows
-   up in the right group with every field filled in.
+   up on the right form with every field filled in, and that only the Mailing list
+   form sends a confirmation email.
 
 ---
 
@@ -486,10 +492,12 @@ guide and/or a PDF download in Sanity.
 **Depends on:** 1.3, 4.2.
 
 1. Rename the footer link "Request the Gathering Playbook" to something like "Get the
-   Gathering Playbook". It collects email + city into MailerLite with a tag such as
+   Gathering Playbook". It collects email + city into Kit with a tag such as
    `playbook`.
-2. In MailerLite, set the welcome email for that tag to include the playbook link
-   (HUMAN step).
+2. In Kit, put the playbook link in the confirmation (incentive) email of a
+   dedicated "Playbook" form, so it arrives as soon as they confirm. Kit's Free plan
+   doesn't include automated sequences, so this is the free way to do it (HUMAN
+   step).
 3. The playbook is **email-only** (decided 2026-10-29). Don't publish it openly on
    `/resources`; that page can describe it and link to the sign-up.
 
@@ -556,30 +564,33 @@ page.
 
 Decisions already made, and why. Add new ones at the bottom.
 
-| Date       | Decision                                                                                                                  | Why                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| 2026-10-29 | Removed Lovable; the founder maintains the code directly                                                                  | Full ownership                                                                       |
-| 2026-10-29 | Host on Cloudflare; pushing to `main` deploys to production                                                               | Existing setup                                                                       |
-| 2026-10-29 | ~~Forms are emailed via FormSubmit~~ (superseded below)                                                                   | —                                                                                    |
-| 2026-10-29 | Removed the unused shadcn/ui component kit                                                                                | Nothing used it                                                                      |
-| 2026-10-29 | Move to static Astro instead of TanStack Start                                                                            | Fewer moving parts; content-first; no server to maintain                             |
-| 2026-10-29 | Sanity for content, rather than a Git-based CMS                                                                           | The non-technical editor needs no GitHub account; better for long articles and files |
-| 2026-10-29 | Luma for gatherings and RSVPs; don't build our own                                                                        | Seats, waitlists, reminders and address privacy are solved problems                  |
-| 2026-10-29 | MailerLite for the mailing list, with a `city` field and double opt-in                                                    | Easy for non-technical users; city data shows where to open rooms                    |
-| 2026-10-29 | Main CTA is the mailing list: "There's a seat for you" / "Pull up a chair". Don't use "invite" wording                    | "Get an invite" clashes with "Come as you are"                                       |
-| 2026-10-29 | Payments only through third-party embeds                                                                                  | No card data or payment code in our code                                             |
-| 2026-10-29 | Contact email is wgaworshipnights@gmail.com (replaces hello@wheregraceabounds.org)                                        | The address that's actually monitored                                                |
-| 2026-10-29 | Not a registered charity; donations via Stripe Payment Links or Fourthwall                                                | Nonprofit-only tools don't apply; no tax receipts                                    |
-| 2026-10-29 | The Gathering Playbook is email-only                                                                                      | Grows the mailing list                                                               |
-| 2026-10-29 | The founder's partner gets admin access to Sanity and Luma                                                                | Two people can run the site day to day                                               |
-| 2026-10-29 | Astro can go live before Sanity; content lives in YAML files until then                                                   | The site is complete without a CMS; Sanity becomes an independent later step         |
-| 2026-10-29 | Self-host fonts with Astro's fonts feature                                                                                | No visitor data sent to Google; supports the privacy page's "no tracking" claim      |
-| 2026-10-29 | ~~Until MailerLite exists, mailing list sign-ups are emailed to the inbox~~ (superseded below)                            | —                                                                                    |
-| 2026-10-29 | **All forms go to MailerLite** (one tool): Mailing list form with double opt-in, plus a Gatherings & hosting form without | FormSubmit went down and lost submissions; one dashboard for the founder and partner |
-| 2026-10-29 | RSVP and host forms require email; WhatsApp or phone is optional                                                          | MailerLite stores people by email address                                            |
-| 2026-10-29 | A failed submission offers a pre-filled email to the inbox                                                                | No submission is ever silently lost                                                  |
+| Date       | Decision                                                                                                                           | Why                                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 2026-10-29 | Removed Lovable; the founder maintains the code directly                                                                           | Full ownership                                                                                                      |
+| 2026-10-29 | Host on Cloudflare; pushing to `main` deploys to production                                                                        | Existing setup                                                                                                      |
+| 2026-10-29 | ~~Forms are emailed via FormSubmit~~ (superseded below)                                                                            | —                                                                                                                   |
+| 2026-10-29 | Removed the unused shadcn/ui component kit                                                                                         | Nothing used it                                                                                                     |
+| 2026-10-29 | Move to static Astro instead of TanStack Start                                                                                     | Fewer moving parts; content-first; no server to maintain                                                            |
+| 2026-10-29 | Sanity for content, rather than a Git-based CMS                                                                                    | The non-technical editor needs no GitHub account; better for long articles and files                                |
+| 2026-10-29 | Luma for gatherings and RSVPs; don't build our own                                                                                 | Seats, waitlists, reminders and address privacy are solved problems                                                 |
+| 2026-10-29 | ~~MailerLite for the mailing list~~ (superseded below)                                                                             | —                                                                                                                   |
+| 2026-10-29 | Main CTA is the mailing list: "There's a seat for you" / "Pull up a chair". Don't use "invite" wording                             | "Get an invite" clashes with "Come as you are"                                                                      |
+| 2026-10-29 | Payments only through third-party embeds                                                                                           | No card data or payment code in our code                                                                            |
+| 2026-10-29 | Contact email is wgaworshipnights@gmail.com (replaces hello@wheregraceabounds.org)                                                 | The address that's actually monitored                                                                               |
+| 2026-10-29 | Not a registered charity; donations via Stripe Payment Links or Fourthwall                                                         | Nonprofit-only tools don't apply; no tax receipts                                                                   |
+| 2026-10-29 | The Gathering Playbook is email-only                                                                                               | Grows the mailing list                                                                                              |
+| 2026-10-29 | The founder's partner gets admin access to Sanity and Luma                                                                         | Two people can run the site day to day                                                                              |
+| 2026-10-29 | Astro can go live before Sanity; content lives in YAML files until then                                                            | The site is complete without a CMS; Sanity becomes an independent later step                                        |
+| 2026-10-29 | Self-host fonts with Astro's fonts feature                                                                                         | No visitor data sent to Google; supports the privacy page's "no tracking" claim                                     |
+| 2026-10-29 | ~~Until the mailing list tool exists, mailing list sign-ups are emailed to the inbox~~ (superseded below)                          | —                                                                                                                   |
+| 2026-10-29 | ~~All forms go to MailerLite~~ (superseded below)                                                                                  | —                                                                                                                   |
+| 2026-10-29 | RSVP and host forms require email; WhatsApp or phone is optional                                                                   | The mailing list tool stores people by email address                                                                |
+| 2026-10-29 | A failed submission offers a pre-filled email to the inbox                                                                         | No submission is ever silently lost                                                                                 |
+| 2026-10-29 | **All forms go to Kit** (one tool): Mailing list form with confirmation email, plus a Gatherings & hosting form that auto-confirms | Chosen by the founder over MailerLite; free plan allows 10,000 subscribers (MailerLite: 250), though only one login |
 
 ## Open questions
 
 - Does the founder approve the privacy policy wording in `src/pages/privacy.md`? (1.2)
 - Does `name` in `wrangler.jsonc` match the Worker in the Cloudflare dashboard? (2.5)
+- Kit's free plan has one login. Upgrade so the partner has their own admin access,
+  or share the login? (1.1)

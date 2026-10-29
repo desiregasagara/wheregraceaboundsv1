@@ -7,11 +7,7 @@
 // - a [data-error] element inside the form is shown if sending fails; its
 //   a[data-fallback] mailto link is filled in with the visitor's details so they
 //   can email them instead
-import {
-  submitToMailerLite,
-  type MailerLiteFields,
-  type MailerLiteForm,
-} from "../lib/mailerlite";
+import { submitToKit, type KitFields, type KitForm } from "../lib/kit";
 
 type Kind = "rsvp" | "host" | "signup";
 
@@ -20,18 +16,18 @@ const field = (data: FormData, name: string) =>
 
 type Options = { gathering?: string; source?: string };
 export type Submission = { subject: string; fields: Record<string, string> };
-type MailerLiteSubmission = { form: MailerLiteForm; fields: MailerLiteFields };
+type KitSubmission = { form: KitForm; fields: KitFields };
 
 /**
- * What to send to MailerLite for a form. The first entry is the submission
+ * What to send to Kit for a form. The first entry is the submission
  * itself; an RSVP with "keep me posted" ticked also joins the mailing list.
  * Free of DOM details so it can be tested.
  */
-export function mailerLiteSubmissions(
+export function kitSubmissions(
   kind: Kind,
   data: FormData,
   options: Options = {},
-): MailerLiteSubmission[] {
+): KitSubmission[] {
   if (kind === "signup") {
     return [
       {
@@ -47,7 +43,7 @@ export function mailerLiteSubmissions(
 
   const person = {
     email: field(data, "email"),
-    name: field(data, "name"),
+    first_name: field(data, "name"),
     phone: field(data, "phone"),
   };
 
@@ -64,7 +60,7 @@ export function mailerLiteSubmissions(
     ];
   }
 
-  const rsvp: MailerLiteSubmission = {
+  const rsvp: KitSubmission = {
     form: "gatherings",
     fields: {
       ...person,
@@ -79,7 +75,7 @@ export function mailerLiteSubmissions(
       form: "mailingList",
       fields: {
         email: person.email,
-        name: person.name,
+        first_name: person.first_name,
         signup_source: "RSVP form",
       },
     },
@@ -92,8 +88,8 @@ export function buildSubmission(
   data: FormData,
   options: Options = {},
 ): Submission {
-  const [main] = mailerLiteSubmissions(kind, data, options);
-  const f = main?.fields ?? {};
+  const [main] = kitSubmissions(kind, data, options);
+  const f: Record<string, string> = main?.fields ?? {};
   if (kind === "signup") {
     return {
       subject: "Mailing list sign-up",
@@ -101,7 +97,7 @@ export function buildSubmission(
     };
   }
   const person = {
-    Name: f["name"] ?? "",
+    Name: f["first_name"] ?? "",
     Email: f["email"] ?? "",
     ...(f["phone"] && { Phone: f["phone"] }),
   };
@@ -127,12 +123,12 @@ export async function submitForm(
   data: FormData,
   options: Options = {},
 ): Promise<void> {
-  const [main, ...extra] = mailerLiteSubmissions(kind, data, options);
+  const [main, ...extra] = kitSubmissions(kind, data, options);
   if (!main) return;
-  await submitToMailerLite(main.form, main.fields);
+  await submitToKit(main.form, main.fields);
   for (const { form, fields } of extra) {
     // The RSVP is saved; a failed mailing list opt-in shouldn't undo that.
-    await submitToMailerLite(form, fields).catch(console.error);
+    await submitToKit(form, fields).catch(console.error);
   }
 }
 

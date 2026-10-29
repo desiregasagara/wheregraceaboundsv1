@@ -46,7 +46,7 @@ We never sell your details or share them with anyone for their own use.
 
 ## Who handles it for us
 
-- **MailerLite** (mailerlite.com) stores what you type into our forms and sends
+- **Kit** (kit.com) stores what you type into our forms and sends
   our emails, including the mailing list.
 - **Google** (Gmail) hosts our inbox, if you email us directly.
 - **Cloudflare** hosts this website. Like any web host, it briefly processes

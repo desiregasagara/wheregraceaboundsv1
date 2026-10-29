@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAILERLITE_FORMS } from "../lib/mailerlite";
+import { KIT_FORMS } from "../lib/kit";
 import {
   buildSubmission,
-  mailerLiteSubmissions,
+  kitSubmissions,
   mailtoLink,
   submitForm,
 } from "../scripts/forms";
 
-const LIST_URL = "https://mailerlite.test/forms/list/subscribe";
-const GATHERINGS_URL = "https://mailerlite.test/forms/gatherings/subscribe";
+const LIST_URL = "https://kit.test/forms/1/subscriptions";
+const GATHERINGS_URL = "https://kit.test/forms/2/subscriptions";
 
 function formData(fields: Record<string, string>) {
   const data = new FormData();
@@ -17,10 +17,8 @@ function formData(fields: Record<string, string>) {
   return data;
 }
 
-// Stub fetch so tests never contact MailerLite, and record what would be posted.
-function mockMailerLite(
-  ...responses: Array<{ status: number; body: unknown }>
-) {
+// Stub fetch so tests never contact Kit, and record what would be posted.
+function mockKit(...responses: Array<{ status: number; body: unknown }>) {
   const fetchMock = vi.fn();
   for (const { status, body } of responses) {
     fetchMock.mockResolvedValueOnce(
@@ -28,7 +26,7 @@ function mockMailerLite(
     );
   }
   fetchMock.mockResolvedValue(
-    new Response(JSON.stringify({ success: true }), { status: 200 }),
+    new Response(JSON.stringify({ status: "success" }), { status: 200 }),
   );
   vi.stubGlobal("fetch", fetchMock);
   return () =>
@@ -40,10 +38,10 @@ function mockMailerLite(
     }));
 }
 
-describe("mailerLiteSubmissions", () => {
+describe("kitSubmissions", () => {
   it("sends mailing list sign-ups to the mailing list form", () => {
     expect(
-      mailerLiteSubmissions(
+      kitSubmissions(
         "signup",
         formData({ email: " ada@example.com ", city: "Leeds" }),
         { source: "Footer" },
@@ -62,7 +60,7 @@ describe("mailerLiteSubmissions", () => {
 
   it("sends RSVPs to the gatherings form, tagged with the gathering", () => {
     expect(
-      mailerLiteSubmissions(
+      kitSubmissions(
         "rsvp",
         formData({ name: "Ada", email: "ada@example.com", phone: "" }),
         { gathering: "Friday, October 9, 7:30 PM" },
@@ -72,7 +70,7 @@ describe("mailerLiteSubmissions", () => {
         form: "gatherings",
         fields: {
           email: "ada@example.com",
-          name: "Ada",
+          first_name: "Ada",
           phone: "",
           form_type: "RSVP",
           gathering: "Friday, October 9, 7:30 PM",
@@ -82,7 +80,7 @@ describe("mailerLiteSubmissions", () => {
   });
 
   it("marks waitlist sign-ups, and adds the mailing list only when ticked", () => {
-    const [rsvp, list] = mailerLiteSubmissions(
+    const [rsvp, list] = kitSubmissions(
       "rsvp",
       formData({
         name: "Ada",
@@ -98,14 +96,14 @@ describe("mailerLiteSubmissions", () => {
       form: "mailingList",
       fields: {
         email: "ada@example.com",
-        name: "Ada",
+        first_name: "Ada",
         signup_source: "RSVP form",
       },
     });
   });
 
   it("sends hosting interest with the chosen role", () => {
-    const [host] = mailerLiteSubmissions(
+    const [host] = kitSubmissions(
       "host",
       formData({ name: "Ada", email: "ada@example.com", role: "The Anchor" }),
     );
@@ -120,17 +118,17 @@ describe("mailerLiteSubmissions", () => {
 
 describe("submitForm", () => {
   beforeEach(() => {
-    MAILERLITE_FORMS.mailingList = LIST_URL;
-    MAILERLITE_FORMS.gatherings = GATHERINGS_URL;
+    KIT_FORMS.mailingList = LIST_URL;
+    KIT_FORMS.gatherings = GATHERINGS_URL;
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    MAILERLITE_FORMS.mailingList = "";
-    MAILERLITE_FORMS.gatherings = "";
+    KIT_FORMS.mailingList = "";
+    KIT_FORMS.gatherings = "";
   });
 
-  it("posts fields in MailerLite's embedded form format, skipping empty ones", async () => {
-    const sent = mockMailerLite();
+  it("posts fields in Kit's HTML form format, skipping empty ones", async () => {
+    const sent = mockKit();
 
     await submitForm(
       "rsvp",
@@ -142,19 +140,17 @@ describe("submitForm", () => {
       {
         url: GATHERINGS_URL,
         fields: {
-          "fields[email]": "ada@example.com",
-          "fields[name]": "Ada",
+          email_address: "ada@example.com",
+          "fields[first_name]": "Ada",
           "fields[form_type]": "RSVP",
           "fields[gathering]": "Friday",
-          "ml-submit": "1",
-          anticsrf: "true",
         },
       },
     ]);
   });
 
   it("also joins the mailing list when an RSVP ticks keep me posted", async () => {
-    const sent = mockMailerLite();
+    const sent = mockKit();
 
     await submitForm(
       "rsvp",
@@ -166,8 +162,8 @@ describe("submitForm", () => {
   });
 
   it("still counts the RSVP as sent if only the mailing list opt-in fails", async () => {
-    mockMailerLite(
-      { status: 200, body: { success: true } },
+    mockKit(
+      { status: 200, body: { status: "success" } },
       { status: 500, body: {} },
     );
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -180,15 +176,15 @@ describe("submitForm", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("fails when MailerLite rejects the submission", async () => {
-    mockMailerLite({ status: 422, body: { success: false } });
+  it("fails when Kit rejects the submission (it answers 200 with status failed)", async () => {
+    mockKit({ status: 200, body: { status: "failed", errors: {} } });
     await expect(
       submitForm("signup", formData({ email: "x", city: "y" })),
     ).rejects.toThrow();
   });
 
   it("fails clearly when a form isn't connected yet", async () => {
-    MAILERLITE_FORMS.mailingList = "";
+    KIT_FORMS.mailingList = "";
     await expect(
       submitForm("signup", formData({ email: "a@b.co", city: "y" })),
     ).rejects.toThrow(/isn't connected/);
