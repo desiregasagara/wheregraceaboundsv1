@@ -121,8 +121,12 @@ forms:
   emailPlaceholder: Your email
   cityPlaceholder: Your city
   sending: Sending…
-  # Sign-ups must confirm by email (double opt-in) before they join the list.
-  signupDone: Almost there — check your inbox and confirm, and we'll be in touch when a room opens near you.
+  # Shown after someone joins the mailing list.
+  signupDoneHeading: Thank you for pulling up a chair.
+  signupDone: We’ve got your details, and we’ll let you know as soon as dates drop or space opens up.
+  # Sign-ups must confirm by email before they join the list. Remove this line
+  # if the Kit form's confirmation email is ever turned off.
+  signupConfirm: Please check your inbox and tap the link to confirm your email.
   error: Sorry, that didn't go through. Please try again in a moment, or
   # Link that opens the visitor's email app with their details filled in.
   errorFallback: email us your details instead.
