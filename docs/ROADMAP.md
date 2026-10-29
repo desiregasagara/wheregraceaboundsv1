@@ -78,12 +78,12 @@ needing attention.
 | 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit                  |
 | 1.1 | Set up Kit                                 | HUMAN | Done (forms 10115999, 10116218)           |
 | 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval     |
-| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Connected; needs one real test per form   |
-| 2.1 | Port the site to Astro (content in files)  | BUILD | Done (`astro` branch)                     |
+| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Live; needs one real test per form        |
+| 2.1 | Port the site to Astro (content in files)  | BUILD | Done                                      |
 | 2.2 | Set up Sanity and the content model        | HUMAN | Not started                               |
 | 2.3 | Read content from Sanity                   | BUILD | Not started                               |
 | 2.4 | Rebuild the site when content is published | BUILD | Not started                               |
-| 2.5 | Switch production to the Astro site        | BUILD | Ready; needs founder sign-off             |
+| 2.5 | Switch production to the Astro site        | BUILD | Done: live 2026-10-29                     |
 | 2.6 | Editor guide for the non-technical editor  | BUILD | Done for content files; redo after Sanity |
 | 3.1 | Set up Luma                                | HUMAN | Not started                               |
 | 3.2 | "Find a Gathering" page                    | BUILD | Not started                               |
@@ -382,10 +382,10 @@ live before Sanity. Chunks 2.2–2.4 can follow at any time.)_
    `bun.lock` is out of date. On a normal connection, run `bun install` on the
    `astro` branch and commit the updated `bun.lock`. **Don't merge without this**:
    Cloudflare's install may refuse a lockfile that doesn't match `package.json`.
-2. **Confirm the Worker name.** `name` in `wrangler.jsonc` is
-   `desiregasagara-wheregraceaboundsv1`, which is the name the old build generated.
-   Check that it matches the Worker in the Cloudflare dashboard. If it doesn't,
-   deploys will fail or create a second Worker.
+2. **Confirm the Worker name.** The Worker is `wheregraceaboundsv1`, and
+   `wrangler.jsonc` now uses that name. Cloudflare's builds override the name
+   anyway, but a mismatch would create a second Worker if someone ran
+   `wrangler deploy` by hand.
 3. Cloudflare's commands don't change: the build is still `bun run build` and the
    deploy is still `npx wrangler deploy`. The output folder is now `dist/`, which
    `wrangler.jsonc` points to.
@@ -400,6 +400,14 @@ live before Sanity. Chunks 2.2–2.4 can follow at any time.)_
 
 **Done when:** the Astro site is live at the same address and has worked for a week
 with no problems.
+
+**Status: live since 2026-10-29.** Merged to `main` and deployed by Cloudflare Workers
+Builds in about 45 seconds. A 37-check browser test against
+https://www.wheregraceabounds.com passed, with Kit requests intercepted so no
+subscribers were created. It covered: layout at desktop and phone widths, no console
+errors, no third-party requests, fonts, every form posting to the right Kit form,
+the failure fallback, validation, the honeypot, the privacy page, the 404 page,
+`favicon.png` and `robots.txt`.
 
 ### 2.6 Editor guide · `BUILD`
 
@@ -599,7 +607,9 @@ Decisions already made, and why. Add new ones at the bottom.
 
 ## Open questions
 
+- **`wheregraceabounds.com` (without www) has no DNS record**, so it doesn't load at
+  all (found 2026-10-29). In Cloudflare, add the bare domain to the Worker, or add a
+  redirect from it to `https://www.wheregraceabounds.com`.
 - Does the founder approve the privacy policy wording in `src/pages/privacy.md`? (1.2)
-- Does `name` in `wrangler.jsonc` match the Worker in the Cloudflare dashboard? (2.5)
 - Kit's free plan has one login. Upgrade so the partner has their own admin access,
   or share the login? (1.1)
