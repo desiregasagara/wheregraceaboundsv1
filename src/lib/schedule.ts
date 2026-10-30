@@ -100,6 +100,13 @@ export function nextGathering(schedule: Schedule, today: Date): Gathering {
   );
 }
 
+/** Fills a line such as "Next gathering: {date}, {time}" from Sanity. */
+export function describeGathering(template: string, gathering: Gathering) {
+  return template
+    .replaceAll("{date}", gathering.date)
+    .replaceAll("{time}", gathering.time);
+}
+
 /**
  * When a gathering starts, as an ISO date-time with the offset for `timeZone`
  * (e.g. "2026-11-13T19:30:00+00:00"), for search engines. Falls back to the

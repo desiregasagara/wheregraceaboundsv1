@@ -10,7 +10,7 @@ import Host from "../components/Host.astro";
 import HostPanel from "../components/HostPanel.astro";
 import Pillars from "../components/Pillars.astro";
 import Base from "../layouts/Base.astro";
-import { nextGathering, startsAt } from "../lib/schedule";
+import { describeGathering, nextGathering, startsAt } from "../lib/schedule";
 
 // All copy, links and images come from the Homepage document in Sanity.
 const home = (await getEntry("home", "main"))!.data;
@@ -20,9 +20,7 @@ const next = nextGathering(home.schedule, new Date());
 const intro = home.hero.intro
   .replaceAll("{week}", home.schedule.week)
   .replaceAll("{weekday}", home.schedule.weekday);
-const nextLabel = home.hero.nextGatheringLabel
-  .replaceAll("{date}", next.date)
-  .replaceAll("{time}", next.time);
+const nextLabel = describeGathering(home.hero.nextGatheringLabel, next);
 
 // The hero photo, cropped to the size link previews use.
 const share = await getImage({

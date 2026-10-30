@@ -96,6 +96,34 @@
   }
 }
 
+/* An opening heading that slowly comes into focus, like a breath out, with the
+   rest following once it settles. A gentle start and no direction, so it feels
+   like an invitation rather than an instruction. Used by the homepage and the
+   welcome page. */
+@media (prefers-reduced-motion: no-preference) {
+  .focus-in {
+    animation: focus-in 1.8s cubic-bezier(0.33, 0, 0.2, 1) both;
+  }
+  .rise-after {
+    animation: rise 1s ease-out 1.1s both;
+  }
+}
+
+@keyframes focus-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: scale(1.03);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
 /* Scroll reveal (src/scripts/reveal.ts): marked elements fade up into place. */
 @media (prefers-reduced-motion: no-preference) {
   .reveal-ready [data-reveal] {

@@ -1,0 +1,73 @@
+---
+// Where people land after confirming their email in Kit (the Mailing list
+// form's confirmation redirect). Deliberately short: it continues the
+// confirmation email ("your chair is saved"), says what happens next, and
+// offers one next step, hosting. Kept out of search results and the sitemap.
+import { getEntry } from "astro:content";
+import Footer from "../components/Footer.astro";
+import HostPanel from "../components/HostPanel.astro";
+import Logo from "../components/Logo.astro";
+import Base from "../layouts/Base.astro";
+import { describeGathering, nextGathering } from "../lib/schedule";
+
+const welcome = (await getEntry("welcome", "main"))!.data;
+const home = (await getEntry("home", "main"))!.data;
+const site = (await getEntry("site", "main"))!.data;
+
+const nextLabel = describeGathering(
+  home.hero.nextGatheringLabel,
+  nextGathering(home.schedule, new Date()),
+);
+const instagram = site.socials.find((social) => social.icon === "instagram");
+---
+
+<Base
+  title={`${welcome.heading} ${welcome.headingEmphasis} — ${site.name}`}
+  indexable={false}
+>
+  <header class="border-b border-border">
+    <div class="mx-auto flex max-w-6xl items-center px-6 py-4">
+      <Logo href="/" />
+    </div>
+  </header>
+  <main class="mx-auto max-w-3xl px-6 pb-28 pt-20 text-center md:pt-28">
+    <h1 class="focus-in text-7xl md:text-8xl">
+      {welcome.heading}
+      <em class="block text-primary">{welcome.headingEmphasis}</em>
+    </h1>
+    <div class="rise-after">
+      <p class="mx-auto mt-10 max-w-xl text-lg text-muted-foreground">
+        {welcome.text}
+      </p>
+      <p class="eyebrow mt-6 text-primary">{nextLabel}</p>
+      <div class="mx-auto mt-16 h-px w-16 bg-border" aria-hidden="true"></div>
+      <p class="mt-16 font-serif text-3xl italic">{welcome.hostPrompt}</p>
+      <div class="mt-8 flex flex-col items-center justify-center gap-6 sm:flex-row">
+        <button type="button" data-open-host class="btn-primary">
+          {welcome.hostButton}
+        </button>
+        {instagram && (
+          <a
+            href={instagram.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-sm underline underline-offset-4 hover:text-primary"
+          >
+            {welcome.followLink}
+          </a>
+        )}
+      </div>
+    </div>
+  </main>
+  <Footer />
+  <HostPanel
+    panel={home.hostPanel}
+    roles={home.host.roles}
+    forms={home.forms}
+  />
+</Base>
+
+<script>
+  import { init } from "../scripts/forms";
+  init();
+</script>

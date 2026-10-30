@@ -21,6 +21,14 @@ export default defineConfig({
                 S.document().schemaType("homePage").documentId("homePage"),
               ),
             S.listItem()
+              .title("Welcome page")
+              .id("welcomePage")
+              .child(
+                S.document()
+                  .schemaType("welcomePage")
+                  .documentId("welcomePage"),
+              ),
+            S.listItem()
               .title("Site settings")
               .id("siteSettings")
               .child(

@@ -154,6 +154,18 @@ const home = defineCollection({
   }),
 });
 
+const welcome = defineCollection({
+  loader: sanityDocument("welcomePage"),
+  schema: z.object({
+    heading: text,
+    headingEmphasis: text,
+    text,
+    hostPrompt: text,
+    hostButton: text,
+    followLink: text,
+  }),
+});
+
 const pages = defineCollection({
   loader: sanityPages,
   schema: z.object({
@@ -165,4 +177,4 @@ const pages = defineCollection({
   }),
 });
 
-export const collections = { site, home, pages };
+export const collections = { site, home, welcome, pages };
