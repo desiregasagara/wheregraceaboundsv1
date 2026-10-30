@@ -71,5 +71,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
   </head>
   <body>
     <slot />
+    <!-- Cloudflare Web Analytics: counts visits and where they came from, with no
+         cookies. The token isn't secret; it's in every page that uses it. -->
+    <script
+      is:inline
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "ab45e83a3e0a44428873f0e34e70e06e"}'
+    ></script>
   </body>
 </html>
