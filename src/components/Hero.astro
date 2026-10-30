@@ -1,6 +1,6 @@
 ---
-// The opening: "Come as you are." drifts gently down into place as one, then
-// the introduction and sign-up form follow. The hero photo in
+// The opening: "Come as you are." slowly comes into focus, like a breath out,
+// then the introduction and sign-up form follow. The hero photo in
 // Sanity is still used for link previews (see src/pages/index.astro).
 import type { CollectionEntry } from "astro:content";
 import SignupForm from "./SignupForm.astro";
@@ -16,7 +16,7 @@ const { hero, intro, nextGathering } = Astro.props;
 ---
 
 <section class="mx-auto max-w-3xl px-6 pb-24 pt-14 text-center md:pt-24 lg:pb-32 lg:pt-28">
-  <h1 class="hero-drift text-7xl md:text-8xl lg:text-9xl">
+  <h1 class="hero-welcome text-7xl md:text-8xl lg:text-9xl">
     {hero.heading} <em class="block text-primary">{hero.headingEmphasis}</em>
   </h1>
   <div class="hero-after">
@@ -34,20 +34,22 @@ const { hero, intro, nextGathering } = Astro.props;
 <style>
   /* Everything starts in place for people who prefer less motion. */
   @media (prefers-reduced-motion: no-preference) {
-    .hero-drift {
-      animation: drift 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    /* A gentle start and a long settle, so it feels like an invitation
+       rather than an instruction. No direction: nothing drops on the reader. */
+    .hero-welcome {
+      animation: welcome 1.8s cubic-bezier(0.33, 0, 0.2, 1) both;
     }
     .hero-after {
-      animation: rise 0.8s ease-out 0.5s both;
+      animation: rise 1s ease-out 1.1s both;
     }
   }
 
-  /* Floats down from just above, like something settling. */
-  @keyframes drift {
+  /* Comes into focus and settles, like eyes adjusting to a warm room. */
+  @keyframes welcome {
     from {
       opacity: 0;
-      filter: blur(4px);
-      transform: translateY(-0.25em);
+      filter: blur(10px);
+      transform: scale(1.03);
     }
   }
 
