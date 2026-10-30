@@ -3,10 +3,10 @@
 The website for **Where Grace Abounds**: small worship gatherings of 10–20 people,
 held in living rooms around the world.
 
-It's a single landing page, plus a privacy policy. It introduces the idea, walks
-through the rhythm of an evening, invites visitors to join the mailing list, lets
-them reserve a seat at the next gathering, and asks people to host a room. Form
-submissions are stored in **Kit**.
+It's a single landing page, plus text pages such as the privacy policy. It
+introduces the idea, shows the next gathering date, walks through the rhythm of an
+evening, invites visitors to join the mailing list ("Pull up a chair"), and asks
+people to host a room. Form submissions are stored in **Kit**.
 
 > [!WARNING]
 > **Pushing to `main` deploys to the live site.** The site runs on Cloudflare, which
@@ -55,6 +55,7 @@ Edit a file and the browser updates on its own.
 | [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the built files. `wrangler` is Cloudflare's command-line tool.               |
 | [Sanity](https://www.sanity.io)                      | Where all the site's words, links and photos are edited (the "Studio").            |
 | [Kit](https://kit.com)                               | Stores every form submission and sends the mailing list emails.                    |
+| Cloudflare Web Analytics                             | Counts visits without cookies (the script at the end of `Base.astro`).             |
 | TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.         |
 
 Fonts (Cormorant Garamond, Great Vibes, Plus Jakarta Sans) are downloaded from Google
@@ -76,12 +77,16 @@ Google. They're set up in `astro.config.mjs`.
 │   ├── pages/
 │   │   ├── index.astro      ← The homepage: puts the sections in order.
 │   │   ├── [slug].astro     ← One page per Sanity "Text page" (e.g. /privacy).
+│   │   ├── sitemap.xml.ts   ← The page list for search engines.
 │   │   └── 404.astro        ← "Page not found".
-│   ├── components/          ← One file per homepage section (Hero, Rsvp, Footer, ...).
+│   ├── components/          ← One file per homepage section (Hero, Pillars, Footer, ...).
 │   ├── layouts/
 │   │   ├── Base.astro       ← <head>: title, share previews, fonts, favicon.
 │   │   └── Prose.astro      ← Layout for text pages like the privacy policy.
-│   ├── scripts/forms.ts     ← Browser code: form sending, success/error states, host panel.
+│   ├── scripts/
+│   │   ├── forms.ts         ← Browser code: form sending, success/error states, host panel.
+│   │   ├── reveal.ts        ← Fades sections in as they scroll into view.
+│   │   └── scroll.ts        ← Gentle scrolling for links within the page.
 │   ├── lib/
 │   │   ├── sanity.ts        ← Reads published content from Sanity at build time.
 │   │   ├── portable-text.ts ← Turns Sanity rich text into HTML.
@@ -97,7 +102,7 @@ Google. They're set up in `astro.config.mjs`.
 │   └── ROADMAP.md           ← Planned work, in chunks.
 ├── sanity.project.json      ← Sanity project ID, dataset and Studio address (shared).
 ├── astro.config.mjs         ← Build settings, fonts and allowed image hosts.
-├── worker/index.js          ← Cloudflare Worker: the daily 05:00 UTC rebuild.
+├── worker/index.js          ← Cloudflare Worker: redirects to www, and the daily rebuild.
 ├── wrangler.jsonc           ← Cloudflare settings, including the daily schedule.
 └── tsconfig.json / eslint.config.js / vitest.config.ts / bunfig.toml
 ```
@@ -113,10 +118,11 @@ Google. They're set up in `astro.config.mjs`.
 3. `src/pages/index.astro` passes each section's content to its component in
    `src/components/`. The components only handle layout. **No visible text is
    written in them.**
-4. The hero photo is downloaded from Sanity's image CDN at build time and served,
+4. Photos are downloaded from Sanity's image CDN at build time and served,
    resized, from this site, so visitors never contact Sanity.
-5. The interactive parts (sending forms, the waitlist toggle, the host panel) are
-   plain TypeScript in `src/scripts/forms.ts`. No front-end framework is involved.
+5. The interactive parts (sending forms, the host panel, fading sections in, gentle
+   scrolling) are plain TypeScript in `src/scripts/`. No front-end framework is
+   involved.
 
 ### Working on the Studio
 
@@ -226,8 +232,10 @@ bun run preview   # the site works when run the way Cloudflare runs it
 Tests live in `src/test/` and use a fake network, so running them never sends real
 emails.
 
-- `forms.test.ts` checks what each form sends to Kit, the RSVP "keep me
-  posted" opt-in, error handling, and the fallback email.
+- `forms.test.ts` checks what each form sends to Kit, error handling, and the
+  fallback email.
+- `schedule.test.ts` checks the next gathering date and its start time.
+- `portable-text.test.ts` checks how Sanity rich text becomes HTML.
 
 Add new tests there as `*.test.ts` files.
 

@@ -21,11 +21,11 @@ site owner. You can bookmark the page, and it works on a phone too.
 
 The menu on the left has three items:
 
-| To change…                                                    | Open              |
-| ------------------------------------------------------------- | ----------------- |
-| Any text on the homepage, gathering dates, the photo, buttons | **Homepage**      |
-| Social media links, the contact email, the footer text        | **Site settings** |
-| The privacy policy, or any other text page                    | **Text pages**    |
+| To change…                                             | Open              |
+| ------------------------------------------------------ | ----------------- |
+| Any text on the homepage, gathering dates, buttons     | **Homepage**      |
+| Social media links, the contact email, the footer text | **Site settings** |
+| The privacy policy, or any other text page             | **Text pages**    |
 
 **Homepage** is split into tabs along the top: Top of page, Gathering dates, Three
 columns, The evening, Hosting, Closing invitation, Form messages, Menu, and Search &
@@ -79,12 +79,14 @@ automatically from **Contact email**. To add WhatsApp, click **Add item**, choos
 WhatsApp icon, and paste your group invite link or `https://wa.me/` followed by the
 phone number in international format (for example `https://wa.me/447700900123`).
 
-## Changing the photo
+## Changing the sharing picture
+
+The **Photo** under **Homepage → Top of page** isn't shown on the page. It's the
+picture people see when the site's link is shared, for example on WhatsApp.
 
 1. Open **Homepage → Top of page**.
 2. Under **Photo**, click the **⋯** menu, choose **Replace** (or **Upload**), and pick a
-   new photo. JPG or PNG, ideally at least 1600 pixels wide. The site makes smaller
-   copies for phones automatically.
+   new photo. JPG or PNG, ideally at least 1600 pixels wide.
 3. Update **Photo description** to describe the new photo in a sentence, for people
    who use screen readers.
 4. Publish.

@@ -2,30 +2,15 @@
 @source "../src";
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 2px);
   --font-serif: var(--font-cormorant);
   --font-script: var(--font-great-vibes);
   --font-sans: var(--font-jakarta);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -34,26 +19,15 @@
 }
 
 :root {
-  --radius: 2px;
   --background: oklch(0.955 0.022 88); /* #F6F0E0 — lighter beige */
   --card: oklch(0.985 0.012 90); /* #FDFAF1 */
   --foreground: oklch(0.2 0.004 50); /* #181615 */
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
   --primary: oklch(
     0.46 0.12 162
   ); /* #006C43 — brighter green, 4.9:1 vs beige */
   --primary-hover: oklch(0.42 0.11 162); /* #055C3E */
   --primary-foreground: var(--background);
-  --secondary: var(--card);
-  --secondary-foreground: var(--foreground);
-  --muted: var(--card);
   --muted-foreground: oklch(0.33 0.01 60);
-  --accent: var(--card);
-  --accent-foreground: var(--foreground);
-  --destructive: oklch(0.55 0.18 27);
-  --destructive-foreground: var(--background);
   --border: oklch(0.2 0.004 50 / 28%);
   --input: oklch(0.2 0.004 50 / 45%);
   --ring: var(--primary);

@@ -3,8 +3,8 @@
 // There are two Kit forms (Grow → Landing Pages & Forms in Kit):
 // - "Mailing list": confirmation email ON (double opt-in).
 // - "Gatherings & hosting": confirmation email OFF ("Auto-confirm new
-//   subscribers"). Holds RSVPs, waitlist sign-ups and hosting interest, told
-//   apart by the `form_type` custom field.
+//   subscribers"). Holds hosting interest, from the hosting panel and from
+//   sign-ups that tick "open to hosting", told apart by the `form_type` field.
 //
 // To connect a form: open it in Kit, click Embed → HTML, and copy the address in
 // the <form action="..."> attribute (https://app.kit.com/forms/<id>/subscriptions).

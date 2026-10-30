@@ -93,7 +93,7 @@ needing attention.
 | 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                           |
 | 5.1 | Choose donation and merch providers        | HUMAN | Not started                           |
 | 5.2 | Support page                               | BUILD | Not started                           |
-| X.1 | Privacy-friendly analytics                 | BUILD | Optional                              |
+| X.1 | Privacy-friendly analytics                 | BUILD | Done: Cloudflare Web Analytics        |
 
 **Order:** Phase 0 → 1 → 2. After that, Phases 3, 4 and 5 can run in any order or in
 parallel, each starting when its trigger is met.

@@ -4,13 +4,8 @@ import project from "../../sanity.project.json";
 
 const API_VERSION = "2025-02-19";
 
-/**
- * Where Sanity's API lives. `SANITY_API_URL` lets tests point the build at a
- * local stand-in instead of the real project.
- */
-export function sanityApiUrl(): string {
-  const override = process.env["SANITY_API_URL"];
-  if (override) return override.replace(/\/$/, "");
+/** Where Sanity's API lives. */
+function sanityApiUrl(): string {
   if (!project.projectId) {
     throw new Error(
       "Sanity isn't connected yet: add the project ID to sanity.project.json.",
