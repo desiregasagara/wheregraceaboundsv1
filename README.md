@@ -16,7 +16,7 @@ people to host a room. Form submissions are stored in **Kit**.
 
 **Editing words, images or links?** Log in to the editor at
 <https://wheregraceabounds.sanity.studio>. You don't need to read the rest of this file;
-see [docs/EDITING.md](docs/EDITING.md).
+see the [team guide](https://docs.google.com/document/d/1RES9D7QIOv4jc8049L9SxnzvOKbEYtJYUJ0Xsnsx61M/edit).
 
 ---
 
@@ -97,7 +97,7 @@ Google. They're set up in `astro.config.mjs`.
 │   └── test/                ← Tests.
 ├── public/                  ← Files served as-is (favicon.png, apple-touch-icon.png, robots.txt).
 ├── docs/
-│   ├── EDITING.md           ← Guide for non-technical editors.
+│   ├── EDITING.md           ← Short version; links to the team guide (a Google Doc).
 │   ├── brand/               ← Source logo (wga-monogram.jpg); the favicons are made from it.
 │   └── ROADMAP.md           ← Planned work, in chunks.
 ├── sanity.project.json      ← Sanity project ID, dataset and Studio address (shared).

@@ -452,11 +452,10 @@ jargon.
 
 **Done when:** the editor follows it unaided and changes something on the live site.
 
-**Status:** `docs/EDITING.md` covers editing the content files on GitHub: changing
-text, updating the next gathering, list items, swapping a photo, the privacy page, and
-what to do if the site doesn't update. Until Sanity exists, your partner needs a
-GitHub account with write access to the repo. **Remaining:** rewrite it for Sanity
-after 2.3, and add screenshots.
+**Status:** done (2026-10-30). The [team guide](https://docs.google.com/document/d/1RES9D7QIOv4jc8049L9SxnzvOKbEYtJYUJ0Xsnsx61M/edit) (a Google Doc) covers
+logins, editing in Sanity, gathering dates, Kit, photos, search engines and
+troubleshooting. `docs/EDITING.md` is a short version that links to it.
+**Remaining:** screenshots.
 
 ---
 
