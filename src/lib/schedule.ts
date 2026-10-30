@@ -99,3 +99,26 @@ export function nextGathering(schedule: Schedule, today: Date): Gathering {
     "No gathering found in the next two years. Check the schedule in Sanity (Homepage → Gathering dates): are all months paused?",
   );
 }
+
+/**
+ * When a gathering starts, as an ISO date-time with the offset for `timeZone`
+ * (e.g. "2026-11-13T19:30:00+00:00"), for search engines. Falls back to the
+ * date alone if the time in Sanity isn't something like "7:30 PM".
+ */
+export function startsAt(gathering: Gathering, timeZone: string): string {
+  const match = /^(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?m\.?$/i.exec(
+    gathering.time.trim(),
+  );
+  if (!match) return gathering.isoDate;
+  const [, h, m = "00", ampm] = match;
+  const hour = (Number(h) % 12) + (ampm!.toLowerCase() === "p" ? 12 : 0);
+
+  // Clocks change in the small hours, so midday gives that day's offset.
+  const offset =
+    new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "longOffset" })
+      .formatToParts(new Date(`${gathering.isoDate}T12:00:00Z`))
+      .find((part) => part.type === "timeZoneName")!
+      .value.replace("GMT", "") || "+00:00";
+
+  return `${gathering.isoDate}T${String(hour).padStart(2, "0")}:${m}:00${offset}`;
+}

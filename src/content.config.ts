@@ -59,11 +59,20 @@ const site = defineCollection({
     name: text,
     description: text,
     contactEmail: z.email(),
+    // Where gatherings happen, for search engines (e.g. "Cambridge").
+    city: text,
+    country: z.string().length(2),
     socials: z.array(
       z.object({
         label: text,
         url: z.url(),
-        icon: z.enum(["instagram", "whatsapp", "youtube", "facebook"]),
+        icon: z.enum([
+          "instagram",
+          "whatsapp",
+          "youtube",
+          "facebook",
+          "eventbrite",
+        ]),
       }),
     ),
     footer: z.object({ tagline: text }),

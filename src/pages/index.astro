@@ -10,10 +10,11 @@ import Host from "../components/Host.astro";
 import HostPanel from "../components/HostPanel.astro";
 import Pillars from "../components/Pillars.astro";
 import Base from "../layouts/Base.astro";
-import { nextGathering } from "../lib/schedule";
+import { nextGathering, startsAt } from "../lib/schedule";
 
 // All copy, links and images come from the Homepage document in Sanity.
 const home = (await getEntry("home", "main"))!.data;
+const site = (await getEntry("site", "main"))!.data;
 
 const next = nextGathering(home.schedule, new Date());
 const intro = home.hero.intro
@@ -31,6 +32,48 @@ const share = await getImage({
   fit: "cover",
   format: "jpg",
 });
+const shareImage = new URL(share.src, Astro.site).href;
+
+// Tells search engines who we are, where, and when the next gathering is, so
+// the site can show up for searches like "Christian events in Cambridge".
+// Homes' addresses are never published: only the city.
+const homeUrl = new URL("/", Astro.site).href;
+const address = {
+  "@type": "PostalAddress",
+  addressLocality: site.city,
+  addressCountry: site.country,
+};
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", name: site.name, url: homeUrl },
+    {
+      "@type": "Organization",
+      "@id": `${homeUrl}#organization`,
+      name: site.name,
+      url: homeUrl,
+      logo: new URL("/apple-touch-icon.png", Astro.site).href,
+      description: site.description,
+      email: site.contactEmail,
+      address,
+      areaServed: { "@type": "City", name: site.city },
+      sameAs: site.socials.map((social) => social.url),
+    },
+    {
+      "@type": "Event",
+      name: site.name,
+      description: home.seo.description,
+      // The UK's time zone; change it if gatherings start outside the UK.
+      startDate: startsAt(next, "Europe/London"),
+      eventStatus: "https://schema.org/EventScheduled",
+      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      location: { "@type": "Place", name: site.city, address },
+      organizer: { "@id": `${homeUrl}#organization` },
+      image: shareImage,
+      url: homeUrl,
+    },
+  ],
+};
 ---
 
 <Base
@@ -38,7 +81,8 @@ const share = await getImage({
   description={home.seo.description}
   shareTitle={home.seo.shareTitle}
   shareDescription={home.seo.shareDescription}
-  shareImage={new URL(share.src, Astro.site).href}
+  shareImage={shareImage}
+  structuredData={structuredData}
 >
   <div id="top" class="min-h-screen">
     <Header header={home.header} />

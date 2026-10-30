@@ -4,13 +4,15 @@
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "wheregraceaboundsv1",
   "compatibility_date": "2026-10-28",
-  // The site is plain static files built into dist/. The script only runs the
-  // daily rebuild (and serves the 404 page); see worker/index.js.
+  // The site is plain static files built into dist/. The script runs first on
+  // every request, to redirect to the www address, then serves the file; it
+  // also runs the daily rebuild. See worker/index.js.
   "main": "worker/index.js",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
+    "run_worker_first": true,
   },
   // 05:00 UTC every day: the morning after a gathering, the next date appears.
   "triggers": { "crons": ["0 5 * * *"] },

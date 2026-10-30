@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextGathering, type Schedule } from "../lib/schedule";
+import { nextGathering, startsAt, type Schedule } from "../lib/schedule";
 
 const schedule: Schedule = {
   week: "second",
@@ -89,5 +89,25 @@ describe("nextGathering", () => {
     expect(() => nextGathering(all, on("2026-10-29"))).toThrow(
       /all months paused/,
     );
+  });
+});
+
+describe("startsAt", () => {
+  const at = (isoDate: string, time: string) =>
+    startsAt({ isoDate, date: "", time }, "Europe/London");
+
+  it("uses GMT in winter and BST in summer", () => {
+    expect(at("2026-11-13", "7:30 PM")).toBe("2026-11-13T19:30:00+00:00");
+    expect(at("2027-06-11", "7:30 PM")).toBe("2027-06-11T19:30:00+01:00");
+  });
+
+  it("reads other ways of writing the time", () => {
+    expect(at("2026-11-13", "7pm")).toBe("2026-11-13T19:00:00+00:00");
+    expect(at("2026-11-13", "12:15 a.m.")).toBe("2026-11-13T00:15:00+00:00");
+    expect(at("2026-11-13", "12 PM")).toBe("2026-11-13T12:00:00+00:00");
+  });
+
+  it("falls back to the date when the time can't be read", () => {
+    expect(at("2026-11-13", "evening")).toBe("2026-11-13");
   });
 });

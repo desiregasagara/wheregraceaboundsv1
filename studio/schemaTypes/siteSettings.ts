@@ -20,6 +20,18 @@ export const siteSettings = defineType({
         "Shown in the footer and the privacy policy, and offered to visitors if a form fails to send.",
       validation: (rule) => rule.required().email(),
     }),
+    line(
+      "city",
+      "City",
+      "Where gatherings happen, e.g. Cambridge. Tells search engines where to show the site; homes' addresses are never published.",
+    ),
+    defineField({
+      name: "country",
+      title: "Country code",
+      description: "Two letters, e.g. GB for the United Kingdom.",
+      type: "string",
+      validation: (rule) => rule.required().length(2).uppercase(),
+    }),
     defineField({
       name: "socials",
       title: "Social links",
@@ -45,7 +57,13 @@ export const siteSettings = defineType({
               title: "Icon",
               type: "string",
               options: {
-                list: ["instagram", "whatsapp", "youtube", "facebook"],
+                list: [
+                  "instagram",
+                  "whatsapp",
+                  "youtube",
+                  "facebook",
+                  "eventbrite",
+                ],
                 layout: "radio",
               },
               validation: (rule) => rule.required(),

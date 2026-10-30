@@ -1,7 +1,8 @@
 ---
 // Social icons, inlined from Lucide (https://lucide.dev) so no icon library is needed.
 interface Props {
-  name: "instagram" | "whatsapp" | "youtube" | "facebook" | "email";
+  name:
+    "instagram" | "whatsapp" | "youtube" | "facebook" | "eventbrite" | "email";
   class?: string;
 }
 
@@ -37,6 +38,14 @@ const { name, class: className } = Astro.props;
   )}
   {name === "facebook" && (
     <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+  )}
+  {name === "eventbrite" && (
+    <>
+      <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+      <path d="M13 5v2" />
+      <path d="M13 17v2" />
+      <path d="M13 11v2" />
+    </>
   )}
   {name === "email" && (
     <>
