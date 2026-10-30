@@ -1,7 +1,7 @@
 ---
-// Photo beside the heading and sign-up form on large screens (cropped to a
-// portrait shape); stacked above them, uncropped, on phones and tablets.
-import { Image } from "astro:assets";
+// The opening: "Come as" with "you are." drifting gently down into place
+// on the line below, then the introduction and sign-up form. The hero photo in
+// Sanity is still used for link previews (see src/pages/index.astro).
 import type { CollectionEntry } from "astro:content";
 import SignupForm from "./SignupForm.astro";
 
@@ -13,31 +13,66 @@ type Props = {
   nextGathering: string;
 };
 const { hero, intro, nextGathering } = Astro.props;
+const emphasisWords = hero.headingEmphasis.split(" ");
 ---
 
-<section class="mx-auto max-w-6xl px-6 pb-20 pt-8 md:pt-12 lg:grid lg:grid-cols-2 lg:items-center lg:gap-16 lg:pb-28 lg:pt-16">
-  <Image
-    src={hero.image.url}
-    width={hero.image.width}
-    height={hero.image.height}
-    alt={hero.imageAlt}
-    widths={[640, 960, 1280, 1600]}
-    sizes="(min-width: 64rem) 34rem, 100vw"
-    loading="eager"
-    fetchpriority="high"
-    class="aspect-[16/10] w-full border border-border object-cover lg:aspect-[4/5]"
-  />
-  <div class="mt-10 text-center lg:mt-0 lg:text-left">
-    <h1 class="text-6xl md:text-7xl lg:text-6xl xl:text-7xl">
-      {hero.heading} <em class="text-primary">{hero.headingEmphasis}</em>
-    </h1>
-    <p class="mx-auto mt-6 max-w-xl text-lg text-muted-foreground lg:mx-0">
-      {intro}
-    </p>
+<section class="mx-auto max-w-3xl px-6 pb-24 pt-14 text-center md:pt-24 lg:pb-32 lg:pt-28">
+  <h1 class="text-7xl md:text-8xl lg:text-9xl">
+    <span class="hero-rise inline-block">{hero.heading}</span>{" "}
+    <em class="block text-primary">
+      {emphasisWords.map((word, i) => (
+        <>
+          {i > 0 && " "}
+          <span class="hero-drift inline-block" style={`--i: ${i}`}>
+            {word}
+          </span>
+        </>
+      ))}
+    </em>
+  </h1>
+  <div class="hero-after">
+    <p class="mx-auto mt-10 max-w-xl text-lg text-muted-foreground">{intro}</p>
     <p class="eyebrow mt-6 text-primary">{nextGathering}</p>
-    <div id="join" class="mt-8 scroll-mt-28">
+    <div id="join" class="mx-auto mt-8 max-w-xl scroll-mt-28 text-left">
       <SignupForm source="Homepage" button={hero.signupButton} />
-      <p class="mt-4 text-sm text-muted-foreground">{hero.signupNote}</p>
+      <p class="mt-4 text-center text-sm text-muted-foreground">
+        {hero.signupNote}
+      </p>
     </div>
   </div>
 </section>
+
+<style>
+  /* Everything starts in place for people who prefer less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-rise {
+      animation: rise 1.2s ease-out both;
+    }
+    /* Each word floats down from above, like something settling. */
+    .hero-drift {
+      animation: drift 2.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(0.7s + var(--i) * 0.35s);
+    }
+    .hero-after {
+      animation: rise 1.2s ease-out 1.4s both;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.4rem);
+    }
+  }
+
+  @keyframes drift {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(-0.6em) rotate(-3deg);
+    }
+    60% {
+      filter: blur(0);
+    }
+  }
+</style>
