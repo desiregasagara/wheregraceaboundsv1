@@ -8,6 +8,7 @@
 //   a[data-fallback] mailto link is filled in with the visitor's details so they
 //   can email them instead
 import { submitToKit, type KitFields, type KitForm } from "../lib/kit";
+import { scrollToElement } from "./scroll";
 
 type Kind = "signup" | "host";
 
@@ -205,17 +206,16 @@ function initHostPanel() {
 function initSignupLinks() {
   for (const link of document.querySelectorAll("[data-focus-signup]")) {
     link.addEventListener("click", (event) => {
-      const input = document.querySelector<HTMLInputElement>(
-        '#join input[name="first_name"]',
+      const join = document.getElementById("join");
+      const input = join?.querySelector<HTMLInputElement>(
+        'input[name="first_name"]',
       );
-      if (!input) return;
+      if (!join || !input) return;
       // Scroll here rather than following the link, which would move the
-      // cursor back to the link itself.
+      // cursor back to the link itself. The cursor goes in once the scroll
+      // ends, so a phone's keyboard doesn't pop up halfway.
       event.preventDefault();
-      document
-        .getElementById("join")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      input.focus({ preventScroll: true });
+      scrollToElement(join, () => input.focus({ preventScroll: true }));
       history.replaceState(null, "", "#join");
     });
   }
