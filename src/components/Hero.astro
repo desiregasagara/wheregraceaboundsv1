@@ -1,6 +1,6 @@
 ---
-// The opening: "Come as" with "you are." drifting gently down into place
-// on the line below, then the introduction and sign-up form. The hero photo in
+// The opening: "Come as you are." drifts gently down into place as one, then
+// the introduction and sign-up form follow. The hero photo in
 // Sanity is still used for link previews (see src/pages/index.astro).
 import type { CollectionEntry } from "astro:content";
 import SignupForm from "./SignupForm.astro";
@@ -13,22 +13,11 @@ type Props = {
   nextGathering: string;
 };
 const { hero, intro, nextGathering } = Astro.props;
-const emphasisWords = hero.headingEmphasis.split(" ");
 ---
 
 <section class="mx-auto max-w-3xl px-6 pb-24 pt-14 text-center md:pt-24 lg:pb-32 lg:pt-28">
-  <h1 class="text-7xl md:text-8xl lg:text-9xl">
-    <span class="hero-rise inline-block">{hero.heading}</span>{" "}
-    <em class="block text-primary">
-      {emphasisWords.map((word, i) => (
-        <>
-          {i > 0 && " "}
-          <span class="hero-drift inline-block" style={`--i: ${i}`}>
-            {word}
-          </span>
-        </>
-      ))}
-    </em>
+  <h1 class="hero-drift text-7xl md:text-8xl lg:text-9xl">
+    {hero.heading} <em class="block text-primary">{hero.headingEmphasis}</em>
   </h1>
   <div class="hero-after">
     <p class="mx-auto mt-10 max-w-xl text-lg text-muted-foreground">{intro}</p>
@@ -45,34 +34,27 @@ const emphasisWords = hero.headingEmphasis.split(" ");
 <style>
   /* Everything starts in place for people who prefer less motion. */
   @media (prefers-reduced-motion: no-preference) {
-    .hero-rise {
-      animation: rise 1.2s ease-out both;
-    }
-    /* Each word floats down from above, like something settling. */
     .hero-drift {
-      animation: drift 2.2s cubic-bezier(0.22, 1, 0.36, 1) both;
-      animation-delay: calc(0.7s + var(--i) * 0.35s);
+      animation: drift 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .hero-after {
-      animation: rise 1.2s ease-out 1.4s both;
+      animation: rise 0.8s ease-out 0.5s both;
+    }
+  }
+
+  /* Floats down from just above, like something settling. */
+  @keyframes drift {
+    from {
+      opacity: 0;
+      filter: blur(4px);
+      transform: translateY(-0.25em);
     }
   }
 
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(0.4rem);
-    }
-  }
-
-  @keyframes drift {
-    from {
-      opacity: 0;
-      filter: blur(6px);
-      transform: translateY(-0.6em) rotate(-3deg);
-    }
-    60% {
-      filter: blur(0);
+      transform: translateY(0.75rem);
     }
   }
 </style>

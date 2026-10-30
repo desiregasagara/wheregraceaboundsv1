@@ -9,6 +9,8 @@ const { pillars } = Astro.props;
   <div class="grid border-y border-border md:grid-cols-3">
     {pillars.map((pillar, i) => (
       <div
+        data-reveal
+        style={`--delay: ${i * 150}ms`}
         class:list={[
           "px-2 py-14 md:px-10",
           i > 0 && "border-t border-border md:border-t-0 md:border-l",

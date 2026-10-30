@@ -6,7 +6,7 @@ const { host } = Astro.props;
 ---
 
 <section id="host" class="mx-auto max-w-6xl scroll-mt-24 px-6 py-32">
-  <div class="max-w-3xl">
+  <div data-reveal class="max-w-3xl">
     <p class="eyebrow text-primary">{host.eyebrow}</p>
     <h2 class="mt-4 text-5xl md:text-6xl">
       {host.heading} <em class="text-primary">{host.headingEmphasis}</em>
@@ -14,8 +14,12 @@ const { host } = Astro.props;
     <p class="mt-8 text-lg text-muted-foreground">{host.intro}</p>
   </div>
   <div class="mt-16 grid gap-6 md:grid-cols-3">
-    {host.roles.map((role) => (
-      <div class="border border-border bg-card p-10">
+    {host.roles.map((role, i) => (
+      <div
+        data-reveal
+        style={`--delay: ${i * 150}ms`}
+        class="border border-border bg-card p-10"
+      >
         <h3 class="text-3xl">{role.title}</h3>
         <p class="mt-4 text-muted-foreground">{role.text}</p>
       </div>

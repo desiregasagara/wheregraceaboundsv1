@@ -6,11 +6,16 @@ const { evening } = Astro.props;
 ---
 
 <section id="evening" class="mx-auto max-w-4xl scroll-mt-24 px-6 py-32">
-  <p class="eyebrow text-primary">{evening.eyebrow}</p>
-  <h2 class="mt-4 text-5xl md:text-6xl">{evening.heading}</h2>
+  <div data-reveal>
+    <p class="eyebrow text-primary">{evening.eyebrow}</p>
+    <h2 class="mt-4 text-5xl md:text-6xl">{evening.heading}</h2>
+  </div>
   <ol class="mt-16">
     {evening.steps.map((step, i) => (
-      <li class="grid gap-4 border-t border-border py-10 md:grid-cols-[6rem_1fr_8rem]">
+      <li
+        data-reveal
+        class="grid gap-4 border-t border-border py-10 md:grid-cols-[6rem_1fr_8rem]"
+      >
         <span class="font-serif text-4xl italic text-primary">
           {String(i + 1).padStart(2, "0")}
         </span>
