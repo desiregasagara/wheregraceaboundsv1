@@ -155,7 +155,7 @@ export const homePage = defineType({
           initialValue: "Friday",
           validation: (rule) => rule.required(),
         }),
-        line("time", "Time", "e.g. 7:30 PM"),
+        line("time", "Time", "e.g. 7 PM"),
         defineField({
           name: "pausedMonths",
           title: "Months with no gathering",
