@@ -33,6 +33,26 @@ const section = (
     validation: (rule) => rule.required(),
   });
 
+/** A photo with a description for screen readers. */
+const photo = (name: string, title: string, description: string) =>
+  defineField({
+    name,
+    title,
+    type: "image",
+    description: `${description} Ideally at least 1600 pixels wide.`,
+    fields: [
+      defineField({
+        name: "alt",
+        title: "Photo description",
+        type: "string",
+        description:
+          "Describe the photo in a sentence, for people using screen readers.",
+        validation: (rule) => rule.required(),
+      }),
+    ],
+    validation: (rule) => rule.required(),
+  });
+
 const list = (
   name: string,
   title: string,
@@ -68,7 +88,7 @@ export const homePage = defineType({
         title: "Photo",
         type: "image",
         description:
-          "Shown beside the heading on larger screens, and also used as the picture when the site is shared. Ideally at least 1600 pixels wide.",
+          "Not shown on the page: used as the picture when the site is shared, e.g. on WhatsApp. Ideally at least 1600 pixels wide.",
         options: { hotspot: true },
         fields: [
           defineField({
@@ -167,6 +187,10 @@ export const homePage = defineType({
       [line("title", "Title"), paragraph("text", "Text")],
       "The columns under the top section. Drag to reorder.",
     ),
+    {
+      ...photo("pillarsPhoto", "Photo", "Shown above the three columns."),
+      group: "pillars",
+    },
 
     section("evening", "The evening", "evening", [
       line("eyebrow", "Small heading"),
@@ -185,6 +209,7 @@ export const homePage = defineType({
     ]),
 
     section("host", "Hosting section", "host", [
+      photo("photo", "Photo", "Shown beside the introduction."),
       line("eyebrow", "Small heading"),
       line("heading", "Heading"),
       line("headingEmphasis", "Heading (green italic part)"),
@@ -224,6 +249,7 @@ export const homePage = defineType({
       "Closing invitation",
       "closing",
       [
+        photo("photo", "Photo", "Shown above the heading."),
         line("heading", "Heading"),
         paragraph("text", "Text"),
         line("button", "Button", "Takes people back up to the sign-up form."),

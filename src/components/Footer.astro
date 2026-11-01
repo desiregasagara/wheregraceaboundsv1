@@ -10,6 +10,8 @@ interface Props {
 
 const { home = false } = Astro.props;
 const site = (await getEntry("site", "main"))!.data;
+// Linked once the "faq" text page is published in Sanity.
+const faq = await getEntry("pages", "faq");
 const links = [
   ...site.socials,
   {
@@ -41,11 +43,21 @@ const links = [
         </li>
       ))}
     </ul>
-    <a
-      href="/privacy"
-      class="text-sm underline underline-offset-4 opacity-90 hover:opacity-100"
-    >
-      Privacy policy
-    </a>
+    <div class="flex gap-6">
+      {faq && (
+        <a
+          href="/faq/"
+          class="text-sm underline underline-offset-4 opacity-90 hover:opacity-100"
+        >
+          {faq.data.title}
+        </a>
+      )}
+      <a
+        href="/privacy"
+        class="text-sm underline underline-offset-4 opacity-90 hover:opacity-100"
+      >
+        Privacy policy
+      </a>
+    </div>
   </div>
 </footer>

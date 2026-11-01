@@ -1,17 +1,23 @@
 ---
 import type { CollectionEntry } from "astro:content";
+import Photo from "./Photo.astro";
 
 type Props = { host: CollectionEntry<"home">["data"]["host"] };
 const { host } = Astro.props;
 ---
 
 <section id="host" class="mx-auto max-w-6xl scroll-mt-24 px-6 py-32">
-  <div data-reveal class="max-w-3xl">
-    <p class="eyebrow text-primary">{host.eyebrow}</p>
-    <h2 class="mt-4 text-5xl md:text-6xl">
-      {host.heading} <em class="text-primary">{host.headingEmphasis}</em>
-    </h2>
-    <p class="mt-8 text-lg text-muted-foreground">{host.intro}</p>
+  <div class="grid gap-12 md:grid-cols-[3fr_2fr] md:items-center lg:gap-16">
+    <div data-reveal>
+      <p class="eyebrow text-primary">{host.eyebrow}</p>
+      <h2 class="mt-4 text-5xl md:text-6xl">
+        {host.heading} <em class="text-primary">{host.headingEmphasis}</em>
+      </h2>
+      <p class="mt-8 text-lg text-muted-foreground">{host.intro}</p>
+    </div>
+    <div data-reveal style="--delay: 150ms">
+      <Photo photo={host.photo} sizes="(min-width: 48rem) 40vw, 100vw" />
+    </div>
   </div>
   <div class="mt-16 grid gap-6 md:grid-cols-3">
     {host.roles.map((role, i) => (

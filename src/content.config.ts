@@ -46,12 +46,28 @@ const sanityPages: Loader = {
   },
 };
 
-// The hero photo comes back as its CDN address plus size. Astro downloads it at
+// Photos come back as their CDN address plus size. Astro downloads them at
 // build time and serves resized copies from this site.
+const photoProjection = (
+  field: string,
+) => `"${field}": ${field}{alt, ...asset->{
+  url, "width": metadata.dimensions.width, "height": metadata.dimensions.height
+}}`;
 const homeProjection = `...,
   hero{..., "imageAlt": image.alt, "image": image.asset->{
     url, "width": metadata.dimensions.width, "height": metadata.dimensions.height
-  }}`;
+  }},
+  ${photoProjection("pillarsPhoto")},
+  host{..., ${photoProjection("photo")}},
+  closing{..., ${photoProjection("photo")}}`;
+
+const photo = z.object({
+  url: z.url(),
+  width: z.number(),
+  height: z.number(),
+  alt: text,
+});
+export type Photo = z.infer<typeof photo>;
 
 const site = defineCollection({
   loader: sanityDocument("siteSettings"),
@@ -112,12 +128,14 @@ const home = defineCollection({
       signupNote: text,
     }),
     pillars: z.array(z.object({ title: text, text })).min(1),
+    pillarsPhoto: photo,
     evening: z.object({
       eyebrow: text,
       heading: text,
       steps: z.array(z.object({ title: text, duration: text, text })).min(1),
     }),
     host: z.object({
+      photo,
       eyebrow: text,
       heading: text,
       headingEmphasis: text,
@@ -136,7 +154,7 @@ const home = defineCollection({
       doneHeading: text,
       doneText: text,
     }),
-    closing: z.object({ heading: text, text, button: text }),
+    closing: z.object({ photo, heading: text, text, button: text }),
     forms: z.object({
       firstNamePlaceholder: text,
       emailPlaceholder: text,

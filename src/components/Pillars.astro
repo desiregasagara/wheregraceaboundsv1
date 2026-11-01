@@ -1,11 +1,19 @@
 ---
 import type { CollectionEntry } from "astro:content";
+import type { Photo as PhotoData } from "../content.config";
+import Photo from "./Photo.astro";
 
-type Props = { pillars: CollectionEntry<"home">["data"]["pillars"] };
-const { pillars } = Astro.props;
+type Props = {
+  pillars: CollectionEntry<"home">["data"]["pillars"];
+  photo: PhotoData;
+};
+const { pillars, photo } = Astro.props;
 ---
 
 <section class="mx-auto max-w-6xl px-6">
+  <div data-reveal class="mb-16">
+    <Photo photo={photo} sizes="(min-width: 72rem) 69rem, 100vw" />
+  </div>
   <div class="grid border-y border-border md:grid-cols-3">
     {pillars.map((pillar, i) => (
       <div

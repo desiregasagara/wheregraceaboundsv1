@@ -1,0 +1,25 @@
+---
+// A photo uploaded in Sanity, downloaded at build time and served in sizes
+// to suit each screen.
+import { Image } from "astro:assets";
+import type { Photo } from "../content.config";
+
+type Props = {
+  photo: Photo;
+  /** How wide the photo shows, for picking a size (an HTML `sizes` value). */
+  sizes: string;
+  class?: string;
+};
+const { photo, sizes, class: className } = Astro.props;
+---
+
+<Image
+  src={photo.url}
+  width={photo.width}
+  height={photo.height}
+  alt={photo.alt}
+  widths={[640, 960, 1280, 1600, 2000]}
+  sizes={sizes}
+  loading="lazy"
+  class:list={["w-full border border-border object-cover", className]}
+/>
