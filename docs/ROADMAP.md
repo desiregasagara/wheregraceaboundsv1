@@ -86,36 +86,36 @@ needing attention.
 
 ## Status
 
-| ID  | Chunk                                      | Type  | Status                                |
-| --- | ------------------------------------------ | ----- | ------------------------------------- |
-| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit              |
-| 1.1 | Set up Kit                                 | HUMAN | Done (forms 10115999, 10116218)       |
-| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval |
-| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Live; needs one real test per form    |
-| 2.1 | Port the site to Astro (content in files)  | BUILD | Done                                  |
-| 2.2 | Set up Sanity and the content model        | HUMAN | Done (project `raurlt47`)             |
-| 2.3 | Read content from Sanity                   | BUILD | Done: live 2026-10-29                 |
-| 2.4 | Rebuild the site when content is published | BUILD | Done: publish → live in ~1 min        |
-| 2.5 | Switch production to the Astro site        | BUILD | Done: live 2026-10-29                 |
-| 2.6 | Editor guide for the non-technical editor  | BUILD | Done (rewritten for Sanity)           |
-| 3.1 | ~~Set up Luma~~                            | —     | Retired: replaced by Phase 6          |
-| 3.2 | ~~"Find a Gathering" page~~                | —     | Retired: replaced by Phase 6          |
-| 3.3 | Host onboarding guide                      | HUMAN | Not started                           |
-| 4.1 | Resources section                          | BUILD | Not started                           |
-| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                           |
-| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                           |
-| 5.1 | Choose donation and merch providers        | HUMAN | Not started                           |
-| 5.2 | Support page                               | BUILD | Not started                           |
-| X.1 | Privacy-friendly analytics                 | BUILD | Done: Cloudflare Web Analytics        |
-| 6.0 | Circles: accounts and settings             | HUMAN | Not started                           |
-| 6.1 | Circles: foundation, sign-in, staging      | BUILD | Built on `rsvp-portal`; needs 6.0     |
-| 6.2 | Circles: people, attendance, past sheets   | BUILD | Built on `rsvp-portal`                |
-| 6.3 | Circles: guests and invitations            | BUILD | Not started                           |
-| 6.4 | Circles: hourly jobs                       | BUILD | Not started                           |
-| 6.5 | Circles: Pair workspace                    | BUILD | Not started                           |
-| 6.6 | Circles: HQ and movement health            | BUILD | Not started                           |
-| 6.7 | Circles: privacy, safeguarding, guides     | BUILD | Not started                           |
-| 6.8 | Circles: safety nets (CI, updates, alerts) | BUILD | Not started; do part 1 now            |
+| ID  | Chunk                                      | Type  | Status                                      |
+| --- | ------------------------------------------ | ----- | ------------------------------------------- |
+| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit                    |
+| 1.1 | Set up Kit                                 | HUMAN | Done (forms 10115999, 10116218)             |
+| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval       |
+| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Live; needs one real test per form          |
+| 2.1 | Port the site to Astro (content in files)  | BUILD | Done                                        |
+| 2.2 | Set up Sanity and the content model        | HUMAN | Done (project `raurlt47`)                   |
+| 2.3 | Read content from Sanity                   | BUILD | Done: live 2026-10-29                       |
+| 2.4 | Rebuild the site when content is published | BUILD | Done: publish → live in ~1 min              |
+| 2.5 | Switch production to the Astro site        | BUILD | Done: live 2026-10-29                       |
+| 2.6 | Editor guide for the non-technical editor  | BUILD | Done (rewritten for Sanity)                 |
+| 3.1 | ~~Set up Luma~~                            | —     | Retired: replaced by Phase 6                |
+| 3.2 | ~~"Find a Gathering" page~~                | —     | Retired: replaced by Phase 6                |
+| 3.3 | Host onboarding guide                      | HUMAN | Not started                                 |
+| 4.1 | Resources section                          | BUILD | Not started                                 |
+| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                                 |
+| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                                 |
+| 5.1 | Choose donation and merch providers        | HUMAN | Not started                                 |
+| 5.2 | Support page                               | BUILD | Not started                                 |
+| X.1 | Privacy-friendly analytics                 | BUILD | Done: Cloudflare Web Analytics              |
+| 6.0 | Circles: accounts and settings             | HUMAN | Not started                                 |
+| 6.1 | Circles: foundation, sign-in, staging      | BUILD | Built on `rsvp-portal`; needs 6.0           |
+| 6.2 | Circles: people, attendance, past sheets   | BUILD | Built on `rsvp-portal`                      |
+| 6.3 | Circles: guests and invitations            | BUILD | Seating rules built; pages and emails next  |
+| 6.4 | Circles: hourly jobs                       | BUILD | Built, except the Pair's email (with 6.5)   |
+| 6.5 | Circles: Pair workspace                    | BUILD | Not started                                 |
+| 6.6 | Circles: HQ and movement health            | BUILD | Not started                                 |
+| 6.7 | Circles: privacy, safeguarding, guides     | BUILD | Not started                                 |
+| 6.8 | Circles: safety nets (CI, updates, alerts) | BUILD | Built; GitHub and Cloudflare settings to do |
 
 **Order:** Phase 0 → 1 → 2. After that, Phases 3, 4 and 5 can run in any order or in
 parallel, each starting when its trigger is met.
@@ -776,9 +776,13 @@ These measures keep it there; most are built in 6.8.
    `TURNSTILE_SECRET_KEY` secret, and send the site key to the developer.
 4. Turn on 2-step verification for the `hello@` mailbox: whoever can read it can
    sign in as HQ.
-5. Deploy staging (`bun run deploy:staging`) and sign in at `/sign-in` with
+5. Add a `LINK_SECRET` secret to both Workers: a long random value that signs the
+   links in guest emails, made with `openssl rand -base64 32`. Different for
+   production and staging; changing it later breaks links already sent.
+6. Deploy staging (`bun run deploy:staging`), put its address in `SITE_URL` under
+   `env.staging` in `wrangler.jsonc`, and sign in at `/sign-in` with
    `hello@wheregraceabounds.com`.
-6. Fill in past attendance in `docs/templates/attendance.csv`'s layout (see 6.2).
+7. Fill in past attendance in `docs/templates/attendance.csv`'s layout (see 6.2).
 
 **Done when:** a sign-in link arrives and opens `/admin` on staging.
 
@@ -798,10 +802,14 @@ whom, can run again safely, and lists the regulars at the end.
 
 ### 6.3 Guests and invitations · `BUILD`
 
-`POST /api/rsvp` (Turnstile, honeypot, the seat rules); `/c/<slug>` share links
-with a printable QR code; "bring a friend" links in emails; the homepage form
-(seat by city, confirm which gathering); approve-first-timers; `/cancel`; the four
-emails, worded in Sanity. **Done when:** tested on staging, including two people
+**Built:** the seating rules (`src/lib/server/seats.ts`: seat by city, waitlist,
+past-capacity seats, approving first-timers, cancelling and passing the chair on)
+and signed cancel and friend links (`src/lib/server/links.ts`). **Next:**
+`POST /api/rsvp` (Turnstile, honeypot); `/c/<slug>` share links with a printable
+QR code; `/g/<gathering>?from=…` friend links (already in the address email); the
+homepage form (seat by city, confirm which gathering); `/cancel`; the confirmation
+emails; and moving all guest-email wording, including the address email's
+(`src/lib/server/guest-emails.ts`), into Sanity with the current text as fallback. **Done when:** tested on staging, including two people
 taking the last chair at once and a cancellation that seats the next person.
 
 ### 6.4 The hourly jobs · `BUILD`
@@ -812,7 +820,9 @@ guests counted as came) and remove the address; clear expired sign-in links and
 sessions; HQ emailed if a job fails; the daily run's check that the hourly job is
 still succeeding. **Done when:** a gathering run on a fake clock passes every
 step, including a guest who joins after the address went out, and a failing job
-emails HQ.
+emails HQ. **Built** (`src/lib/server/jobs.ts`, `address-emails.ts`,
+`gathering-jobs.ts`), except the Pair's email two days before, which comes with
+the workspace it links to (6.5).
 
 ### 6.5 Pair workspace · `BUILD`
 
@@ -855,14 +865,14 @@ network on one page.
 Do the first part now, so every later chunk is checked automatically; the rest
 lands with 6.4, before launch.
 
-1. **Now:** a GitHub Action (`.github/workflows/ci.yml`) running `check`, `lint`,
+1. **Built:** a GitHub Action (`.github/workflows/ci.yml`) running `check`, `lint`,
    `test` and `build`; Dependabot (`.github/dependabot.yml`) with weekly grouped
    updates; a small workflow that auto-merges development-tool updates once the
    checks pass.
 2. **`HUMAN`, in GitHub → Settings:** allow auto-merge; protect `main` so it needs
    the CI check to pass; turn on Dependabot security alerts.
-3. **With 6.4:** failure emails, the daily cross-check, cleanup of expired links and
-   sessions, the runbook in the README.
+3. **Built with 6.4:** failure emails, the daily cross-check, cleanup of expired
+   links and sessions, the runbook in the README.
 4. **`HUMAN`, in Cloudflare → Notifications:** email HQ on Worker errors, for both
    Workers.
 
@@ -944,6 +954,7 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-11-20 | Failures are never silent: job status on `/admin`, failure emails to HQ, the daily and hourly schedules checking each other, Cloudflare notifications as a second channel                     | A missed address email is the worst failure, and nobody watches logs                                                                  |
 | 2026-11-20 | CI on every pull request; Dependabot weekly; development-tool updates merge themselves, updates to what the site runs on wait for a person and staging; majors yearly                         | Updates stay small and safe; merging into `main` deploys                                                                              |
 | 2026-11-20 | Ground rule 6: a new service, account or package needs a decision-log entry                                                                                                                   | Each one is upkeep forever                                                                                                            |
+| 2026-11-20 | Links in guest emails are signed with `LINK_SECRET` (an id plus a signature), not stored random tokens                                                                                        | The hourly job must rebuild each guest's cancel link for the address email; a link version kills old links when someone rebooks       |
 
 ## Open questions
 

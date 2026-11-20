@@ -43,10 +43,10 @@ const rsvp = async (email: string) => {
     .run();
   return db
     .prepare(
-      `INSERT INTO rsvps (gathering_id, person_id, source, status, cancel_token_hash)
-       VALUES ('romsey-2026-12-11', (SELECT id FROM people WHERE email = ?), 'public', 'confirmed', ?)`,
+      `INSERT INTO rsvps (gathering_id, person_id, source, status)
+       VALUES ('romsey-2026-12-11', (SELECT id FROM people WHERE email = ?), 'public', 'confirmed')`,
     )
-    .bind(email, `hash-${email}-${Math.random()}`)
+    .bind(email)
     .run();
 };
 

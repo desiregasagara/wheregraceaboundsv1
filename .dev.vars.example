@@ -1,6 +1,10 @@
 # Copy to .dev.vars (never committed) for local development.
 #
-# Without a Resend key, emails (such as sign-in links) are printed in the
-# terminal running `bun run dev` instead of being sent. Add a key to send real
-# ones.
+# Links in emails point at your own computer.
+SITE_URL=http://localhost:8080
+#
+# Without a Resend key, emails (such as sign-in links) are printed by
+# `npx astro dev logs` instead of being sent. Add a key to send real ones.
 # RESEND_API_KEY=re_...
+#
+# LINK_SECRET isn't needed locally: a fixed development secret is used.

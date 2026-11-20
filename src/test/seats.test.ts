@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { cityKey } from "../lib/city";
+import { cancelToken } from "../lib/server/links";
 import {
   approvePending,
   cancelByToken,
@@ -65,8 +66,13 @@ const statuses = async (gatheringId: string) =>
       .all<{ status: string }>()
   ).results.map((r) => r.status);
 
+const SECRET = "test-secret";
 const token = (result: SeatResult) =>
-  "cancelToken" in result ? result.cancelToken : "";
+  "linkVersion" in result
+    ? cancelToken(SECRET, result.rsvpId, result.linkVersion)
+    : Promise.resolve("");
+const cancel = async (result: SeatResult) =>
+  cancelByToken(db, SECRET, await token(result), NOW);
 
 describe("people", () => {
   it("are found by email, however it's typed, and kept up to date", async () => {
@@ -285,7 +291,7 @@ describe("cancelling", () => {
     const firstWaiting = await seatNew("romsey-dec");
     await seatNew("romsey-dec");
 
-    const result = await cancelByToken(db, token(a), NOW);
+    const result = await cancel(a);
     expect(result).toMatchObject({
       cancelled: true,
       promotedRsvpId:
@@ -301,9 +307,16 @@ describe("cancelling", () => {
 
   it("does nothing the second time, or for an unknown link", async () => {
     const a = await seatNew("romsey-dec");
-    expect((await cancelByToken(db, token(a), NOW)).cancelled).toBe(true);
-    expect((await cancelByToken(db, token(a), NOW)).cancelled).toBe(false);
-    expect((await cancelByToken(db, "made-up", NOW)).cancelled).toBe(false);
+    expect((await cancel(a)).cancelled).toBe(true);
+    expect((await cancel(a)).cancelled).toBe(false);
+    expect((await cancelByToken(db, SECRET, "made-up", NOW)).cancelled).toBe(
+      false,
+    );
+    // A real-looking link for another place, signed with the wrong secret.
+    const forged = await cancelToken("wrong-secret", 1, 1);
+    expect((await cancelByToken(db, SECRET, forged, NOW)).cancelled).toBe(
+      false,
+    );
   });
 
   it("doesn't promote anyone when someone leaves the waitlist", async () => {
@@ -311,7 +324,7 @@ describe("cancelling", () => {
     await seatNew("romsey-dec");
     const waiting = await seatNew("romsey-dec");
     await seatNew("romsey-dec");
-    expect(await cancelByToken(db, token(waiting), NOW)).toMatchObject({
+    expect(await cancel(waiting)).toMatchObject({
       promotedRsvpId: null,
     });
   });
@@ -330,7 +343,7 @@ describe("cancelling", () => {
       NOW,
     );
     await seatNew("romsey-dec"); // waitlisted
-    expect(await cancelByToken(db, token(a), NOW)).toMatchObject({
+    expect(await cancel(a)).toMatchObject({
       promotedRsvpId: null,
     });
   });
@@ -342,15 +355,15 @@ describe("cancelling", () => {
       { gatheringId: "romsey-dec", personId: id, source: "public" },
       NOW,
     );
-    await cancelByToken(db, token(first), NOW);
+    await cancel(first);
     const back = await seat(
       db,
       { gatheringId: "romsey-dec", personId: id, source: "public" },
       NOW,
     );
     expect(back.outcome).toBe("seated");
-    expect(token(back)).not.toBe(token(first));
-    expect((await cancelByToken(db, token(first), NOW)).cancelled).toBe(false);
+    expect(await token(back)).not.toBe(await token(first));
+    expect((await cancel(first)).cancelled).toBe(false);
   });
 
   it("fills several chairs at once, when the Pair makes room", async () => {

@@ -13,12 +13,20 @@ export type Email = {
   replyTo?: string;
 };
 
-type Settings = { apiKey?: string | undefined; from: string; dev: boolean };
+export type EmailSettings = {
+  apiKey?: string | undefined;
+  from: string;
+  dev: boolean;
+};
 
-/** Sends one email; returns Resend's id for it. Throws if sending fails. */
+/**
+ * Sends one email; returns Resend's id for it. Throws if sending fails. With an
+ * idempotency key, Resend ignores a repeat of the same email for 24 hours.
+ */
 export async function sendEmail(
   email: Email,
-  { apiKey, from, dev }: Settings,
+  { apiKey, from, dev }: EmailSettings,
+  idempotencyKey?: string,
 ): Promise<string | null> {
   if (!apiKey) {
     if (dev) {
@@ -34,6 +42,7 @@ export async function sendEmail(
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
+      ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
     },
     body: JSON.stringify({
       from,

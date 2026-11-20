@@ -105,7 +105,9 @@ CREATE TABLE rsvps (
   status TEXT NOT NULL CHECK (status IN ('confirmed', 'waitlist', 'pending', 'cancelled')),
   invited_by_person_id INTEGER REFERENCES people(id), -- who brought them
   over_capacity INTEGER NOT NULL DEFAULT 0, -- seated by the Pair past capacity
-  cancel_token_hash TEXT UNIQUE,          -- SHA-256 of the link's token; none for backfill
+  -- Cancel links are signed (src/lib/server/links.ts); this goes up each time
+  -- someone comes back after cancelling, so their old links stop working.
+  link_version INTEGER NOT NULL DEFAULT 1,
   -- 1 came, 0 didn't. When a gathering is completed, confirmed guests the Pair
   -- hasn't marked are taken to have come; the Pair can untick no-shows.
   attended INTEGER CHECK (attended IN (0, 1)),

@@ -12,10 +12,13 @@ interface Env {
   DEPLOY_HOOK_URL?: string;
   /** Resend API key, for sending email. */
   RESEND_API_KEY?: string;
+  /** Signs links in guest emails (src/lib/server/links.ts). */
+  LINK_SECRET?: string;
 }
 declare namespace Cloudflare {
   interface Env {
     DEPLOY_HOOK_URL?: string;
     RESEND_API_KEY?: string;
+    LINK_SECRET?: string;
   }
 }

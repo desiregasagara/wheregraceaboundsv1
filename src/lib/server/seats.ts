@@ -9,7 +9,7 @@
 import { cityKey } from "../city";
 import { dbTime } from "../time";
 import { normalizeEmail } from "./auth";
-import { fingerprint, randomToken } from "./tokens";
+import { readCancelToken } from "./links";
 
 export type Source =
   "public" | "share_link" | "friend_link" | "pair_added" | "backfill";
@@ -113,8 +113,8 @@ export type SeatResult =
   | {
       outcome: "seated" | "waitlisted" | "pending";
       rsvpId: number;
-      /** The secret for this person's cancel link. Only returned once. */
-      cancelToken: string;
+      /** For this place's cancel link (see links.ts). */
+      linkVersion: number;
       overCapacity: boolean;
     }
   /** They already have a place (or are waiting): nothing changed. */
@@ -139,13 +139,12 @@ export async function seat(
   request: SeatRequest,
   now: Date = new Date(),
 ): Promise<SeatResult> {
-  const token = randomToken();
   const at = dbTime(now);
   const confirmed = `(SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed')`;
   const row = await db
     .prepare(
       `INSERT INTO rsvps (gathering_id, person_id, source, status, invited_by_person_id,
-                          over_capacity, cancel_token_hash, created_at, updated_at)
+                          over_capacity, created_at, updated_at)
        SELECT g.id, ?2, ?3,
               CASE
                 WHEN ?3 = 'public' AND c.approve_first_timers = 1
@@ -156,21 +155,21 @@ export async function seat(
               END,
               ?4,
               ?5 = 1 AND ${confirmed} >= g.capacity,
-              ?6, ?7, ?7
+              ?6, ?6
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
-        WHERE g.id = ?1 AND g.status = 'open' AND g.starts_at > ?7
+        WHERE g.id = ?1 AND g.status = 'open' AND g.starts_at > ?6
        ON CONFLICT (gathering_id, person_id) DO UPDATE SET
          source = excluded.source,
          status = excluded.status,
          invited_by_person_id = COALESCE(rsvps.invited_by_person_id, excluded.invited_by_person_id),
          over_capacity = excluded.over_capacity,
-         cancel_token_hash = excluded.cancel_token_hash,
+         link_version = rsvps.link_version + 1,
          address_sent_at = NULL,
          promoted_at = NULL,
          cancelled_at = NULL,
          updated_at = excluded.updated_at
        WHERE rsvps.status = 'cancelled'
-       RETURNING id, status, over_capacity`,
+       RETURNING id, status, over_capacity, link_version`,
     )
     .bind(
       request.gatheringId,
@@ -178,20 +177,20 @@ export async function seat(
       request.source,
       request.invitedByPersonId ?? null,
       request.pastCapacity ? 1 : 0,
-      await fingerprint(token),
       at,
     )
     .first<{
       id: number;
       status: "confirmed" | "waitlist" | "pending";
       over_capacity: number;
+      link_version: number;
     }>();
 
   if (row) {
     return {
       outcome: OUTCOME[row.status],
       rsvpId: row.id,
-      cancelToken: token,
+      linkVersion: row.link_version,
       overCapacity: row.over_capacity === 1,
     };
   }
@@ -256,20 +255,22 @@ export type CancelResult =
   /** Unknown link, or already cancelled. */
   | { cancelled: false };
 
-/** Cancels the place a cancel link belongs to, and passes the chair on. */
+/** Cancels the place a signed cancel link names, and passes the chair on. */
 export async function cancelByToken(
   db: D1Database,
+  secret: string,
   token: string,
   now: Date = new Date(),
 ): Promise<CancelResult> {
-  if (!token) return { cancelled: false };
+  const link = await readCancelToken(secret, token);
+  if (!link) return { cancelled: false };
   const at = dbTime(now);
   const place = await db
     .prepare(
       `SELECT id, gathering_id AS gatheringId, status FROM rsvps
-        WHERE cancel_token_hash = ? AND status != 'cancelled'`,
+        WHERE id = ? AND link_version = ? AND status != 'cancelled'`,
     )
-    .bind(await fingerprint(token))
+    .bind(link.rsvpId, link.linkVersion)
     .first<{ id: number; gatheringId: string; status: PlaceStatus }>();
   if (!place) return { cancelled: false };
 

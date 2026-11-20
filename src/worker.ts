@@ -7,11 +7,11 @@
 //   hourly gathering jobs (src/lib/server/jobs.ts).
 //
 // Secrets (Cloudflare dashboard → this Worker → Settings → Variables and
-// Secrets) are never committed: DEPLOY_HOOK_URL, RESEND_API_KEY, and later
-// TURNSTILE_SECRET_KEY.
+// Secrets) are never committed: DEPLOY_HOOK_URL, RESEND_API_KEY, LINK_SECRET,
+// and later TURNSTILE_SECRET_KEY.
 import { handle } from "@astrojs/cloudflare/handler";
 import { canonicalRedirect } from "./lib/server/canonical";
-import { runHourlyJobs } from "./lib/server/jobs";
+import { checkHourlyJobs, runHourlyJobs } from "./lib/server/jobs";
 
 // Only the default export may be exported from this file: Cloudflare treats
 // every named export as another entry point.
@@ -43,10 +43,12 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
+    const now = new Date(controller.scheduledTime);
     if (controller.cron === DAILY_REBUILD_CRON) {
       ctx.waitUntil(requestRebuild(env));
+      ctx.waitUntil(checkHourlyJobs(env, now));
     } else if (controller.cron === HOURLY_CRON) {
-      ctx.waitUntil(runHourlyJobs(env, new Date(controller.scheduledTime)));
+      ctx.waitUntil(runHourlyJobs(env, now));
     } else {
       console.error(`No job for cron "${controller.cron}".`);
     }

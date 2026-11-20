@@ -71,6 +71,31 @@ function dayInMonth(year: number, month: number, schedule: Schedule): Date {
 }
 
 /**
+ * Every date (YYYY-MM-DD) from `from` to `to`, inclusive, that falls on a
+ * rhythm such as "the second Friday". Used to open a Circle's gatherings.
+ */
+export function rhythmDates(
+  rhythm: Pick<Schedule, "week" | "weekday">,
+  from: string,
+  to: string,
+): string[] {
+  const start = new Date(`${from}T00:00:00Z`);
+  const dates: string[] = [];
+  for (let i = 0; i < 24; i++) {
+    const day = iso(
+      dayInMonth(
+        start.getUTCFullYear(),
+        start.getUTCMonth() + i,
+        rhythm as Schedule,
+      ),
+    );
+    if (day > to) break;
+    if (day >= from) dates.push(day);
+  }
+  return dates;
+}
+
+/**
  * The next gathering on or after `today`. A gathering stays "next" for the whole
  * of its day, and the following one takes over the day after.
  */

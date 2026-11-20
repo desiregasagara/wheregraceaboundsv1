@@ -323,11 +323,52 @@ emails.
 - `attendance-import.test.ts` checks reading sign-in sheets, importing them
   twice without duplicates, and who counts as a regular.
 - `time.test.ts` checks converting local times to UTC across clock changes.
+- `seats.test.ts` checks the seating rules: the last chair, the waitlist,
+  approving first-timers, and cancelling.
+- `links.test.ts` checks that signed links in emails can't be forged or altered.
+- `address-emails.test.ts` checks the 48-hour address email: every confirmed
+  guest gets it once, including late joiners, and failures are retried and reported.
+- `gathering-jobs.test.ts` and `jobs.test.ts` check the other hourly steps, and
+  that failures email HQ without repeating every hour.
 - `canonical.test.ts` checks the redirect to the www address.
 
 Add new tests there as `*.test.ts` files.
 
 ---
+
+## When something goes wrong
+
+Problems are reported by email to `HQ_EMAILS`, with subjects starting
+"[Where Grace Abounds]". Three places tell you most things:
+
+- **Job status:** the `job_runs` table (on `/admin` once 6.6 is built). For now:
+  `npm exec --yes -- wrangler d1 execute wga-db --remote --config wrangler.jsonc --command "SELECT * FROM job_runs"`
+- **Logs:** Cloudflare dashboard → Workers & Pages → the Worker → **Logs**.
+- **Emails:** the [Resend dashboard](https://resend.com/emails) shows every email
+  sent, and whether it was delivered or bounced.
+
+**Guests didn't get the address.** Look at `last_error` for `address-emails`.
+Usually one of:
+
+- a secret is missing: `RESEND_API_KEY` or `LINK_SECRET` (Worker → Settings →
+  Variables and Secrets);
+- the email domain isn't verified in Resend any more (Resend → Domains);
+- the gathering has no address: add the Circle's usual home, or the gathering's own.
+
+Once it's fixed, the next hourly run sends to everyone still waiting, and nobody
+gets it twice. To see who has had it:
+`… --command "SELECT p.name, r.address_sent_at FROM rsvps r JOIN people p ON p.id = r.person_id WHERE r.gathering_id = 'romsey-2026-12-11'"`
+
+**"The hourly job has stopped."** Check the Worker's **Settings → Triggers** still
+lists both schedules, and its **Deployments** for a failed deploy. Roll back to the
+last good version if needed.
+
+**A Pair can't sign in.** Their email must match their `circle_members` row exactly.
+Sign-in emails can land in spam, and each address can ask for 3 links per 15
+minutes.
+
+**The site is down, or a deploy broke it.** Cloudflare → the Worker →
+**Deployments** → roll back to the previous version, then fix `main`.
 
 ## Roadmap
 

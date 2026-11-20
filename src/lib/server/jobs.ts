@@ -1,51 +1,160 @@
-// The hourly gathering jobs, run by the Worker's cron (src/worker.ts).
+// The scheduled jobs, run by the Worker's crons (src/worker.ts).
 //
-// Every job is safe to run more than once and to miss a run: each one looks for
-// work that is due and not yet done, so an hour that fails is caught up by the
-// next. Each run is recorded in job_runs, shown on /admin. Planned (see
-// docs/ROADMAP.md, Phase 6):
-// - send the address to every confirmed guest within 48 hours who hasn't had it
-// - close RSVPs when a gathering starts; mark it completed the next day and
-//   remove the host's address
-// - email HQ when a job fails
+// Hourly, in order: open dates from each Circle's rhythm, close gatherings that
+// have started, send the 48-hour address emails, complete finished gatherings,
+// clear expired sign-ins. Each step only does what's due and not yet done, so an
+// hour that fails is caught up by the next, and one step failing doesn't stop
+// the others.
+//
+// Failures are never silent (docs/ROADMAP.md, "Keeping it low-maintenance"):
+// each run is recorded in job_runs (shown on /admin), a failing step emails HQ
+// (at most every 6 hours for the same problem), and the daily run emails HQ if
+// the hourly job hasn't succeeded for 3 hours.
 
 import { dbTime } from "../time";
+import { parseEmailList } from "./auth";
+import { sendAddressEmails } from "./address-emails";
+import { sendEmail, type Email, type EmailSettings } from "./email";
+import {
+  clearExpiredSignIns,
+  closeStarted,
+  completeFinished,
+  openRhythmDates,
+} from "./gathering-jobs";
+import { linkSecret } from "./links";
 
-type Job = { name: string; run: (env: Env, now: Date) => Promise<void> };
+const ALERT_EVERY_HOURS = 6;
+const HOURLY_STALE_AFTER_HOURS = 3;
 
-const JOBS: Job[] = [];
+type Job = { name: string; run: () => Promise<unknown> };
 
-/** Notes a job's success or failure in job_runs. */
-async function record(db: D1Database, job: string, now: Date, error?: unknown) {
+export function emailSettings(env: Env): EmailSettings {
+  return {
+    apiKey: env.RESEND_API_KEY,
+    from: env.EMAIL_FROM,
+    dev: import.meta.env.DEV,
+  };
+}
+
+/** Emails everyone in HQ_EMAILS. */
+async function emailHq(env: Env, subject: string, text: string) {
+  const settings = emailSettings(env);
+  for (const to of parseEmailList(env.HQ_EMAILS)) {
+    await sendEmail(
+      { to, subject: `[Where Grace Abounds] ${subject}`, text },
+      settings,
+    );
+  }
+}
+
+/** Notes a job's success or failure; true if HQ should be emailed about it. */
+async function record(db: D1Database, job: string, now: Date, error?: string) {
   const at = dbTime(now);
-  const statement = error
-    ? db
-        .prepare(
-          `INSERT INTO job_runs (job, last_error, last_error_at) VALUES (?1, ?2, ?3)
-           ON CONFLICT (job) DO UPDATE SET last_error = ?2, last_error_at = ?3`,
-        )
-        .bind(job, String(error), at)
-    : db
-        .prepare(
-          `INSERT INTO job_runs (job, last_success_at) VALUES (?1, ?2)
-           ON CONFLICT (job) DO UPDATE SET last_success_at = ?2`,
-        )
-        .bind(job, at);
-  await statement.run();
+  if (!error) {
+    await db
+      .prepare(
+        `INSERT INTO job_runs (job, last_success_at) VALUES (?1, ?2)
+         ON CONFLICT (job) DO UPDATE SET last_success_at = ?2`,
+      )
+      .bind(job, at)
+      .run();
+    return false;
+  }
+  const previous = await db
+    .prepare("SELECT last_error, last_error_at FROM job_runs WHERE job = ?")
+    .bind(job)
+    .first<{ last_error: string | null; last_error_at: string | null }>();
+  await db
+    .prepare(
+      `INSERT INTO job_runs (job, last_error, last_error_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (job) DO UPDATE SET last_error = ?2, last_error_at = ?3`,
+    )
+    .bind(job, error, at)
+    .run();
+  const recentSame =
+    previous?.last_error === error &&
+    previous.last_error_at !== null &&
+    now.getTime() - new Date(previous.last_error_at).getTime() <
+      ALERT_EVERY_HOURS * 3_600_000;
+  return !recentSame;
 }
 
 export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
-  // One job failing doesn't stop the others.
-  for (const job of JOBS) {
+  const db = env.DB;
+  const settings = emailSettings(env);
+  const jobs: Job[] = [
+    { name: "open-rhythm-dates", run: () => openRhythmDates(db, now) },
+    { name: "close-started", run: () => closeStarted(db, now) },
+    {
+      name: "address-emails",
+      run: () =>
+        sendAddressEmails({
+          db,
+          now,
+          linkSecret: linkSecret(env.LINK_SECRET, settings.dev),
+          siteUrl: env.SITE_URL.replace(/\/$/, ""),
+          concernEmail: parseEmailList(env.HQ_EMAILS)[0] ?? "",
+          send: (email: Email, key: string) => sendEmail(email, settings, key),
+          // Resend allows a few emails a second.
+          pause: () => new Promise((resolve) => setTimeout(resolve, 600)),
+        }),
+    },
+    { name: "complete-finished", run: () => completeFinished(db, now) },
+    { name: "clear-expired-sign-ins", run: () => clearExpiredSignIns(db, now) },
+  ];
+
+  for (const job of jobs) {
     try {
-      await job.run(env, now);
-      await record(env.DB, job.name, now);
+      await job.run();
+      await record(db, job.name, now);
     } catch (err) {
-      console.error(`Hourly job "${job.name}" failed`, err);
-      await record(env.DB, job.name, now, err).catch(console.error);
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`Hourly job "${job.name}" failed: ${message}`);
+      try {
+        if (await record(db, job.name, now, message)) {
+          await emailHq(
+            env,
+            `The "${job.name}" job failed`,
+            `The hourly job "${job.name}" failed at ${dbTime(now)}:\n\n${message}\n\nIt will try again next hour. The README's runbook says what to check.`,
+          );
+        }
+      } catch (alertErr) {
+        console.error("Couldn't record or report the failure", alertErr);
+      }
     }
   }
-  await record(env.DB, "hourly", now).catch((err: unknown) =>
+  await record(db, "hourly", now).catch((err: unknown) =>
     console.error("Hourly jobs: database unreachable", err),
+  );
+}
+
+/**
+ * Run daily: emails HQ if the hourly job hasn't succeeded recently, which
+ * catches it stopping altogether (when it can't report itself).
+ */
+export async function checkHourlyJobs(env: Env, now: Date): Promise<void> {
+  let last: string | null = null;
+  try {
+    const row = await env.DB.prepare(
+      "SELECT last_success_at FROM job_runs WHERE job = 'hourly'",
+    ).first<{ last_success_at: string | null }>();
+    last = row?.last_success_at ?? null;
+  } catch (err) {
+    last = null;
+    console.error("Daily check: database unreachable", err);
+  }
+  const stale =
+    !last ||
+    now.getTime() - new Date(last).getTime() >
+      HOURLY_STALE_AFTER_HOURS * 3_600_000;
+  if (!stale) return;
+  const message = last
+    ? `The hourly job last succeeded at ${last}, more than ${HOURLY_STALE_AFTER_HOURS} hours ago.`
+    : "The hourly job has no successful run on record, or the database couldn't be read.";
+  console.error(`Daily check: ${message}`);
+  await emailHq(
+    env,
+    "The hourly job has stopped",
+    `${message}\n\nAddress emails may not be going out. The README's runbook says what to check.`,
   );
 }

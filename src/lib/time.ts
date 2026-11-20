@@ -40,3 +40,32 @@ export function localToUtc(
   utc = asIfUtc - zoneOffsetMinutes(new Date(utc), timeZone) * 60_000;
   return dbTime(new Date(utc));
 }
+
+/** A local calendar date (YYYY-MM-DD) in a time zone, e.g. today in London. */
+export function localDate(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(at);
+}
+
+/**
+ * A UTC database time as people say it locally, e.g. "Friday 11 December,
+ * 7pm" or "Friday 11 December, 7:30pm".
+ */
+export function describeLocal(utc: string, timeZone: string): string {
+  const at = new Date(utc);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  );
+  const minutes = parts["minute"] === "00" ? "" : `:${parts["minute"]}`;
+  const ampm = (parts["dayPeriod"] ?? "").toLowerCase().replace(/\./g, "");
+  return `${parts["weekday"]} ${parts["day"]} ${parts["month"]}, ${parts["hour"]}${minutes}${ampm}`;
+}

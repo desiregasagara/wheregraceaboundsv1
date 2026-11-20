@@ -1,0 +1,152 @@
+// The hourly job's most important step: 48 hours before each gathering, every
+// confirmed guest who hasn't had the address yet is emailed it, however and
+// whenever they joined (early, late, off the waitlist, seated by the Pair).
+//
+// A guest is marked as sent only after their email goes, so a failed send is
+// tried again the next hour. Problems (a send failing, a gathering with no
+// address) are collected and thrown at the end, so the job is recorded as
+// failed and HQ is emailed, without stopping the other guests' emails.
+
+import { dbTime } from "../time";
+import type { Email } from "./email";
+import { addressEmail } from "./guest-emails";
+import { cancelToken, friendToken } from "./links";
+
+export const ADDRESS_HOURS_BEFORE = 48;
+/** At most this many emails per run; the rest go the next hour. */
+const BATCH = 100;
+
+export type Sender = (
+  email: Email,
+  idempotencyKey: string,
+) => Promise<string | null>;
+
+export type AddressContext = {
+  db: D1Database;
+  send: Sender;
+  linkSecret: string;
+  /** e.g. "https://www.wheregraceabounds.com" */
+  siteUrl: string;
+  concernEmail: string;
+  now: Date;
+  /** Pause between emails, to stay within the email service's rate limit. */
+  pause?: () => Promise<void>;
+};
+
+type Due = {
+  rsvpId: number;
+  linkVersion: number;
+  personId: number;
+  name: string;
+  email: string;
+  gatheringId: string;
+  startsAt: string;
+  timeZone: string;
+  circleName: string;
+  hostName: string | null;
+  address: string | null;
+  arrivalNotes: string | null;
+  pairNames: string;
+  pairPhone: string | null;
+  pairEmails: string | null;
+};
+
+export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
+  const { db, now } = ctx;
+  const until = new Date(now.getTime() + ADDRESS_HOURS_BEFORE * 3_600_000);
+  const { results } = await db
+    .prepare(
+      `SELECT r.id AS rsvpId, r.link_version AS linkVersion,
+              p.id AS personId, p.name, p.email,
+              g.id AS gatheringId, g.starts_at AS startsAt,
+              c.timezone AS timeZone, c.name AS circleName,
+              COALESCE(g.host_name, c.host_name) AS hostName,
+              COALESCE(g.address, c.home_address) AS address,
+              COALESCE(g.arrival_notes, c.arrival_notes) AS arrivalNotes,
+              c.pair_names AS pairNames, c.pair_phone AS pairPhone,
+              (SELECT group_concat(m.email) FROM circle_members m
+                WHERE m.circle_id = c.id AND m.role = 'pair') AS pairEmails
+         FROM rsvps r
+         JOIN people p ON p.id = r.person_id
+         JOIN gatherings g ON g.id = r.gathering_id
+         JOIN circles c ON c.id = g.circle_id
+        WHERE r.status = 'confirmed' AND r.address_sent_at IS NULL
+          AND p.email IS NOT NULL
+          AND g.status IN ('open', 'closed')
+          AND g.starts_at > ?1 AND g.starts_at <= ?2
+        ORDER BY g.starts_at, r.id
+        LIMIT ${BATCH}`,
+    )
+    .bind(dbTime(now), dbTime(until))
+    .all<Due>();
+
+  const problems = new Set<string>();
+  let sent = 0;
+  for (const guest of results) {
+    if (!guest.address?.trim()) {
+      problems.add(
+        `${guest.circleName}'s gathering (${guest.gatheringId}) has no address, so its guests can't be told where to go. Add the Circle's usual home, or this gathering's address.`,
+      );
+      continue;
+    }
+    const cancel = await cancelToken(
+      ctx.linkSecret,
+      guest.rsvpId,
+      guest.linkVersion,
+    );
+    const friend = await friendToken(
+      ctx.linkSecret,
+      guest.personId,
+      guest.gatheringId,
+    );
+    const { subject, text } = addressEmail({
+      ...guest,
+      address: guest.address,
+      cancelUrl: `${ctx.siteUrl}/cancel?t=${cancel}`,
+      friendUrl: `${ctx.siteUrl}/g/${guest.gatheringId}?from=${friend}`,
+      concernEmail: ctx.concernEmail,
+    });
+    const replyTo = guest.pairEmails?.split(",")[0];
+
+    try {
+      if (sent > 0) await ctx.pause?.();
+      const providerId = await ctx.send(
+        { to: guest.email, subject, text, ...(replyTo && { replyTo }) },
+        // The email service ignores a repeat with the same key, so a guest
+        // isn't emailed twice if marking them as sent fails.
+        `address-${guest.rsvpId}-${guest.linkVersion}`,
+      );
+      await db.batch([
+        db
+          .prepare(
+            "UPDATE rsvps SET address_sent_at = ? WHERE id = ? AND address_sent_at IS NULL",
+          )
+          .bind(dbTime(now), guest.rsvpId),
+        db
+          .prepare(
+            "INSERT INTO email_log (rsvp_id, kind, to_email, provider_id) VALUES (?, 'address', ?, ?)",
+          )
+          .bind(guest.rsvpId, guest.email, providerId),
+      ]);
+      sent++;
+    } catch (err) {
+      problems.add(
+        `The address email to guest ${guest.rsvpId} failed: ${String(err)}`,
+      );
+      await db
+        .prepare(
+          "INSERT INTO email_log (rsvp_id, kind, to_email, error) VALUES (?, 'address', ?, ?)",
+        )
+        .bind(guest.rsvpId, guest.email, String(err))
+        .run()
+        .catch(console.error);
+    }
+  }
+
+  if (problems.size) {
+    throw new Error(
+      `Sent ${sent} address email(s), with problems:\n- ${[...problems].join("\n- ")}`,
+    );
+  }
+  return sent;
+}

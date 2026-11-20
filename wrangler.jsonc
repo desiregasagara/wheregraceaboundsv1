@@ -32,6 +32,8 @@
     // Emails with HQ access to /admin, comma-separated.
     "HQ_EMAILS": "hello@wheregraceabounds.com",
     "SITE_ENV": "production",
+    // The site's address, for links in emails sent by the hourly job.
+    "SITE_URL": "https://www.wheregraceabounds.com",
   },
   "triggers": {
     "crons": [
@@ -60,6 +62,8 @@
         "EMAIL_FROM": "Where Grace Abounds (staging) <hello@wheregraceabounds.com>",
         "HQ_EMAILS": "hello@wheregraceabounds.com",
         "SITE_ENV": "staging",
+        // Fill in once staging is deployed (its workers.dev address).
+        "SITE_URL": "",
       },
       // No daily rebuild: staging is rebuilt when it's deployed.
       "triggers": { "crons": ["0 * * * *"] },
