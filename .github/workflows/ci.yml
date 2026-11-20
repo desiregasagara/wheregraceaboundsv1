@@ -1,0 +1,39 @@
+# Checks every pull request, and every push to main, the same way you would
+# before pushing: types, lint, formatting, tests and a full build. In GitHub →
+# Settings → Branches, `main` requires this check to pass (docs/ROADMAP.md, 6.8).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Exactly the versions in bun.lock; fails if package.json and bun.lock
+      # disagree.
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run test
+      # Also proves Sanity's content is valid, as the real deploy would.
+      - run: bun run build

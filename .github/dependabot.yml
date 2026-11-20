@@ -1,0 +1,59 @@
+# Dependabot opens pull requests for package updates once a week, grouped so
+# there are only a few to look at, and raises security alerts. Updates to
+# development tools merge themselves once CI passes (dependabot-auto-merge.yml);
+# updates to what the site runs on wait for a person to try them on staging,
+# because merging into main deploys. Major versions are upgraded deliberately,
+# about once a year (docs/ROADMAP.md, "Keeping it low-maintenance"); security
+# fixes still arrive for them.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # What the live site is built and deployed with: a person merges these.
+      site:
+        patterns:
+          - "astro"
+          - "@astrojs/*"
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "wrangler"
+      # Tests, linting, formatting, types: merged automatically when CI passes.
+      dev-tools:
+        dependency-type: development
+        exclude-patterns:
+          - "astro"
+          - "@astrojs/*"
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "wrangler"
+
+  # The Sanity Studio (published separately with `npm run deploy` in studio/).
+  - package-ecosystem: npm
+    directory: /studio
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      studio:
+        patterns: ["*"]
+
+  # The GitHub Actions used by the workflows above.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

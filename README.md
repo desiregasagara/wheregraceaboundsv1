@@ -43,6 +43,7 @@ Edit a file and the browser updates on its own.
 | `bun run test:watch`                               | Re-run the tests on every change                                      |
 | `bun run lint`                                     | Check code with ESLint                                                |
 | `bun run format`                                   | Auto-format every file with Prettier                                  |
+| `bun run format:check`                             | Check formatting without changing files (CI runs this)                |
 | `bun run deploy:staging`                           | Build and publish the staging copy (see [Staging](#staging))          |
 | `bun run db:migrate:local`                         | Set up or update your local RSVP database                             |
 | `bun run db:migrate:remote` / `db:migrate:staging` | Update the live / staging database                                    |
@@ -292,6 +293,17 @@ bun run check     # no type errors
 bun run test      # tests pass
 bun run preview   # the site works when run the way Cloudflare runs it
 ```
+
+### Automatic checks and updates
+
+- **CI** (`.github/workflows/ci.yml`) runs the type check, lint, formatting check,
+  tests and a full build on every pull request and every push to `main`. `main`
+  only accepts changes that pass.
+- **Dependabot** (`.github/dependabot.yml`) opens a few grouped pull requests each
+  Monday. The **dev-tools** group (tests, linting, formatting, types) merges itself
+  once CI passes. The **site** group (Astro, Tailwind, wrangler) waits for you:
+  deploy its branch to staging, check the site, then merge. Major versions are left
+  for a deliberate yearly upgrade; security fixes still come through.
 
 ---
 
