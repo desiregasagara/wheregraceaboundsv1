@@ -1,0 +1,372 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { cityKey } from "../lib/city";
+import {
+  approvePending,
+  cancelByToken,
+  fillFromWaitlist,
+  gatheringForCity,
+  nextGatheringOfCircle,
+  seat,
+  upsertPerson,
+  type SeatResult,
+} from "../lib/server/seats";
+import { testDatabase } from "./helpers/d1";
+
+let db: D1Database;
+let dispose: () => Promise<void>;
+
+const NOW = new Date("2026-12-01T12:00:00Z");
+
+beforeAll(async () => {
+  ({ db, dispose } = await testDatabase());
+}, 60_000);
+afterAll(() => dispose?.());
+
+// A fresh set of Circles and gatherings for each test.
+beforeEach(async () => {
+  await db.batch(
+    [
+      "DELETE FROM rsvps",
+      "DELETE FROM gatherings",
+      "DELETE FROM people",
+      "DELETE FROM circles",
+      `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by) VALUES
+         ('romsey', 'romsey', 'Romsey', 'Cambridge', 'cambridge', 'Sam & Hannah', 'active', 'hq'),
+         ('mill', 'mill-road', 'Mill Road', 'Cambridge', 'cambridge', 'Ade & Jo', 'active', 'hq'),
+         ('resting', 'ely', 'Ely', 'Ely', 'ely', 'Lee & Kim', 'resting', 'hq')`,
+      `INSERT INTO gatherings (id, circle_id, starts_at, capacity, status, created_by) VALUES
+         ('romsey-dec', 'romsey', '2026-12-11T19:00:00Z', 2, 'open', 'hq'),
+         ('mill-dec', 'mill', '2026-12-18T19:00:00Z', 2, 'open', 'hq'),
+         ('romsey-past', 'romsey', '2026-11-13T19:00:00Z', 2, 'completed', 'hq'),
+         ('ely-dec', 'resting', '2026-12-11T19:00:00Z', 2, 'open', 'hq')`,
+    ].map((sql) => db.prepare(sql)),
+  );
+});
+
+let n = 0;
+const person = (name = `Guest ${++n}`) =>
+  upsertPerson(
+    db,
+    { name, email: `${name.replace(/\s/g, "")}@example.com` },
+    NOW,
+  );
+
+const seatNew = async (
+  gatheringId: string,
+  source: Parameters<typeof seat>[1]["source"] = "public",
+) => seat(db, { gatheringId, personId: await person(), source }, NOW);
+
+const statuses = async (gatheringId: string) =>
+  (
+    await db
+      .prepare("SELECT status FROM rsvps WHERE gathering_id = ? ORDER BY id")
+      .bind(gatheringId)
+      .all<{ status: string }>()
+  ).results.map((r) => r.status);
+
+const token = (result: SeatResult) =>
+  "cancelToken" in result ? result.cancelToken : "";
+
+describe("people", () => {
+  it("are found by email, however it's typed, and kept up to date", async () => {
+    const first = await upsertPerson(
+      db,
+      { name: "Sam", email: "Sam@Example.com" },
+      NOW,
+    );
+    const again = await upsertPerson(
+      db,
+      { name: "Sam Taylor", email: " sam@example.com", city: "Cambridge, UK" },
+      NOW,
+    );
+    expect(again).toBe(first);
+    expect(
+      await db
+        .prepare("SELECT name, city, city_key FROM people WHERE id = ?")
+        .bind(first)
+        .first(),
+    ).toEqual({
+      name: "Sam Taylor",
+      city: "Cambridge, UK",
+      city_key: "cambridge",
+    });
+  });
+
+  it("match cities however they're typed", () => {
+    expect(cityKey("  Cambridge, UK ")).toBe("cambridge");
+    expect(cityKey("King's Lynn")).toBe("kings lynn");
+    expect(cityKey("Malmö")).toBe("malmo");
+  });
+});
+
+describe("finding a gathering", () => {
+  it("gives a city's earliest gathering with a free chair", async () => {
+    expect(await gatheringForCity(db, "cambridge", NOW)).toBe("romsey-dec");
+    await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    // Romsey is full, so the next Cambridge gathering with room.
+    expect(await gatheringForCity(db, "Cambridge", NOW)).toBe("mill-dec");
+  });
+
+  it("falls back to the earliest gathering's waitlist when all are full", async () => {
+    for (const id of ["romsey-dec", "romsey-dec", "mill-dec", "mill-dec"])
+      await seatNew(id);
+    expect(await gatheringForCity(db, "cambridge", NOW)).toBe("romsey-dec");
+  });
+
+  it("skips resting Circles, past gatherings and other cities", async () => {
+    expect(await gatheringForCity(db, "Ely", NOW)).toBeNull();
+    expect(await gatheringForCity(db, "Leeds", NOW)).toBeNull();
+    expect(
+      await gatheringForCity(db, "cambridge", new Date("2026-12-19T00:00:00Z")),
+    ).toBeNull();
+  });
+
+  it("finds a Circle's next gathering for its share link", async () => {
+    expect(await nextGatheringOfCircle(db, "mill-road", NOW)).toBe("mill-dec");
+    expect(await nextGatheringOfCircle(db, "ely", NOW)).toBeNull();
+  });
+});
+
+describe("seating", () => {
+  it("seats people until the room is full, then waitlists", async () => {
+    expect((await seatNew("romsey-dec")).outcome).toBe("seated");
+    expect((await seatNew("romsey-dec")).outcome).toBe("seated");
+    expect((await seatNew("romsey-dec")).outcome).toBe("waitlisted");
+    expect(await statuses("romsey-dec")).toEqual([
+      "confirmed",
+      "confirmed",
+      "waitlist",
+    ]);
+  });
+
+  it("never gives the last chair to two people pressing at once", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => seatNew("romsey-dec")),
+    );
+    expect(results.filter((r) => r.outcome === "seated")).toHaveLength(2);
+    expect(results.filter((r) => r.outcome === "waitlisted")).toHaveLength(4);
+  });
+
+  it("keeps someone's place when they sign up twice", async () => {
+    const id = await person("Twice");
+    const first = await seat(
+      db,
+      { gatheringId: "romsey-dec", personId: id, source: "public" },
+      NOW,
+    );
+    const second = await seat(
+      db,
+      { gatheringId: "romsey-dec", personId: id, source: "public" },
+      NOW,
+    );
+    expect(second).toEqual({
+      outcome: "already",
+      rsvpId: first.outcome === "seated" ? first.rsvpId : -1,
+      status: "confirmed",
+    });
+    expect(await statuses("romsey-dec")).toEqual(["confirmed"]);
+  });
+
+  it("lets the Pair seat someone past capacity, and marks it", async () => {
+    await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    const extra = await seat(
+      db,
+      {
+        gatheringId: "romsey-dec",
+        personId: await person(),
+        source: "pair_added",
+        pastCapacity: true,
+      },
+      NOW,
+    );
+    expect(extra).toMatchObject({ outcome: "seated", overCapacity: true });
+  });
+
+  it("refuses gatherings that are past, closed or unknown", async () => {
+    expect((await seatNew("romsey-past")).outcome).toBe("closed");
+    expect((await seatNew("nope")).outcome).toBe("closed");
+    const late = await seat(
+      db,
+      { gatheringId: "romsey-dec", personId: await person(), source: "public" },
+      new Date("2026-12-11T19:30:00Z"),
+    );
+    expect(late.outcome).toBe("closed");
+  });
+
+  it("records who brought a friend", async () => {
+    const sam = await person("Sam");
+    const jo = await person("Jo");
+    await seat(
+      db,
+      {
+        gatheringId: "romsey-dec",
+        personId: jo,
+        source: "friend_link",
+        invitedByPersonId: sam,
+      },
+      NOW,
+    );
+    expect(
+      await db
+        .prepare(
+          "SELECT invited_by_person_id AS by FROM rsvps WHERE person_id = ?",
+        )
+        .bind(jo)
+        .first(),
+    ).toEqual({ by: sam });
+  });
+});
+
+describe("approving first-timers", () => {
+  beforeEach(async () => {
+    await db
+      .prepare(
+        "UPDATE circles SET approve_first_timers = 1 WHERE id = 'romsey'",
+      )
+      .run();
+  });
+
+  it("holds newcomers from the website for the Pair's yes", async () => {
+    const result = await seatNew("romsey-dec", "public");
+    expect(result.outcome).toBe("pending");
+    expect(
+      await approvePending(
+        db,
+        result.outcome === "pending" ? result.rsvpId : 0,
+        "romsey",
+        NOW,
+      ),
+    ).toBe("seated");
+  });
+
+  it("doesn't hold people who've come before, or who were invited", async () => {
+    const regular = await person("Regular");
+    await db
+      .prepare(
+        `INSERT INTO rsvps (gathering_id, person_id, source, status, attended)
+         VALUES ('romsey-past', ?, 'backfill', 'confirmed', 1)`,
+      )
+      .bind(regular)
+      .run();
+    expect(
+      (
+        await seat(
+          db,
+          { gatheringId: "romsey-dec", personId: regular, source: "public" },
+          NOW,
+        )
+      ).outcome,
+    ).toBe("seated");
+    expect((await seatNew("romsey-dec", "share_link")).outcome).toBe("seated");
+  });
+
+  it("waitlists an approved first-timer if the room filled meanwhile", async () => {
+    const pending = await seatNew("romsey-dec", "public");
+    await seatNew("romsey-dec", "share_link");
+    await seatNew("romsey-dec", "share_link");
+    const id = pending.outcome === "pending" ? pending.rsvpId : 0;
+    expect(await approvePending(db, id, "romsey", NOW)).toBe("waitlisted");
+  });
+
+  it("only lets a Circle's own Pair approve", async () => {
+    const pending = await seatNew("romsey-dec", "public");
+    const id = pending.outcome === "pending" ? pending.rsvpId : 0;
+    expect(await approvePending(db, id, "mill", NOW)).toBeNull();
+  });
+});
+
+describe("cancelling", () => {
+  it("passes a freed chair to the first person waiting", async () => {
+    const a = await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    const firstWaiting = await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+
+    const result = await cancelByToken(db, token(a), NOW);
+    expect(result).toMatchObject({
+      cancelled: true,
+      promotedRsvpId:
+        firstWaiting.outcome === "waitlisted" ? firstWaiting.rsvpId : -1,
+    });
+    expect(await statuses("romsey-dec")).toEqual([
+      "cancelled",
+      "confirmed",
+      "confirmed",
+      "waitlist",
+    ]);
+  });
+
+  it("does nothing the second time, or for an unknown link", async () => {
+    const a = await seatNew("romsey-dec");
+    expect((await cancelByToken(db, token(a), NOW)).cancelled).toBe(true);
+    expect((await cancelByToken(db, token(a), NOW)).cancelled).toBe(false);
+    expect((await cancelByToken(db, "made-up", NOW)).cancelled).toBe(false);
+  });
+
+  it("doesn't promote anyone when someone leaves the waitlist", async () => {
+    await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    const waiting = await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    expect(await cancelByToken(db, token(waiting), NOW)).toMatchObject({
+      promotedRsvpId: null,
+    });
+  });
+
+  it("doesn't promote while the room is still over capacity", async () => {
+    const a = await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    await seat(
+      db,
+      {
+        gatheringId: "romsey-dec",
+        personId: await person(),
+        source: "pair_added",
+        pastCapacity: true,
+      },
+      NOW,
+    );
+    await seatNew("romsey-dec"); // waitlisted
+    expect(await cancelByToken(db, token(a), NOW)).toMatchObject({
+      promotedRsvpId: null,
+    });
+  });
+
+  it("lets someone who cancelled come back, with a new cancel link", async () => {
+    const id = await person("Returner");
+    const first = await seat(
+      db,
+      { gatheringId: "romsey-dec", personId: id, source: "public" },
+      NOW,
+    );
+    await cancelByToken(db, token(first), NOW);
+    const back = await seat(
+      db,
+      { gatheringId: "romsey-dec", personId: id, source: "public" },
+      NOW,
+    );
+    expect(back.outcome).toBe("seated");
+    expect(token(back)).not.toBe(token(first));
+    expect((await cancelByToken(db, token(first), NOW)).cancelled).toBe(false);
+  });
+
+  it("fills several chairs at once, when the Pair makes room", async () => {
+    await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    await db
+      .prepare("UPDATE gatherings SET capacity = 5 WHERE id = 'romsey-dec'")
+      .run();
+    expect(await fillFromWaitlist(db, "romsey-dec", NOW)).toHaveLength(2);
+    expect(await statuses("romsey-dec")).toEqual([
+      "confirmed",
+      "confirmed",
+      "confirmed",
+      "confirmed",
+    ]);
+  });
+});

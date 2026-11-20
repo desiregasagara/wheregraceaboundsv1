@@ -4,17 +4,16 @@ import {
   LOGIN_LINKS_PER_WINDOW,
   createLoginToken,
   createSession,
-  dbTime,
   endAllSessions,
   endSession,
-  fingerprint,
   looksLikeEmail,
   maySignIn,
   parseEmailList,
-  randomToken,
   redeemLoginToken,
   sessionEmail,
 } from "../lib/server/auth";
+import { fingerprint, randomToken } from "../lib/server/tokens";
+import { dbTime } from "../lib/time";
 import { testDatabase } from "./helpers/d1";
 
 let db: D1Database;

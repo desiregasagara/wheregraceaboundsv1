@@ -14,6 +14,7 @@
 // circle_members and HQ_EMAILS.
 
 import { dbTime } from "../time";
+import { fingerprint, randomToken } from "./tokens";
 
 export const LOGIN_LINK_MINUTES = 15;
 export const SESSION_DAYS = 30;
@@ -34,30 +35,8 @@ export const parseEmailList = (list: string | undefined) =>
     .map(normalizeEmail)
     .filter((email) => email.includes("@"));
 
-export { dbTime };
-
 const addMinutes = (date: Date, minutes: number) =>
   new Date(date.getTime() + minutes * 60_000);
-
-/** 32 random bytes as URL-safe text. */
-export function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-/** The SHA-256 fingerprint of a secret, as hex: what the database stores. */
-export async function fingerprint(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(token),
-  );
-  return [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 /** Whether an email may sign in at all: it leads a Circle, or it's HQ. */
 export async function maySignIn(

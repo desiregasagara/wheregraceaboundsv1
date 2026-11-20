@@ -15,6 +15,7 @@
 // the database are matched (by email, else by name) rather than added again.
 // Used by scripts/import-attendance.ts.
 
+import { cityKey } from "./city";
 import { localToUtc } from "./time";
 
 export type PlannedPerson = {
@@ -236,7 +237,7 @@ export function importStatements(
     sql.push(
       `INSERT INTO circles (id, slug, name, city, city_key, timezone, pair_names, status, created_by)
        VALUES (lower(hex(randomblob(8))), ${q(slug)}, ${q(createCircle.name)}, ${q(createCircle.city)},
-               ${q(createCircle.city.trim().toLowerCase())}, ${q(timeZone)}, ${q(createCircle.pairNames)},
+               ${q(cityKey(createCircle.city))}, ${q(timeZone)}, ${q(createCircle.pairNames)},
                'active', 'import')
        ON CONFLICT (slug) DO NOTHING`,
     );
