@@ -1,10 +1,18 @@
 import { defineConfig, fontProviders } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
+import cloudflare from "@astrojs/cloudflare";
 
 export default defineConfig({
-  // Static site: `astro build` writes plain HTML/CSS/JS to dist/, which
-  // Cloudflare serves as-is (see wrangler.jsonc).
+  // Pages are plain HTML built ahead of time, except the few that opt out with
+  // `export const prerender = false` (the RSVP API, /circle, /admin), which the
+  // Worker renders on each request. See src/worker.ts and wrangler.jsonc.
   output: "static",
+  adapter: cloudflare({
+    // Photos are resized at build time, as before; nothing is resized live.
+    imageService: "compile",
+    // Build the static pages in Node, as before (Sanity, fonts, photos).
+    prerenderEnvironment: "node",
+  }),
   // The live address, used for absolute links such as the share-preview image.
   site: "https://www.wheregraceabounds.com",
   server: { host: true, port: 8080 },

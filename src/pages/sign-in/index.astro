@@ -1,0 +1,127 @@
+---
+// Step 1 of signing in: ask for an email and send a sign-in link
+// (src/lib/server/auth.ts). The reply is the same whether or not the email
+// leads a Circle, so the page can't be used to find out who does.
+import { env } from "cloudflare:workers";
+import Base from "../../layouts/Base.astro";
+import {
+  LOGIN_LINK_MINUTES,
+  createLoginToken,
+  looksLikeEmail,
+  maySignIn,
+  normalizeEmail,
+} from "../../lib/server/auth";
+import { sendEmail } from "../../lib/server/email";
+import { hqEmails, safeNext } from "../../lib/server/viewer";
+
+export const prerender = false;
+
+const next = safeNext(Astro.url.searchParams.get("next"), "/circle");
+let sent = false;
+let invalid = false;
+const signedOut = Astro.url.searchParams.has("signed_out");
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const email = normalizeEmail(String(form.get("email") ?? ""));
+  // Spam bots fill in the hidden "company" field; pretend it worked.
+  const isBot = String(form.get("company") ?? "") !== "";
+
+  if (!looksLikeEmail(email)) {
+    invalid = true;
+  } else {
+    sent = true;
+    if (!isBot && (await maySignIn(env.DB, email, hqEmails()))) {
+      const token = await createLoginToken(env.DB, email);
+      if (token) {
+        const link = new URL("/sign-in/continue", Astro.url.origin);
+        link.searchParams.set("token", token);
+        link.searchParams.set("next", next);
+        await sendEmail(
+          {
+            to: email,
+            subject: "Your sign-in link for Where Grace Abounds",
+            text: [
+              "Here's your link to sign in to Where Grace Abounds:",
+              "",
+              link.href,
+              "",
+              `It works once, for the next ${LOGIN_LINK_MINUTES} minutes.`,
+              "If you didn't ask for it, you can ignore this email.",
+            ].join("\n"),
+          },
+          {
+            apiKey: env.RESEND_API_KEY,
+            from: env.EMAIL_FROM,
+            dev: import.meta.env.DEV,
+          },
+        ).catch((err: unknown) => console.error("Sign-in email failed", err));
+      }
+    }
+  }
+}
+---
+
+<Base title="Sign in — Where Grace Abounds" indexable={false}>
+  <main class="mx-auto min-h-screen max-w-md px-4 py-16 sm:py-24">
+    <p class="eyebrow text-primary">Circles</p>
+    <h1 class="mt-3 text-4xl">Sign in</h1>
+
+    {sent ? (
+      <div role="status" class="mt-6">
+        <p>Check your email.</p>
+        <p class="mt-2 text-sm text-muted-foreground">
+          If that address leads a Circle, we've sent it a sign-in link. It works
+          once, for {LOGIN_LINK_MINUTES} minutes. Nothing there? Check your spam
+          folder, or{" "}
+          <a
+            href={Astro.url.pathname + Astro.url.search}
+            class="underline underline-offset-2"
+          >
+            try again
+          </a>
+          .
+        </p>
+      </div>
+    ) : (
+      <form method="post" class="mt-6 grid gap-5">
+        {signedOut && (
+          <p role="status" class="text-sm text-muted-foreground">
+            You're signed out.
+          </p>
+        )}
+        <p class="text-sm text-muted-foreground">
+          Enter the email your Circle invitation was sent to, and we'll email
+          you a link to sign in.
+        </p>
+        <input
+          type="text"
+          name="company"
+          tabindex="-1"
+          autocomplete="off"
+          aria-hidden="true"
+          class="hidden"
+        />
+        <input
+          required
+          type="email"
+          name="email"
+          autocomplete="email"
+          class="field"
+          placeholder="Email"
+          aria-label="Email"
+          aria-invalid={invalid ? "true" : undefined}
+          aria-describedby={invalid ? "email-error" : undefined}
+        />
+        {invalid && (
+          <p id="email-error" role="alert" class="-mt-3 text-sm">
+            That doesn't look like an email address.
+          </p>
+        )}
+        <button type="submit" class="btn-primary">
+          Email me a link
+        </button>
+      </form>
+    )}
+  </main>
+</Base>

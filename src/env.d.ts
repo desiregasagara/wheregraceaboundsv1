@@ -1,0 +1,21 @@
+// Types for values the site adds to each live request (see src/middleware.ts),
+// and for Worker secrets, which `wrangler types` can't see.
+declare namespace App {
+  interface Locals {
+    viewer?: import("./lib/server/auth").Viewer;
+  }
+}
+
+// The Worker's settings are typed as both `Env` and `Cloudflare.Env`.
+interface Env {
+  /** Cloudflare deploy hook, called by the daily rebuild. */
+  DEPLOY_HOOK_URL?: string;
+  /** Resend API key, for sending email. */
+  RESEND_API_KEY?: string;
+}
+declare namespace Cloudflare {
+  interface Env {
+    DEPLOY_HOOK_URL?: string;
+    RESEND_API_KEY?: string;
+  }
+}

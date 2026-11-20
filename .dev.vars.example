@@ -1,0 +1,6 @@
+# Copy to .dev.vars (never committed) for local development.
+#
+# Without a Resend key, emails (such as sign-in links) are printed in the
+# terminal running `bun run dev` instead of being sent. Add a key to send real
+# ones.
+# RESEND_API_KEY=re_...

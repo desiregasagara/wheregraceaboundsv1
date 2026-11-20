@@ -33,30 +33,43 @@ Edit a file and the browser updates on its own.
 
 ### All scripts
 
-| Command              | What it does                                                    |
-| -------------------- | --------------------------------------------------------------- |
-| `bun run dev`        | Dev server with hot reload on port 8080                         |
-| `bun run build`      | Build the site into `dist/`                                     |
-| `bun run preview`    | Build, then run it as Cloudflare does, at http://localhost:8787 |
-| `bun run check`      | Type-check everything, including `.astro` files                 |
-| `bun run test`       | Run the tests once (Vitest)                                     |
-| `bun run test:watch` | Re-run the tests on every change                                |
-| `bun run lint`       | Check code with ESLint                                          |
-| `bun run format`     | Auto-format every file with Prettier                            |
+| Command                                            | What it does                                                          |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `bun run dev`                                      | Dev server with hot reload on port 8080                               |
+| `bun run build`                                    | Build the site into `dist/`                                           |
+| `bun run preview`                                  | Build, then run it as Cloudflare does, at http://localhost:8787       |
+| `bun run check`                                    | Type-check everything, including `.astro` files                       |
+| `bun run test`                                     | Run the tests once (Vitest)                                           |
+| `bun run test:watch`                               | Re-run the tests on every change                                      |
+| `bun run lint`                                     | Check code with ESLint                                                |
+| `bun run format`                                   | Auto-format every file with Prettier                                  |
+| `bun run deploy:staging`                           | Build and publish the staging copy (see [Staging](#staging))          |
+| `bun run db:migrate:local`                         | Set up or update your local RSVP database                             |
+| `bun run db:migrate:remote` / `db:migrate:staging` | Update the live / staging database                                    |
+| `bun run cf-typegen`                               | Refresh `worker-configuration.d.ts` after changing `wrangler.jsonc`   |
+| `bun run import:attendance`                        | Import a past sign-in sheet (see [Past attendance](#past-attendance)) |
+
+The RSVP pages (`/circle`, `/admin`) need a local database: run
+`bun run db:migrate:local` once, and copy `.dev.vars.example` to `.dev.vars`. To
+sign in locally, go to http://localhost:8080/sign-in and enter an email that leads
+a Circle, or `hello@wheregraceabounds.com` for HQ. Without a Resend key the
+sign-in email isn't sent: run `npx astro dev logs` and open the link printed there.
 
 ---
 
 ## The tech, in plain terms
 
-| Piece                                                | Role                                                                               |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [Astro](https://astro.build)                         | Builds the site into plain HTML files. There's no server to run or maintain.       |
-| [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written in the markup. |
-| [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the built files. `wrangler` is Cloudflare's command-line tool.               |
-| [Sanity](https://www.sanity.io)                      | Where all the site's words, links and photos are edited (the "Studio").            |
-| [Kit](https://kit.com)                               | Stores every form submission and sends the mailing list emails.                    |
-| Cloudflare Web Analytics                             | Counts visits without cookies (the script at the end of `Base.astro`).             |
-| TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.         |
+| Piece                                                | Role                                                                                                |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Astro](https://astro.build)                         | Builds the site into plain HTML files, plus a few pages rendered live (RSVPs, `/circle`, `/admin`). |
+| [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written in the markup.                  |
+| [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the site and runs its scheduled jobs. `wrangler` is Cloudflare's command-line tool.           |
+| Cloudflare D1                                        | The RSVP database: Circles, gatherings, guests (`migrations/`).                                     |
+| [Resend](https://resend.com)                         | Sends the site's emails: sign-in links, and guests' confirmations and addresses.                    |
+| [Sanity](https://www.sanity.io)                      | Where all the site's words, links and photos are edited (the "Studio").                             |
+| [Kit](https://kit.com)                               | Stores every form submission and sends the mailing list emails.                                     |
+| Cloudflare Web Analytics                             | Counts visits without cookies (the script at the end of `Base.astro`).                              |
+| TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.                          |
 
 Fonts (Cormorant Garamond, Great Vibes, Plus Jakarta Sans) are downloaded from Google
 Fonts **at build time** and served from this site, so visitors' browsers never contact
@@ -93,17 +106,22 @@ Google. They're set up in `astro.config.mjs`.
 │   │   ├── schedule.ts      ← Works out the next gathering date from the schedule.
 │   │   └── kit.ts           ← Sends forms to Kit. The two form addresses go here.
 │   ├── content.config.ts    ← Loads content from Sanity and checks every field.
+│   ├── worker.ts            ← Cloudflare Worker: www redirect, live pages, scheduled jobs.
+│   ├── middleware.ts        ← Sends anyone not signed in from /circle and /admin to /sign-in.
+│   ├── lib/server/          ← Code that runs only on Cloudflare: sign-in, database, jobs.
 │   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
 │   └── test/                ← Tests.
 ├── public/                  ← Files served as-is (favicon.png, apple-touch-icon.png, robots.txt).
 ├── docs/
 │   ├── EDITING.md           ← Short version; links to the team guide (a Google Doc).
 │   ├── brand/               ← Source logo (wga-monogram.jpg); the favicons are made from it.
+│   ├── templates/           ← attendance.csv: the layout for past sign-in sheets.
 │   └── ROADMAP.md           ← Planned work, in chunks.
 ├── sanity.project.json      ← Sanity project ID, dataset and Studio address (shared).
 ├── astro.config.mjs         ← Build settings, fonts and allowed image hosts.
-├── worker/index.js          ← Cloudflare Worker: redirects to www, and the daily rebuild.
-├── wrangler.jsonc           ← Cloudflare settings, including the daily schedule.
+├── migrations/              ← The RSVP database's tables, one numbered file per change.
+├── scripts/                 ← import-attendance.ts: imports past sign-in sheets.
+├── wrangler.jsonc           ← Cloudflare settings: schedules, database, staging.
 └── tsconfig.json / eslint.config.js / vitest.config.ts / bunfig.toml
 ```
 
@@ -160,6 +178,40 @@ You need to be logged in (`npx sanity login`) and a member of the Sanity project
 
 ---
 
+## Past attendance
+
+Gatherings held before the portal still count towards who's a regular. Put each
+Circle's past sign-in sheet in a spreadsheet laid out like
+[`docs/templates/attendance.csv`](docs/templates/attendance.csv): one row per
+person (`name`, and `email` and `brought by` if known), one column per gathering
+headed by its date (`2026-09-11` or `11/09/2026`), and an `x` where they came.
+Save it as CSV (Google Sheets: **File → Download → CSV**), then:
+
+```sh
+# Try it on your own copy first; this also shows anything odd in the sheet.
+bun run import:attendance -- --file sheet.csv --circle romsey \
+  --create "Romsey Living Room" --city Cambridge --pair "Sam & Hannah"
+
+# Then the real database (add --dry-run to only preview).
+bun run import:attendance -- --file sheet.csv --circle romsey --remote --yes
+```
+
+`--create` is only needed the first time, to add the Circle. Gatherings are
+taken to have started at 19:00 London time (change with `--time`). The import can
+run again with a corrected sheet: people are matched by email, or else by name, so
+nobody is added twice; give two people with the same name an email each. At the
+end it lists the regulars: people who came to at least 3 of the Circle's last 6
+gatherings (the rule is the `attendance` view in `migrations/0001_initial.sql`).
+
+## Signing in (Pairs and HQ)
+
+Pairs (`/circle`) and HQ (`/admin`) sign in with a link sent to their email; there
+are no passwords. The link works once, for 15 minutes, and opens a page with a
+**Continue** button. A session then lasts 30 days. Who may sign in is decided by
+the database: Circle members (`circle_members`) and the emails in `HQ_EMAILS`
+(`wrangler.jsonc`). Removing someone from a Circle locks them out at once. The code
+and its reasoning are in `src/lib/server/auth.ts`.
+
 ## Forms
 
 Every form sends to [Kit](https://kit.com) (`src/lib/kit.ts`), which stores each
@@ -193,18 +245,21 @@ filled in, so nobody is lost. A hidden "honeypot" field filters out most spam bo
 ## Deployment (Cloudflare)
 
 The site is a [Cloudflare Worker](https://developers.cloudflare.com/workers/) that
-serves static files. It's connected to this GitHub repository.
+serves static files and renders the RSVP pages live. It's connected to this GitHub
+repository.
 
-- **Every push to `main` builds and deploys to production.** There is no staging step,
-  so anything merged into `main` goes live within a minute or two.
+- **Every push to `main` builds and deploys to production**, so anything merged into
+  `main` goes live within a minute or two. Try visible changes on
+  [staging](#staging) first.
 - **Every Publish in the Studio also rebuilds the site.** A Sanity webhook calls a
   Cloudflare deploy hook, so content changes go live within a couple of minutes.
 - **The site also rebuilds every morning at 05:00 UTC**, so the next gathering date
   (worked out from the schedule by `src/lib/schedule.ts`) moves on by itself the day
   after each gathering. The cron trigger is in `wrangler.jsonc`, and
-  `worker/index.js` calls the deploy hook. The hook's URL is a Worker secret,
+  `src/worker.ts` calls the deploy hook. The hook's URL is a Worker secret,
   `DEPLOY_HOOK_URL`, set in the Cloudflare dashboard; it isn't in the repo. Check
   the Worker's logs if the date ever stops moving on.
+- **Every hour**, the same Worker runs the gathering jobs (`src/lib/server/jobs.ts`).
 - To work on something without publishing it, use another branch and merge it into
   `main` when it's ready.
 - Build progress, logs and rollbacks are under **Workers & Pages → (this worker) →
@@ -214,8 +269,21 @@ serves static files. It's connected to this GitHub repository.
 On each push, Cloudflare runs `bun run build`, which writes the site to `dist/`, and
 then publishes it with `npx wrangler deploy`, which reads `wrangler.jsonc`. The
 `name` in `wrangler.jsonc` must match the Worker's name in the Cloudflare dashboard.
-`wrangler` is run through `npx` (in package scripts, `npm exec --yes -- wrangler`),
-the same way Cloudflare runs it, so it isn't a project dependency.
+The build also writes the Worker's settings to `dist/server/wrangler.json`, which
+`wrangler deploy` picks up. In package scripts, wrangler is called as
+`npm exec --yes -- wrangler`.
+
+### Staging
+
+A separate copy of the site, the `wheregraceabounds-staging` Worker, with its own
+empty database and no daily rebuild. Search engines are told not to list it.
+`bun run deploy:staging` builds and publishes your current branch there (you need
+to be logged in: `npm exec --yes -- wrangler login`). Check it on staging, then
+merge into `main`.
+
+The staging settings are the `env.staging` block in `wrangler.jsonc`. Cloudflare
+chooses them while the site is built (`CLOUDFLARE_ENV=staging`), not when it's
+deployed.
 
 **Before you push:**
 
@@ -236,6 +304,14 @@ emails.
   fallback email.
 - `schedule.test.ts` checks the next gathering date and its start time.
 - `portable-text.test.ts` checks how Sanity rich text becomes HTML.
+- `auth.test.ts` checks signing in: links work once and expire, sessions end,
+  and only Circle members and HQ can sign in.
+- `schema.test.ts` checks the database rules and the family tree of Circles on a
+  temporary local database.
+- `attendance-import.test.ts` checks reading sign-in sheets, importing them
+  twice without duplicates, and who counts as a regular.
+- `time.test.ts` checks converting local times to UTC across clock changes.
+- `canonical.test.ts` checks the redirect to the www address.
 
 Add new tests there as `*.test.ts` files.
 

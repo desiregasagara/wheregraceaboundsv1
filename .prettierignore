@@ -4,3 +4,4 @@ bun.lock
 studio/dist
 studio/.sanity
 studio/package-lock.json
+worker-configuration.d.ts
