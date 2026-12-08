@@ -40,52 +40,39 @@ function mockKit(...responses: Array<{ status: number; body: unknown }>) {
     }));
 }
 
-describe("kitSubmission", () => {
-  it("sends sign-ups to the mailing list form with first name and city", () => {
-    expect(
-      kitSubmission(
-        "signup",
-        formData({
-          first_name: " Ada ",
-          email: "ada@example.com",
-          city: "Leeds",
-        }),
-        { source: "Homepage" },
-      ),
-    ).toEqual({
-      form: "mailingList",
-      fields: {
-        email: "ada@example.com",
-        first_name: "Ada",
-        city: "Leeds",
-        signup_source: "Homepage",
-      },
-    });
-  });
+describe("kitSubmissions", () => {
+  const ada = { first_name: " Ada ", email: "ada@example.com", city: "Leeds" };
 
-  it("also sends sign-ups who are open to hosting to the hosting form", () => {
-    const [signup, host] = kitSubmissions(
-      "signup",
-      formData({
-        first_name: "Ada",
-        email: "ada@example.com",
-        city: "Leeds",
-        openToHosting: "on",
-      }),
-    );
-    expect(signup?.form).toBe("mailingList");
-    expect(host).toEqual({
-      form: "gatherings",
-      fields: {
-        email: "ada@example.com",
-        first_name: "Ada",
-        city: "Leeds",
-        form_type: "Open to hosting",
-      },
-    });
+  it("sends a sign-up to Kit only for the boxes they ticked", () => {
+    expect(kitSubmissions("signup", formData(ada))).toEqual([]);
     expect(
-      kitSubmissions("signup", formData({ email: "ada@example.com" })),
-    ).toHaveLength(1);
+      kitSubmissions("signup", formData({ ...ada, keepPosted: "on" }), {
+        source: "Homepage",
+      }),
+    ).toEqual([
+      {
+        form: "mailingList",
+        fields: {
+          email: "ada@example.com",
+          first_name: "Ada",
+          city: "Leeds",
+          signup_source: "Homepage",
+        },
+      },
+    ]);
+    expect(
+      kitSubmissions("signup", formData({ ...ada, openToHosting: "on" })),
+    ).toEqual([
+      {
+        form: "gatherings",
+        fields: {
+          email: "ada@example.com",
+          first_name: "Ada",
+          city: "Leeds",
+          form_type: "Open to hosting",
+        },
+      },
+    ]);
   });
 
   it("sends hosting interest to the gatherings form with the chosen role", () => {
@@ -107,6 +94,31 @@ describe("kitSubmission", () => {
   });
 });
 
+/** Stubs the site's /api/rsvp and Kit; records what was sent where. */
+function mockSite(
+  rsvp: { status: number; body: unknown } | "unreachable",
+  kit: Array<{ status: number; body: unknown }> = [],
+) {
+  const calls: string[] = [];
+  const fetchMock = vi.fn(async (url: string) => {
+    calls.push(String(url));
+    if (String(url) === "/api/rsvp") {
+      if (rsvp === "unreachable") throw new TypeError("Failed to fetch");
+      return new Response(JSON.stringify(rsvp.body), { status: rsvp.status });
+    }
+    const next = kit.shift() ?? { status: 200, body: { status: "success" } };
+    return new Response(JSON.stringify(next.body), { status: next.status });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return calls;
+}
+
+const seated = {
+  outcome: "seated",
+  heading: "There's a chair for you, Ada.",
+  text: "We'll see you at Cambridge on Friday 11 December, 7pm.",
+};
+
 describe("submitForm", () => {
   beforeEach(() => {
     KIT_FORMS.mailingList = LIST_URL;
@@ -114,18 +126,66 @@ describe("submitForm", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     KIT_FORMS.mailingList = "";
     KIT_FORMS.gatherings = "";
   });
 
-  it("posts fields in Kit's HTML form format, skipping empty ones", async () => {
-    const sent = mockKit();
+  it("asks the site for a place, and only tells Kit about ticked boxes", async () => {
+    let calls = mockSite({ status: 200, body: seated });
+    await expect(
+      submitForm("signup", formData({ email: "ada@example.com" })),
+    ).resolves.toEqual(seated);
+    expect(calls).toEqual(["/api/rsvp"]);
 
+    calls = mockSite({ status: 200, body: seated });
+    await submitForm(
+      "signup",
+      formData({ email: "ada@example.com", keepPosted: "on" }),
+    );
+    expect(calls).toEqual(["/api/rsvp", LIST_URL]);
+  });
+
+  it("keeps the place if Kit fails", async () => {
+    mockSite({ status: 200, body: seated }, [{ status: 500, body: {} }]);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(
+      submitForm(
+        "signup",
+        formData({ email: "ada@example.com", keepPosted: "on" }),
+      ),
+    ).resolves.toEqual(seated);
+  });
+
+  it('returns "try again" replies without telling Kit', async () => {
+    const retry = { outcome: "check_failed", heading: "", text: "Try again" };
+    const calls = mockSite({ status: 400, body: retry });
+    await expect(
+      submitForm(
+        "signup",
+        formData({ email: "ada@example.com", keepPosted: "on" }),
+      ),
+    ).resolves.toEqual(retry);
+    expect(calls).toEqual(["/api/rsvp"]);
+  });
+
+  it("fails when the site can't be reached or errors, so the fallback email shows", async () => {
+    mockSite("unreachable");
+    await expect(
+      submitForm("signup", formData({ email: "ada@example.com" })),
+    ).rejects.toThrow();
+    mockSite({ status: 500, body: { outcome: "error" } });
+    await expect(
+      submitForm("signup", formData({ email: "ada@example.com" })),
+    ).rejects.toThrow(/RSVP failed/);
+  });
+
+  it("posts hosting interest in Kit's HTML form format, skipping empty fields", async () => {
+    const sent = mockKit();
     await submitForm(
       "host",
       formData({ name: "Ada", email: "ada@example.com", phone: "" }),
     );
-
     expect(sent()).toEqual([
       {
         url: GATHERINGS_URL,
@@ -138,31 +198,17 @@ describe("submitForm", () => {
     ]);
   });
 
-  it("still counts a sign-up as sent if only the hosting note fails", async () => {
-    mockKit(
-      { status: 200, body: { status: "success" } },
-      { status: 500, body: {} },
-    );
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(
-      submitForm(
-        "signup",
-        formData({ email: "ada@example.com", openToHosting: "on" }),
-      ),
-    ).resolves.toBeUndefined();
-  });
-
-  it("fails when Kit rejects the submission (it answers 200 with status failed)", async () => {
+  it("fails when Kit rejects hosting interest (it answers 200 with status failed)", async () => {
     mockKit({ status: 200, body: { status: "failed", errors: {} } });
     await expect(
-      submitForm("signup", formData({ email: "x", city: "y" })),
+      submitForm("host", formData({ name: "Ada", email: "x" })),
     ).rejects.toThrow();
   });
 
-  it("fails clearly when a form isn't connected yet", async () => {
-    KIT_FORMS.mailingList = "";
+  it("fails clearly when a Kit form isn't connected yet", async () => {
+    KIT_FORMS.gatherings = "";
     await expect(
-      submitForm("signup", formData({ email: "a@b.co", city: "y" })),
+      submitForm("host", formData({ name: "Ada", email: "a@b.co" })),
     ).rejects.toThrow(/isn't connected/);
   });
 });
@@ -194,7 +240,7 @@ describe("mailtoLink", () => {
     const link = new URL(mailtoLink("inbox@example.com", submission));
 
     expect(link.pathname).toBe("inbox@example.com");
-    expect(link.searchParams.get("subject")).toBe("Mailing list sign-up");
+    expect(link.searchParams.get("subject")).toBe("Pulling up a chair");
     expect(link.searchParams.get("body")).toBe(
       "Name: Ada\nEmail: ada@example.com\nCity: Leeds",
     );

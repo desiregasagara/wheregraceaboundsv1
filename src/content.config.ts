@@ -5,6 +5,7 @@
 import { defineCollection } from "astro:content";
 import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
+import { RSVP_WORDING } from "./lib/rsvp-wording";
 import { MONTHS, WEEKDAYS, WEEKS } from "./lib/schedule";
 import { sanityQuery } from "./lib/sanity";
 
@@ -24,6 +25,24 @@ const sanityDocument = (id: string, projection = "..."): Loader => ({
     }
     store.clear();
     store.set({ id: "main", data: await parseData({ id: "main", data: doc }) });
+  },
+});
+
+/**
+ * Like sanityDocument, for a document that may not have been published yet:
+ * the entry is then empty, and the site uses its standard wording.
+ */
+const optionalSanityDocument = (id: string): Loader => ({
+  name: `sanity-${id}`,
+  load: async ({ store, parseData }) => {
+    const doc = await sanityQuery<Record<string, unknown> | null>(
+      `*[_id == "${id}"][0]`,
+    );
+    store.clear();
+    store.set({
+      id: "main",
+      data: await parseData({ id: "main", data: doc ?? {} }),
+    });
   },
 });
 
@@ -195,4 +214,15 @@ const pages = defineCollection({
   }),
 });
 
-export const collections = { site, home, welcome, pages };
+// RSVP wording (Studio → RSVP wording). Every field may be empty: the site then
+// uses the standard wording in src/lib/rsvp-wording.ts.
+const rsvp = defineCollection({
+  loader: optionalSanityDocument("rsvpWording"),
+  schema: z.object(
+    Object.fromEntries(
+      Object.keys(RSVP_WORDING).map((key) => [key, z.string().nullish()]),
+    ),
+  ),
+});
+
+export const collections = { site, home, welcome, pages, rsvp };

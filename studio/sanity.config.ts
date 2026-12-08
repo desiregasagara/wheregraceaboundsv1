@@ -29,6 +29,14 @@ export default defineConfig({
                   .documentId("welcomePage"),
               ),
             S.listItem()
+              .title("RSVP wording")
+              .id("rsvpWording")
+              .child(
+                S.document()
+                  .schemaType("rsvpWording")
+                  .documentId("rsvpWording"),
+              ),
+            S.listItem()
               .title("Site settings")
               .id("siteSettings")
               .child(

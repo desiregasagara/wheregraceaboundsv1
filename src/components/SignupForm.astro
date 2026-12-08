@@ -1,9 +1,14 @@
 ---
-// Mailing list sign-up (first name, email, city). Submission is handled by
+// "Pull up a chair": first name, email and city. The site gives them a place at
+// the earliest gathering in their city, or notes their interest if there's no
+// Circle there yet (src/lib/server/places.ts). Ticking "keep me posted" also
+// signs them up to the newsletter in Kit. Sending is handled by
 // src/scripts/forms.ts.
 import { getEntry } from "astro:content";
 import FormError from "./FormError.astro";
 import Honeypot from "./Honeypot.astro";
+import Turnstile from "./Turnstile.astro";
+import { loadRsvpWording } from "../lib/rsvp-content";
 import { withName } from "../scripts/forms";
 
 interface Props {
@@ -15,6 +20,7 @@ interface Props {
 
 const { source, button, class: className } = Astro.props;
 const forms = (await getEntry("home", "main"))!.data.forms;
+const rsvp = await loadRsvpWording();
 ---
 
 <div data-form-wrap class={className}>
@@ -50,23 +56,42 @@ const forms = (await getEntry("home", "main"))!.data.forms;
       placeholder={forms.cityPlaceholder}
       aria-label="City"
     />
-    <label class="flex cursor-pointer items-start gap-3 text-sm sm:col-span-2 sm:order-last">
-      <input type="checkbox" name="openToHosting" class="mt-1 accent-primary" />
-      <span>{forms.openToHostingLabel}</span>
-    </label>
     <button type="submit" class="btn-primary disabled:opacity-60">
       {button}
     </button>
+    <div class="grid gap-2 text-sm sm:col-span-2">
+      <label class="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" name="keepPosted" class="mt-1 accent-primary" />
+        <span>{rsvp.keepPostedLabel}</span>
+      </label>
+      <label class="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          name="openToHosting"
+          class="mt-1 accent-primary"
+        />
+        <span>{forms.openToHostingLabel}</span>
+      </label>
+    </div>
+    <Turnstile class="sm:col-span-2" />
+    <p data-retry hidden role="alert" class="text-sm sm:col-span-2"></p>
     <FormError class="sm:col-span-2" />
   </form>
   <div data-done hidden role="status">
     <p
       class="font-serif text-3xl italic"
+      data-done-heading
       data-name-template={forms.signupDoneHeading}
     >
       {withName(forms.signupDoneHeading, "")}
     </p>
-    <p class="mt-3">{forms.signupDone}</p>
-    {forms.signupConfirm && <p class="mt-2 text-sm">{forms.signupConfirm}</p>}
+    <p class="mt-3" data-done-text>
+      {forms.signupDone}
+    </p>
+    {forms.signupConfirm && (
+      <p class="mt-2 text-sm" data-keep-posted-only hidden>
+        {forms.signupConfirm}
+      </p>
+    )}
   </div>
 </div>

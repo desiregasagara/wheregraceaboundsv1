@@ -1,5 +1,5 @@
 // Cloudflare Turnstile: checks a form was sent by a person, not a bot, without
-// puzzles for most people. The page shows the widget with TURNSTILE_SITE_KEY;
+// puzzles for most people. The page shows the widget (src/lib/turnstile-site-key.ts);
 // the token it adds to the form is checked here with TURNSTILE_SECRET_KEY.
 //
 // Locally, .dev.vars uses Cloudflare's official test keys, which always pass.

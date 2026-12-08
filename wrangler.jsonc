@@ -32,8 +32,6 @@
     // Emails with HQ access to /admin, comma-separated.
     "HQ_EMAILS": "hello@wheregraceabounds.com",
     "SITE_ENV": "production",
-    // Turnstile's site key for the RSVP form. Public: it's sent in the page.
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAGmS4tgXPzqlyTJg",
     // The site's address, for links in emails sent by the hourly job.
     "SITE_URL": "https://www.wheregraceabounds.com",
   },
@@ -64,7 +62,6 @@
         "EMAIL_FROM": "Where Grace Abounds (staging) <hello@wheregraceabounds.com>",
         "HQ_EMAILS": "hello@wheregraceabounds.com",
         "SITE_ENV": "staging",
-        "TURNSTILE_SITE_KEY": "0x4AAAAAAGmS4tgXPzqlyTJg",
         // The staging Worker's address.
         "SITE_URL": "https://wheregraceabounds-staging.desiregasagara.workers.dev",
       },

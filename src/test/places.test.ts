@@ -139,6 +139,30 @@ describe("asking for a place from the homepage", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("keeps someone's place rather than seating them again at a later date", async () => {
+    await db
+      .prepare(
+        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by)
+         VALUES ('cambridge-2027-01-08', 'cam', '2027-01-08T19:00:00Z', 14, 'hq')`,
+      )
+      .run();
+    const { d } = deps(WEEK_BEFORE);
+    await ask(d, "Priya");
+    await ask(d, "Tom"); // December is now full
+    expect(await ask(d, "Priya")).toMatchObject({
+      outcome: "already",
+      gathering: { id: "cambridge-2026-12-11" },
+    });
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM rsvps").first()).toEqual(
+      { n: 2 },
+    );
+    // Someone new goes to January, the next gathering with a chair.
+    expect(await ask(d, "Wes")).toMatchObject({
+      outcome: "seated",
+      gathering: { id: "cambridge-2027-01-08" },
+    });
+  });
+
   it("sends the address straight away to someone seated within 48 hours", async () => {
     const { d, sent, settle } = deps(DAY_BEFORE);
     await ask(d, "Late Lou");

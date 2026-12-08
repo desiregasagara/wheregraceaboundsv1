@@ -6,7 +6,7 @@
 import { defineMiddleware } from "astro:middleware";
 
 const PROTECTED = /^\/(circle|admin|api\/circle|api\/admin)(\/|$)/;
-const PRIVATE = /^\/(circle|admin|api|sign-in|sign-out)(\/|$)/;
+const PRIVATE = /^\/(circle|admin|api|sign-in|sign-out|c|g|cancel)(\/|$)/;
 
 export const onRequest = defineMiddleware(async (context, next) => {
   if (context.isPrerendered) return next();

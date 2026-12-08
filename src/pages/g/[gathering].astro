@@ -1,0 +1,101 @@
+---
+// A friend's link to a gathering, from the "bring a friend" line in guest
+// emails: /g/<gathering>?from=<signed token naming who sent it>. The friend
+// gets their own place, and who brought them is recorded.
+import { env } from "cloudflare:workers";
+import RsvpDone from "../../components/RsvpDone.astro";
+import RsvpForm from "../../components/RsvpForm.astro";
+import SmallPage from "../../components/SmallPage.astro";
+import { loadRsvpWording } from "../../lib/rsvp-content";
+import { rsvpResult, type RsvpResult } from "../../lib/rsvp-result";
+import { fill } from "../../lib/rsvp-wording";
+import { dbTime } from "../../lib/time";
+import { readFriendToken } from "../../lib/server/links";
+import { gatheringDetails, requestPlace } from "../../lib/server/places";
+import { formText, isPerson, placeDeps } from "../../lib/server/requests";
+
+export const prerender = false;
+
+const gatheringId = Astro.params["gathering"] ?? "";
+const token = Astro.url.searchParams.get("from") ?? "";
+const wording = await loadRsvpWording();
+const deps = placeDeps(Astro.locals);
+
+const inviterId = await readFriendToken(deps.linkSecret, token, gatheringId);
+const inviter = inviterId
+  ? await env.DB.prepare("SELECT name FROM people WHERE id = ?")
+      .bind(inviterId)
+      .first<{ name: string }>()
+  : null;
+const g = inviter ? await gatheringDetails(env.DB, gatheringId) : null;
+const open =
+  g !== null &&
+  (await env.DB.prepare(
+    "SELECT 1 FROM gatherings WHERE id = ? AND status = 'open' AND starts_at > ?",
+  )
+    .bind(gatheringId, dbTime(new Date()))
+    .first()) !== null;
+
+let result: RsvpResult | null = null;
+let problem: string | undefined;
+let name = "";
+let email = "";
+
+if (g && open && Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  name = formText(form, "first_name");
+  email = formText(form, "email");
+  if (!(await isPerson(form, Astro.request))) {
+    problem = wording.checkFailedText;
+  } else {
+    const outcome = await requestPlace(deps, {
+      name,
+      email,
+      via: { kind: "friend", gatheringId, token },
+    });
+    if (outcome.outcome === "invalid" && outcome.problem !== "link") {
+      problem = wording.checkDetailsText;
+    } else {
+      result = rsvpResult(outcome, wording, name);
+    }
+  }
+}
+
+const inviterName = inviter?.name.split(/\s+/)[0] ?? "";
+---
+
+<SmallPage title="You're invited">
+  {!g ? (
+    <p>{wording.invalidLinkText}</p>
+  ) : !open ? (
+    <>
+      <h1 class="text-4xl">{wording.closedHeading}</h1>
+      <p class="mt-4">{wording.closedText}</p>
+    </>
+  ) : (
+    <>
+      <h1 class="text-4xl">
+        {fill(wording.friendHeading, { inviter: inviterName })}
+      </h1>
+      {result ? (
+        <RsvpDone result={result} />
+      ) : (
+        <>
+          <p class="mt-4">
+            {fill(wording.friendIntro, {
+              circle: g.circleName,
+              when: g.when,
+              inviter: inviterName,
+            })}
+          </p>
+          <RsvpForm
+            button={wording.formButton}
+            problem={problem}
+            name={name}
+            email={email}
+          />
+        </>
+      )}
+    </>
+  )}
+</SmallPage>

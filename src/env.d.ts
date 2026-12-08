@@ -3,6 +3,8 @@
 declare namespace App {
   interface Locals {
     viewer?: import("./lib/server/auth").Viewer;
+    /** Cloudflare's request context, set by the adapter (waitUntil). */
+    cfContext: ExecutionContext;
   }
 }
 
@@ -14,11 +16,14 @@ interface Env {
   RESEND_API_KEY?: string;
   /** Signs links in guest emails (src/lib/server/links.ts). */
   LINK_SECRET?: string;
+  /** Checks the "not a robot" answer on RSVP forms. */
+  TURNSTILE_SECRET_KEY?: string;
 }
 declare namespace Cloudflare {
   interface Env {
     DEPLOY_HOOK_URL?: string;
     RESEND_API_KEY?: string;
     LINK_SECRET?: string;
+    TURNSTILE_SECRET_KEY?: string;
   }
 }

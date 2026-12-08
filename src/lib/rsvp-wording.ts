@@ -1,0 +1,89 @@
+// The wording guests see around RSVPs: after the homepage form, on share and
+// friend links, and when cancelling. Editors can change any of it in Sanity
+// (Studio → RSVP wording); an empty field there uses the standard wording here,
+// so a blank field never breaks the site. The Studio shows these as hints.
+//
+// {name}, {when}, {circle}, {city}, {pairNames} and {inviter} are filled in.
+
+export const RSVP_WORDING = {
+  // The homepage form.
+  keepPostedLabel: "Also keep me posted by email about Where Grace Abounds",
+
+  // What people see once they've asked for a place.
+  seatedHeading: "There's a chair for you, {name}.",
+  seatedText:
+    "We'll see you at {circle} on {when}. The gathering is in someone's home, so we'll email you the address 48 hours before.",
+  waitlistedHeading: "You're on the waitlist, {name}.",
+  waitlistedText:
+    "{circle} is full on {when}. If a chair opens up, it's yours, and we'll email you straight away.",
+  pendingHeading: "Thank you, {name}.",
+  pendingText:
+    "{pairNames} like to welcome each new face themselves, so they'll confirm your place at {circle} on {when}. We'll email you as soon as they have.",
+  interestHeading: "Thank you, {name}.",
+  interestText:
+    "There isn't a gathering in {city} yet. We've noted you'd like one, and we'll email you when there's a seat near you.",
+  alreadyHeading: "You're already on the list, {name}.",
+  alreadyText:
+    "Your place at {circle} on {when} is saved. Your confirmation email has the details.",
+  closedHeading: "Sign-ups have closed.",
+  closedText:
+    "This gathering isn't taking sign-ups any more. The homepage has the next one.",
+  invalidLinkText:
+    "This link doesn't work any more. Ask whoever sent it for a new one, or sign up on the homepage.",
+  checkFailedText:
+    "We couldn't check you're not a robot. Please try again in a moment.",
+  checkDetailsText: "Please check your name and email address.",
+
+  // A Circle's share link (/c/<slug>).
+  shareHeading: "Join {circle}",
+  shareIntro: "{pairNames} would love you to join them on {when}.",
+  shareNoDate:
+    "No date is open just now. Leave your details and we'll email you when the next one is.",
+  // A friend's link (/g/<gathering>).
+  friendHeading: "{inviter} has saved you a chair",
+  friendIntro: "Join them at {circle} on {when}.",
+  formButton: "Pull up a chair",
+
+  // Cancelling (/cancel).
+  cancelHeading: "Can't make it?",
+  cancelText:
+    "This gives up your place at {circle} on {when}, so someone else can have your chair.",
+  cancelButton: "Give up my chair",
+  cancelDoneHeading: "Thank you for letting us know.",
+  cancelDoneText: "We'll pass your chair on. We hope to see you another time.",
+  cancelExpired:
+    "This link has been used already, or the place was cancelled. If you need help, reply to any of our emails.",
+} as const;
+
+export type RsvpWordingKey = keyof typeof RSVP_WORDING;
+export type RsvpWording = Record<RsvpWordingKey, string>;
+
+/** The standard wording with any non-empty Sanity fields on top. */
+export function rsvpWording(
+  overrides: Partial<Record<string, string | null | undefined>> = {},
+): RsvpWording {
+  const wording = { ...RSVP_WORDING } as RsvpWording;
+  for (const key of Object.keys(RSVP_WORDING) as RsvpWordingKey[]) {
+    const value = overrides[key]?.trim();
+    if (value) wording[key] = value;
+  }
+  return wording;
+}
+
+/**
+ * Fills {placeholders}. Without a name, "{name}" and the comma or space before
+ * it are dropped: "Thank you, {name}." becomes "Thank you."
+ */
+export function fill(
+  template: string,
+  values: Partial<Record<string, string>>,
+): string {
+  return template.replace(
+    /(,?\s*)\{(\w+)\}/g,
+    (match, before: string, key: string) => {
+      const value = values[key];
+      if (value) return `${before}${value}`;
+      return key === "name" ? "" : match.replace(`{${key}}`, "");
+    },
+  );
+}

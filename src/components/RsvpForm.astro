@@ -1,0 +1,53 @@
+---
+// The form on share and friend links: name, email, and the robot check. It
+// posts to the page it's on.
+import Turnstile from "./Turnstile.astro";
+
+interface Props {
+  button: string;
+  /** Shown above the button if the last try had a problem. */
+  problem?: string | undefined;
+  name?: string;
+  email?: string;
+}
+const { button, problem, name = "", email = "" } = Astro.props;
+---
+
+<form method="post" class="mt-8 grid gap-5">
+  <input
+    type="text"
+    name="company"
+    tabindex="-1"
+    autocomplete="off"
+    aria-hidden="true"
+    class="hidden"
+  />
+  <input
+    required
+    name="first_name"
+    value={name}
+    autocomplete="given-name"
+    class="field"
+    placeholder="First name"
+    aria-label="First name"
+  />
+  <input
+    required
+    type="email"
+    name="email"
+    value={email}
+    autocomplete="email"
+    class="field"
+    placeholder="Email"
+    aria-label="Email"
+  />
+  <Turnstile />
+  {problem && (
+    <p role="alert" class="text-sm">
+      {problem}
+    </p>
+  )}
+  <button type="submit" class="btn-primary">
+    {button}
+  </button>
+</form>

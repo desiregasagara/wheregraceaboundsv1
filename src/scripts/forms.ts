@@ -1,9 +1,18 @@
 // Browser behaviour for the homepage forms and the hosting side panel.
 //
+// - The sign-up form ("Pull up a chair") asks the site for a place at a
+//   gathering in the person's city (/api/rsvp, src/lib/server/places.ts). If
+//   they tick "keep me posted" or "open to hosting", they're also sent to Kit.
+// - The hosting form sends interest in hosting to Kit.
+//
 // Markup contract (see src/components/):
 // - <form data-form="signup|host"> inside a [data-form-wrap] element
 // - a [data-done] element in the wrap is shown on success; a [data-name-template]
-//   inside it gets the person's first name filled in
+//   inside it gets the person's first name filled in, and for sign-ups
+//   [data-done-heading] and [data-done-text] get the site's reply, and
+//   [data-keep-posted-only] is shown only if they ticked "keep me posted"
+// - a [data-retry] element inside the form shows "please try again" replies
+//   (the robot check, or details that look wrong)
 // - a [data-error] element inside the form is shown if sending fails; its
 //   a[data-fallback] mailto link is filled in with the visitor's details so they
 //   can email them instead
@@ -19,6 +28,12 @@ type Options = { source?: string };
 export type Submission = { subject: string; fields: Record<string, string> };
 type KitSubmission = { form: KitForm; fields: KitFields };
 
+/** What the site says after a sign-up (src/lib/rsvp-result.ts). */
+export type RsvpReply = { outcome: string; heading: string; text: string };
+
+/** Replies that mean "please fix something and try again", not "it failed". */
+const TRY_AGAIN = new Set(["invalid", "check_failed"]);
+
 /** What to send to Kit for a form. Free of DOM details so it can be tested. */
 export function kitSubmission(
   kind: Kind,
@@ -29,9 +44,9 @@ export function kitSubmission(
 }
 
 /**
- * Everything to send to Kit for a form. The first entry is the submission
- * itself; a sign-up with "open to hosting" ticked is also sent to the hosting
- * form, so potential hosts are all in one place.
+ * Everything to send to Kit for a form. A sign-up goes to Kit only if they
+ * ticked "keep me posted" (the mailing list, which asks them to confirm) or
+ * "open to hosting" (the hosting form, so potential hosts are in one place).
  */
 export function kitSubmissions(
   kind: Kind,
@@ -44,18 +59,20 @@ export function kitSubmissions(
       first_name: field(data, "first_name"),
       city: field(data, "city"),
     };
-    const signup: KitSubmission = {
-      form: "mailingList",
-      fields: { ...person, signup_source: options.source ?? "Website" },
-    };
-    if (!data.has("openToHosting")) return [signup];
-    return [
-      signup,
-      {
+    const kit: KitSubmission[] = [];
+    if (data.has("keepPosted")) {
+      kit.push({
+        form: "mailingList",
+        fields: { ...person, signup_source: options.source ?? "Website" },
+      });
+    }
+    if (data.has("openToHosting")) {
+      kit.push({
         form: "gatherings",
         fields: { ...person, form_type: "Open to hosting" },
-      },
-    ];
+      });
+    }
+    return kit;
   }
   return [
     {
@@ -77,18 +94,19 @@ export function buildSubmission(
   data: FormData,
   options: Options = {},
 ): Submission {
-  const f: Record<string, string> = kitSubmission(kind, data, options).fields;
   if (kind === "signup") {
     return {
-      subject: "Mailing list sign-up",
+      subject: "Pulling up a chair",
       fields: {
-        Name: f["first_name"] ?? "",
-        Email: f["email"] ?? "",
-        City: f["city"] ?? "",
+        Name: field(data, "first_name"),
+        Email: field(data, "email"),
+        City: field(data, "city"),
+        ...(data.has("keepPosted") && { "Keep me posted": "Yes" }),
         ...(data.has("openToHosting") && { "Open to hosting": "Yes" }),
       },
     };
   }
+  const f: Record<string, string> = kitSubmission(kind, data, options).fields;
   return {
     subject: "Hosting interest",
     fields: {
@@ -100,19 +118,37 @@ export function buildSubmission(
   };
 }
 
-/** Sends one form submission. Fails only if the main submission fails. */
+/** Asks the site for a place. Throws only if the site can't be reached. */
+export async function submitRsvp(data: FormData): Promise<RsvpReply> {
+  const res = await fetch("/api/rsvp", { method: "POST", body: data });
+  const reply = (await res.json().catch(() => null)) as RsvpReply | null;
+  if (!reply || (!res.ok && !TRY_AGAIN.has(reply.outcome))) {
+    throw new Error(`RSVP failed (status ${res.status})`);
+  }
+  return reply;
+}
+
+/**
+ * Sends one form. A sign-up asks the site for a place, then (if it worked)
+ * tells Kit about any ticked boxes; a Kit failure doesn't undo the place.
+ * Fails only if the main submission fails.
+ */
 export async function submitForm(
   kind: Kind,
   data: FormData,
   options: Options = {},
-): Promise<void> {
-  const [main, ...extra] = kitSubmissions(kind, data, options);
-  if (!main) return;
-  await submitToKit(main.form, main.fields);
-  for (const { form, fields } of extra) {
-    // The sign-up is saved; a failed hosting note shouldn't undo that.
-    await submitToKit(form, fields).catch(console.error);
+): Promise<RsvpReply | void> {
+  if (kind === "signup") {
+    const reply = await submitRsvp(data);
+    if (!TRY_AGAIN.has(reply.outcome)) {
+      for (const { form, fields } of kitSubmissions(kind, data, options)) {
+        await submitToKit(form, fields).catch(console.error);
+      }
+    }
+    return reply;
   }
+  const [main] = kitSubmissions(kind, data, options);
+  if (main) await submitToKit(main.form, main.fields);
 }
 
 /** A mailto: link that opens the visitor's email app with their details filled in. */
@@ -133,22 +169,43 @@ export function withName(template: string, name: string) {
     : template.replace(/,?\s*\{name\}/g, "");
 }
 
-function showDone(form: HTMLFormElement) {
+function showDone(form: HTMLFormElement, reply?: RsvpReply) {
   const done = form
     .closest("[data-form-wrap]")
     ?.querySelector<HTMLElement>("[data-done]");
-  const name = field(new FormData(form), "first_name");
+  const data = new FormData(form);
+  const name = field(data, "first_name");
   done?.querySelectorAll<HTMLElement>("[data-name-template]").forEach((el) => {
     el.textContent = withName(el.dataset["nameTemplate"] ?? "", name);
   });
+  if (reply) {
+    const heading = done?.querySelector<HTMLElement>("[data-done-heading]");
+    const text = done?.querySelector<HTMLElement>("[data-done-text]");
+    if (heading) heading.textContent = reply.heading;
+    if (text) text.textContent = reply.text;
+  }
+  done
+    ?.querySelectorAll<HTMLElement>("[data-keep-posted-only]")
+    .forEach((el) => {
+      el.hidden = !data.has("keepPosted");
+    });
   form.hidden = true;
   if (done) done.hidden = false;
+}
+
+/** Turnstile's check can be used once: get a fresh one for another try. */
+function resetRobotCheck(form: HTMLFormElement) {
+  const turnstile = (window as { turnstile?: { reset: (el: Element) => void } })
+    .turnstile;
+  const widget = form.querySelector(".cf-turnstile");
+  if (turnstile && widget) turnstile.reset(widget);
 }
 
 function initForm(form: HTMLFormElement) {
   const kind = form.dataset["form"] as Kind;
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const error = form.querySelector<HTMLElement>("[data-error]");
+  const retry = form.querySelector<HTMLElement>("[data-retry]");
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -162,13 +219,23 @@ function initForm(form: HTMLFormElement) {
       button.textContent = form.dataset["sendingLabel"] ?? label;
     }
     if (error) error.hidden = true;
+    if (retry) retry.hidden = true;
 
     const options: Options = {
       ...(form.dataset["source"] && { source: form.dataset["source"] }),
     };
     try {
-      await submitForm(kind, data, options);
-      showDone(form);
+      const reply = await submitForm(kind, data, options);
+      if (reply && TRY_AGAIN.has(reply.outcome)) {
+        // Their details or the robot check need another go: say which.
+        if (retry) {
+          retry.textContent = reply.text;
+          retry.hidden = false;
+        }
+        resetRobotCheck(form);
+        return;
+      }
+      showDone(form, reply ?? undefined);
     } catch (err) {
       console.error(err);
       const fallback =
@@ -178,6 +245,7 @@ function initForm(form: HTMLFormElement) {
         fallback.href = mailtoLink(to, buildSubmission(kind, data, options));
       }
       if (error) error.hidden = false;
+      resetRobotCheck(form);
     } finally {
       if (button) {
         button.disabled = false;

@@ -276,6 +276,26 @@ export async function requestPlace(
     now,
   );
 
+  // Someone with a place at an upcoming gathering in their city keeps it,
+  // rather than also being given a seat at a later one.
+  if (via.kind === "city") {
+    const booked = await db
+      .prepare(
+        `SELECT g.id FROM rsvps r
+           JOIN gatherings g ON g.id = r.gathering_id
+           JOIN circles c ON c.id = g.circle_id
+          WHERE r.person_id = ? AND r.status IN ('confirmed', 'waitlist', 'pending')
+            AND c.city_key = ? AND g.status = 'open' AND g.starts_at > ?
+          ORDER BY g.starts_at LIMIT 1`,
+      )
+      .bind(personId, cityKey(via.city), dbTime(now))
+      .first<{ id: string }>();
+    if (booked) {
+      const g = (await gatheringDetails(db, booked.id))!;
+      return { outcome: "already", gathering: summary(g) };
+    }
+  }
+
   if (!gatheringId) {
     const place = city!;
     await db

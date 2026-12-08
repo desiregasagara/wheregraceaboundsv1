@@ -1,0 +1,24 @@
+---
+// Cloudflare Turnstile's "not a robot" check, inside a form. Most people see a
+// tick and nothing else. It adds a `cf-turnstile-response` field, checked on
+// the server (src/lib/server/turnstile.ts).
+import { TURNSTILE_SITE_KEY } from "../lib/turnstile-site-key";
+
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<div
+  class:list={["cf-turnstile", className]}
+  data-sitekey={TURNSTILE_SITE_KEY}
+  data-theme="light"
+  data-size="flexible"
+></div>
+<script
+  is:inline
+  src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+  async
+  defer
+></script>
