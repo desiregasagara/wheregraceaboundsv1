@@ -31,8 +31,6 @@ if (Astro.request.method === "POST") {
       rhythmWeek: formText(form, "rhythmWeek"),
       rhythmWeekday: formText(form, "rhythmWeekday"),
       rhythmTime: formText(form, "rhythmTime"),
-      homeAddress: formText(form, "homeAddress"),
-      arrivalNotes: formText(form, "arrivalNotes"),
       capacity: formText(form, "capacity"),
       approveFirstTimers: form.has("approveFirstTimers"),
       resting: form.has("resting"),
@@ -166,7 +164,7 @@ const c = circle;
         </span>
       </div>
       <label class="text-sm">
-        Chairs
+        Default chairs
         <input
           required
           type="number"
@@ -177,34 +175,21 @@ const c = circle;
           class="field"
         />
         <span class="text-xs text-muted-foreground">
-          For dates that open from now on.
+          For new dates when you have no default location. Each date's chairs
+          come from its location, and can be changed for that date.
         </span>
       </label>
     </fieldset>
 
     <fieldset class="grid gap-4">
       <legend class="text-xl">Where you meet</legend>
-      <label class="text-sm">
-        The usual location
-        <textarea
-          name="homeAddress"
-          rows="3"
-          class="field"
-        >{c.homeAddress ?? ""}</textarea>
-        <span class="text-xs text-muted-foreground">
-          Secret: only seated guests get it, by email, two days before. Removed
-          if your Circle rests.
-        </span>
-      </label>
-      <label class="text-sm">
-        Arrival notes
-        <textarea
-          name="arrivalNotes"
-          rows="2"
-          class="field"
-          placeholder="e.g. ring the top bell"
-        >{c.arrivalNotes ?? ""}</textarea>
-      </label>
+      <p class="text-sm">
+        Your locations, with their addresses and chairs, are on
+        <a href={`/circle/${c.slug}/locations`} class="underline">
+          Locations
+        </a>
+        . Each date can meet at a different one.
+      </p>
     </fieldset>
 
     <fieldset class="grid gap-4">

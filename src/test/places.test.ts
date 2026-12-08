@@ -32,10 +32,13 @@ beforeEach(async () => {
       "DELETE FROM gatherings",
       "DELETE FROM circle_members",
       "DELETE FROM people",
+      "DELETE FROM locations",
       "DELETE FROM circles",
-      `INSERT INTO circles (id, slug, name, city, city_key, pair_names, home_address, status, created_by)
+      `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by)
        VALUES ('cam', 'cambridge', 'Cambridge', 'Cambridge', 'cambridge', 'Désiré & Yolanda',
-               '1 Example Street', 'active', 'hq')`,
+               'active', 'hq')`,
+      `INSERT INTO locations (circle_id, label, address, is_default)
+       VALUES ('cam', 'Usual', '1 Example Street', 1)`,
       `INSERT INTO circle_members (circle_id, email, role) VALUES ('cam', 'pair@example.com', 'pair')`,
       `INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by)
        VALUES ('cambridge-2026-12-11', 'cam', '2026-12-11T19:00:00Z', 2, 'hq')`,

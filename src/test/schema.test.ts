@@ -25,9 +25,8 @@ beforeAll(async () => {
          ('c2', 'ade@example.com')`,
     ),
     db.prepare(
-      `INSERT INTO gatherings (id, circle_id, starts_at, host_name, address, created_by)
-       VALUES ('romsey-2026-12-11', 'c1', '2026-12-11T19:00:00Z', 'Hannah',
-               '1 Example Street', 'sam@example.com')`,
+      `INSERT INTO gatherings (id, circle_id, starts_at, created_by)
+       VALUES ('romsey-2026-12-11', 'c1', '2026-12-11T19:00:00Z', 'sam@example.com')`,
     ),
   ]);
 }, 60_000);

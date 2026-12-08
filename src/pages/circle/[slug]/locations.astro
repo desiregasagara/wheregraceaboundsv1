@@ -1,0 +1,234 @@
+---
+// A Circle's locations: the places it meets, each with its address (private:
+// emailed only to seated guests, two days before), arrival notes and chairs.
+// Each date points to one; the default is used for new dates.
+import { env } from "cloudflare:workers";
+import Workspace from "../../../components/Workspace.astro";
+import { circleForViewer } from "../../../lib/server/circle-access";
+import { formText, placeDeps } from "../../../lib/server/requests";
+import {
+  listLocations,
+  removeLocation,
+  saveLocation,
+} from "../../../lib/server/workspace";
+import { describeLocalDate } from "../../../lib/time";
+import { workspaceMessage } from "../../../lib/workspace-messages";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+const circle = await circleForViewer(
+  env.DB,
+  viewer,
+  Astro.params["slug"] ?? "",
+);
+if (!circle) return new Response("Not found", { status: 404 });
+const base = `/circle/${circle.slug}`;
+const here = `${base}/locations`;
+let problem: string | null = null;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = formText(form, "action");
+  const id = Number(formText(form, "id")) || null;
+  if (action === "save") {
+    const result = await saveLocation(
+      placeDeps(Astro.locals),
+      circle,
+      id,
+      {
+        label: formText(form, "label"),
+        address: formText(form, "address"),
+        arrivalNotes: formText(form, "arrivalNotes"),
+        capacity: formText(form, "capacity"),
+        isDefault: form.has("isDefault"),
+      },
+      viewer.email,
+    );
+    if (result.ok) return Astro.redirect(`${here}?m=saved`, 303);
+    problem = result.problem;
+  } else if (action === "remove" && id) {
+    const result = await removeLocation(
+      env.DB,
+      circle,
+      id,
+      new Date(),
+      viewer.email,
+    );
+    if (result.ok) return Astro.redirect(`${here}?m=removed_location`, 303);
+    problem = result.problem;
+  }
+}
+
+const locations = await listLocations(env.DB, circle, new Date());
+---
+
+<Workspace
+  title="Locations"
+  back={{ href: base, label: circle.name }}
+  message={workspaceMessage(Astro.url)}
+>
+  <h1 class="mt-8 text-3xl">Locations</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    The places {circle.name} meets. Each date can meet somewhere different;
+    choose where on the date's page. Addresses are secret: only seated guests
+    get them, by email, two days before.
+  </p>
+  {problem && (
+    <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
+      {problem}
+    </p>
+  )}
+
+  <ul class="mt-6 grid gap-4">
+    {locations.map((l) => (
+      <li class="rounded-lg border bg-card p-5">
+        <details>
+          <summary class="cursor-pointer">
+            <strong>{l.label}</strong>
+            {l.isDefault === 1 && (
+              <span class="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                default
+              </span>
+            )}
+            <span class="block text-sm text-muted-foreground">
+              {l.capacity} chairs
+              {l.upcoming > 0 &&
+                ` · ${l.upcoming} upcoming ${l.upcoming === 1 ? "date" : "dates"}`}
+              {l.lastUsed &&
+                ` · last used ${describeLocalDate(l.lastUsed, circle.timezone)}`}
+            </span>
+          </summary>
+          <form method="post" class="mt-4 grid gap-4">
+            <input type="hidden" name="action" value="save" />
+            <input type="hidden" name="id" value={l.id} />
+            <label class="text-sm">
+              Name
+              <input required name="label" value={l.label} class="field" />
+            </label>
+            <label class="text-sm">
+              Address
+              <textarea
+                required
+                name="address"
+                rows="3"
+                class="field"
+              >{l.address ?? ""}</textarea>
+            </label>
+            <label class="text-sm">
+              Arrival notes
+              <textarea
+                name="arrivalNotes"
+                rows="2"
+                class="field"
+                placeholder="e.g. ring the top bell"
+              >{l.arrivalNotes ?? ""}</textarea>
+            </label>
+            <label class="text-sm">
+              Chairs
+              <input
+                required
+                type="number"
+                min="1"
+                max="200"
+                name="capacity"
+                value={l.capacity}
+                class="field"
+              />
+            </label>
+            <label class="flex items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="isDefault"
+                checked={l.isDefault === 1}
+                class="accent-primary"
+              />
+              The default for new dates
+            </label>
+            <p class="text-xs text-muted-foreground">
+              If you change the address, guests who already have it are sent the
+              new one.
+            </p>
+            <button class="btn-primary">Save</button>
+          </form>
+          <form
+            method="post"
+            class="mt-4"
+            data-confirm={`Remove ${l.label}? Its address is deleted.`}
+          >
+            <input type="hidden" name="action" value="remove" />
+            <input type="hidden" name="id" value={l.id} />
+            <button class="text-sm underline underline-offset-2">
+              Remove this location
+            </button>
+          </form>
+        </details>
+      </li>
+    ))}
+  </ul>
+
+  <section class="mt-10 rounded-lg border bg-card p-5">
+    <h2 class="text-2xl">Add a location</h2>
+    <form method="post" class="mt-4 grid gap-4">
+      <input type="hidden" name="action" value="save" />
+      <label class="text-sm">
+        Name
+        <input
+          required
+          name="label"
+          class="field"
+          placeholder="e.g. Stephen & Alinafe's"
+        />
+        <span class="text-xs text-muted-foreground">
+          For you; guests never see it.
+        </span>
+      </label>
+      <label class="text-sm">
+        Address
+        <textarea required name="address" rows="3" class="field"></textarea>
+      </label>
+      <label class="text-sm">
+        Arrival notes
+        <textarea
+          name="arrivalNotes"
+          rows="2"
+          class="field"
+          placeholder="e.g. ring the top bell"
+        ></textarea>
+      </label>
+      <label class="text-sm">
+        Chairs
+        <input
+          required
+          type="number"
+          min="1"
+          max="200"
+          name="capacity"
+          value={circle.capacity}
+          class="field"
+        />
+      </label>
+      <label class="flex items-center gap-3 text-sm">
+        <input
+          type="checkbox"
+          name="isDefault"
+          checked={locations.length === 0}
+          class="accent-primary"
+        />
+        The default for new dates
+      </label>
+      <button class="btn-primary">Add</button>
+    </form>
+  </section>
+</Workspace>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>(
+    "form[data-confirm]",
+  )) {
+    form.addEventListener("submit", (event) => {
+      if (!confirm(form.dataset["confirm"] ?? "Are you sure?"))
+        event.preventDefault();
+    });
+  }
+</script>

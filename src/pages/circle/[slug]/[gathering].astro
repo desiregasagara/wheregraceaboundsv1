@@ -13,6 +13,7 @@ import {
   changeGathering,
   decline,
   gatheringOfCircle,
+  listLocations,
   markAttended,
   removeGuest,
   roster,
@@ -114,8 +115,7 @@ if (Astro.request.method === "POST") {
         date: formText(form, "date"),
         time: formText(form, "time"),
         capacity: formText(form, "capacity"),
-        address: formText(form, "address"),
-        arrivalNotes: formText(form, "arrivalNotes"),
+        locationId: formText(form, "locationId"),
       },
       viewer.email,
     );
@@ -131,6 +131,8 @@ if (Astro.request.method === "POST") {
 
 const g = (await gatheringOfCircle(env.DB, circle, gatheringId))!;
 const guests = await roster(env.DB, circle, gatheringId);
+const locations = await listLocations(env.DB, circle, new Date());
+const defaultLocation = locations.find((l) => l.isDefault);
 const pending = guests.filter((guest) => guest.status === "pending");
 const seated = guests.filter((guest) => guest.status === "confirmed");
 const waiting = guests.filter((guest) => guest.status === "waitlist");
@@ -158,6 +160,91 @@ const badgeClass: Record<string, string> = {
     <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
       {problem}
     </p>
+  )}
+
+  {changeable && (
+    <section class="mt-8 rounded-lg border bg-card p-5">
+      <h2 class="text-2xl">Where, when and how many</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        {g.hasAddress
+          ? `Meeting at ${g.locationLabel}${g.locationId === null ? " (your default)" : ""}.`
+          : "No location yet. Guests are sent it two days before."}
+      </p>
+      <form method="post" class="mt-4 grid gap-4" data-where>
+        <input type="hidden" name="action" value="change" />
+        <label class="text-sm">
+          Location
+          <select name="locationId" class="field" data-location>
+            <option
+              value=""
+              data-capacity={defaultLocation?.capacity ?? circle.capacity}
+              selected={g.locationId === null}
+            >
+              {defaultLocation
+                ? `Default: ${defaultLocation.label}`
+                : "None chosen"}
+            </option>
+            {locations
+              .filter((l) => !l.isDefault)
+              .map((l) => (
+                <option
+                  value={l.id}
+                  data-capacity={l.capacity}
+                  selected={g.locationId === l.id}
+                >
+                  {l.label}
+                </option>
+              ))}
+          </select>
+          <a href={`${base}/locations`} class="text-xs underline">
+            Add or edit locations
+          </a>
+        </label>
+        <label class="text-sm">
+          Chairs
+          <input
+            required
+            type="number"
+            min="1"
+            max="200"
+            name="capacity"
+            value={g.capacity}
+            class="field"
+            data-chairs
+          />
+          <span class="text-xs text-muted-foreground">
+            Set from the location; change it for this date if you need to.
+          </span>
+        </label>
+        <div class="grid grid-cols-2 gap-4">
+          <label class="text-sm">
+            Date
+            <input
+              required
+              type="date"
+              name="date"
+              value={localDate(new Date(g.startsAt), circle.timezone)}
+              class="field"
+            />
+          </label>
+          <label class="text-sm">
+            Time
+            <input
+              required
+              type="time"
+              name="time"
+              value={localTime(g.startsAt, circle.timezone)}
+              class="field"
+            />
+          </label>
+        </div>
+        <p class="text-xs text-muted-foreground">
+          Guests are emailed if the date or time changes; anyone who already has
+          the location gets the new one.
+        </p>
+        <button class="btn-primary">Save</button>
+      </form>
+    </section>
   )}
 
   {pending.length > 0 && (
@@ -384,77 +471,17 @@ const badgeClass: Record<string, string> = {
 
   {changeable && (
     <details class="mt-10 rounded-lg border bg-card p-5">
-      <summary class="cursor-pointer text-lg">Change or skip this date</summary>
-      <form method="post" class="mt-4 grid gap-4">
-        <input type="hidden" name="action" value="change" />
-        <div class="grid grid-cols-2 gap-4">
-          <label class="text-sm">
-            Date
-            <input
-              required
-              type="date"
-              name="date"
-              value={localDate(new Date(g.startsAt), circle.timezone)}
-              class="field"
-            />
-          </label>
-          <label class="text-sm">
-            Time
-            <input
-              required
-              type="time"
-              name="time"
-              value={localTime(g.startsAt, circle.timezone)}
-              class="field"
-            />
-          </label>
-        </div>
-        <label class="text-sm">
-          Chairs
-          <input
-            required
-            type="number"
-            min="1"
-            max="200"
-            name="capacity"
-            value={g.capacity}
-            class="field"
-          />
-        </label>
-        <label class="text-sm">
-          Location for this date
-          <textarea
-            name="address"
-            rows="2"
-            class="field"
-            placeholder={circle.homeAddress ?? "Your usual location (Settings)"}
-          >{g.address ?? ""}</textarea>
-          <span class="text-xs text-muted-foreground">
-            Leave empty for your usual location.
-          </span>
-        </label>
-        <label class="text-sm">
-          Arrival notes for this date
-          <textarea
-            name="arrivalNotes"
-            rows="2"
-            class="field"
-            placeholder={circle.arrivalNotes ?? "e.g. ring the top bell"}
-          >{g.arrivalNotes ?? ""}</textarea>
-        </label>
-        <p class="text-xs text-muted-foreground">
-          Guests are emailed if the date or time changes; anyone who already has
-          the location gets the new one.
-        </p>
-        <button class="btn-primary">Save changes</button>
-      </form>
+      <summary class="cursor-pointer text-lg">Skip this date</summary>
       <form
         method="post"
-        class="mt-8 border-t pt-6"
+        class="mt-4"
         data-confirm="Skip this date? Everyone who signed up will be told it isn't going ahead."
       >
+        <p class="text-sm text-muted-foreground">
+          Everyone who signed up is told it isn't going ahead.
+        </p>
         <input type="hidden" name="action" value="skip" />
-        <button class="text-sm underline underline-offset-2">
+        <button class="mt-3 text-sm underline underline-offset-2">
           Skip this date
         </button>
       </form>
@@ -463,6 +490,15 @@ const badgeClass: Record<string, string> = {
 </Workspace>
 
 <script>
+  // Choosing a location fills in its chairs.
+  const location = document.querySelector<HTMLElement>("[data-location]");
+  const chairs = document.querySelector<HTMLInputElement>("[data-chairs]");
+  location?.addEventListener("change", () => {
+    const chosen = location.querySelector<HTMLElement>("option:checked");
+    const capacity = chosen?.dataset["capacity"];
+    if (chairs && capacity) chairs.value = capacity;
+  });
+
   // Ask before removing a guest or skipping a date.
   for (const form of document.querySelectorAll<HTMLFormElement>(
     "form[data-confirm]",

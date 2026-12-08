@@ -10,6 +10,7 @@ export const WORKSPACE_MESSAGES: Record<string, string> = {
   changed: "Saved. Guests have been told about anything that changed.",
   skipped: "That date is skipped, and everyone who'd signed up has been told.",
   saved: "Saved.",
+  removed_location: "Removed, and its address deleted.",
 };
 
 export const workspaceMessage = (url: URL) =>

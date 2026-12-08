@@ -3,6 +3,7 @@
 // Circle, and is recorded in audit_log. Emails go through places.ts, so they
 // match the ones guests get anyway.
 
+import { cityKey } from "../city";
 import { MONTHS, WEEKDAYS, WEEKS } from "../schedule";
 import { dbTime, describeLocal, localToUtc } from "../time";
 import { normalizeEmail, looksLikeEmail } from "./auth";
@@ -36,8 +37,7 @@ export type Circle = {
   rhythmWeek: string | null;
   rhythmWeekday: string | null;
   rhythmTime: string | null;
-  homeAddress: string | null;
-  arrivalNotes: string | null;
+  /** Default chairs for new dates when there's no default location. */
   capacity: number;
   approveFirstTimers: number;
   /** Where in the city, shown publicly, e.g. "Romsey". */
@@ -55,8 +55,7 @@ export async function circleBySlug(
     .prepare(
       `SELECT id, slug, name, city, timezone, pair_names AS pairNames, pair_phone AS pairPhone,
               status, rhythm_week AS rhythmWeek, rhythm_weekday AS rhythmWeekday,
-              rhythm_time AS rhythmTime, home_address AS homeAddress,
-              arrival_notes AS arrivalNotes, capacity, approve_first_timers AS approveFirstTimers,
+              rhythm_time AS rhythmTime, capacity, approve_first_timers AS approveFirstTimers,
               area, country, rhythm_paused_months AS pausedMonths
          FROM circles WHERE slug = ?`,
     )
@@ -98,8 +97,12 @@ export type GatheringRow = {
   when: string;
   status: string;
   capacity: number;
-  address: string | null;
-  arrivalNotes: string | null;
+  /** The location chosen for this date, or null for the Circle's default. */
+  locationId: number | null;
+  /** What the Pair calls where it meets, e.g. "Stephen & Alinafe's". */
+  locationLabel: string | null;
+  /** Whether there's an address to send guests (1 or 0). */
+  hasAddress: number;
   seated: number;
   waitlist: number;
   pending: number;
@@ -107,12 +110,20 @@ export type GatheringRow = {
   unmarked: number;
 };
 
-const gatheringColumns = `g.id, g.starts_at AS startsAt, g.status, g.capacity, g.address,
-  g.arrival_notes AS arrivalNotes,
+const gatheringColumns = `g.id, g.starts_at AS startsAt, g.status, g.capacity,
+  g.location_id AS locationId,
+  CASE WHEN g.location_id IS NOT NULL THEN l.label ELSE dl.label END AS locationLabel,
+  (CASE WHEN g.location_id IS NOT NULL THEN l.address ELSE dl.address END) IS NOT NULL AS hasAddress,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed') AS seated,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'waitlist') AS waitlist,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'pending') AS pending,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed' AND r.attended IS NULL) AS unmarked`;
+
+/** A gathering with its location, or else its Circle's default location. */
+const gatheringFrom = `gatherings g
+  LEFT JOIN locations l ON l.id = g.location_id
+  LEFT JOIN locations dl ON dl.circle_id = g.circle_id AND dl.is_default = 1
+                         AND dl.archived_at IS NULL`;
 
 const withWhen = (circle: Circle) => (row: Omit<GatheringRow, "when">) => ({
   ...row,
@@ -127,7 +138,7 @@ export async function upcomingGatherings(
 ) {
   const { results } = await db
     .prepare(
-      `SELECT ${gatheringColumns} FROM gatherings g
+      `SELECT ${gatheringColumns} FROM ${gatheringFrom}
         WHERE g.circle_id = ? AND g.status IN ('open', 'closed') AND g.starts_at > ?
         ORDER BY g.starts_at`,
     )
@@ -145,7 +156,7 @@ export async function recentGatherings(
 ) {
   const { results } = await db
     .prepare(
-      `SELECT ${gatheringColumns} FROM gatherings g
+      `SELECT ${gatheringColumns} FROM ${gatheringFrom}
         WHERE g.circle_id = ? AND g.status != 'cancelled' AND g.starts_at <= ?
         ORDER BY g.starts_at DESC LIMIT ?`,
     )
@@ -161,7 +172,7 @@ export async function gatheringOfCircle(
 ) {
   const row = await db
     .prepare(
-      `SELECT ${gatheringColumns} FROM gatherings g WHERE g.id = ? AND g.circle_id = ?`,
+      `SELECT ${gatheringColumns} FROM ${gatheringFrom} WHERE g.id = ? AND g.circle_id = ?`,
     )
     .bind(gatheringId, circle.id)
     .first<Omit<GatheringRow, "when">>();
@@ -436,14 +447,14 @@ export type GatheringChange = {
   date: string;
   time: string;
   capacity: string;
-  address: string;
-  arrivalNotes: string;
+  /** A location's id, or "" for the Circle's default location. */
+  locationId: string;
 };
 
 /**
- * Changes one date: when, how many chairs, or where (blank = the Circle's usual
- * location). Guests are told if it moves; anyone who already has the location
- * gets the new one; extra chairs go to the waitlist.
+ * Changes one date: when, where (one of the Circle's locations) and how many
+ * chairs. Guests are told if it moves; anyone who already has the location
+ * gets the new one if it changes; extra chairs go to the waitlist.
  */
 export async function changeGathering(
   deps: Deps,
@@ -455,16 +466,11 @@ export async function changeGathering(
   const { db, now } = deps;
   const before = await db
     .prepare(
-      `SELECT starts_at AS startsAt, capacity, address, arrival_notes AS arrivalNotes
+      `SELECT starts_at AS startsAt, capacity, location_id AS locationId
          FROM gatherings WHERE id = ? AND circle_id = ? AND status = 'open'`,
     )
     .bind(gatheringId, circle.id)
-    .first<{
-      startsAt: string;
-      capacity: number;
-      address: string | null;
-      arrivalNotes: string | null;
-    }>();
+    .first<{ startsAt: string; capacity: number; locationId: number | null }>();
   if (!before) return problem("That date can't be changed any more.");
 
   if (
@@ -479,34 +485,37 @@ export async function changeGathering(
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 200) {
     return problem("Chairs must be a number from 1 to 200.");
   }
-  const address = input.address.trim() || null;
-  const arrivalNotes = input.arrivalNotes.trim() || null;
-  if ((address?.length ?? 0) > 500 || (arrivalNotes?.length ?? 0) > 500) {
-    return problem(
-      "The location and arrival notes can be up to 500 characters.",
-    );
+  let locationId: number | null = null;
+  if (input.locationId) {
+    const found = await db
+      .prepare(
+        "SELECT id FROM locations WHERE id = ? AND circle_id = ? AND archived_at IS NULL",
+      )
+      .bind(Number(input.locationId), circle.id)
+      .first<{ id: number }>();
+    if (!found) return problem("Please choose one of your locations.");
+    locationId = found.id;
   }
 
   try {
     await db
       .prepare(
-        "UPDATE gatherings SET starts_at = ?, capacity = ?, address = ?, arrival_notes = ? WHERE id = ?",
+        "UPDATE gatherings SET starts_at = ?, capacity = ?, location_id = ? WHERE id = ?",
       )
-      .bind(startsAt, capacity, address, arrivalNotes, gatheringId)
+      .bind(startsAt, capacity, locationId, gatheringId)
       .run();
   } catch {
     return problem("There's already a gathering at that time.");
   }
 
   const g = (await gatheringDetails(db, gatheringId))!;
-  const { results: guests } = await db
-    .prepare(
-      "SELECT id FROM rsvps WHERE gathering_id = ? AND status IN ('confirmed', 'waitlist', 'pending')",
-    )
-    .bind(gatheringId)
-    .all<{ id: number }>();
-
   if (startsAt !== before.startsAt) {
+    const { results: guests } = await db
+      .prepare(
+        "SELECT id FROM rsvps WHERE gathering_id = ? AND status IN ('confirmed', 'waitlist', 'pending')",
+      )
+      .bind(gatheringId)
+      .all<{ id: number }>();
     for (const { id } of guests) {
       const place = await placeHolder(db, id);
       if (!place?.email) continue;
@@ -525,11 +534,7 @@ export async function changeGathering(
     }
   }
 
-  const where = (a: string | null, n: string | null) =>
-    `${a ?? circle.homeAddress ?? ""}|${n ?? circle.arrivalNotes ?? ""}`;
-  if (
-    where(address, arrivalNotes) !== where(before.address, before.arrivalNotes)
-  ) {
+  if (locationId !== before.locationId) {
     // Anyone who already has the location gets the new one.
     await db
       .prepare(
@@ -612,8 +617,6 @@ export type SettingsInput = {
   rhythmWeek: string;
   rhythmWeekday: string;
   rhythmTime: string;
-  homeAddress: string;
-  arrivalNotes: string;
   capacity: string;
   /** Months the rhythm skips, e.g. ["January", "April", "September"]. */
   pausedMonths: string[];
@@ -622,8 +625,8 @@ export type SettingsInput = {
 };
 
 /**
- * Saves the Circle's settings. Resting removes the usual location, as Pairs
- * are promised it's only kept while the Circle meets.
+ * Saves the Circle's settings. Resting removes the addresses of all its
+ * locations, as Pairs are promised they're only kept while the Circle meets.
  */
 export async function saveSettings(
   db: D1Database,
@@ -662,11 +665,6 @@ export async function saveSettings(
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 200) {
     return problem("Chairs must be a number from 1 to 200.");
   }
-  if (input.homeAddress.length > 500 || input.arrivalNotes.length > 500) {
-    return problem(
-      "The location and arrival notes can be up to 500 characters.",
-    );
-  }
   if (circle.status === "paused") return problem("HQ has paused this Circle.");
 
   const status = input.resting
@@ -678,7 +676,7 @@ export async function saveSettings(
     .prepare(
       `UPDATE circles SET name = ?, area = ?, pair_names = ?, pair_phone = ?,
               rhythm_week = ?, rhythm_weekday = ?, rhythm_time = ?, rhythm_paused_months = ?,
-              home_address = ?, arrival_notes = ?, capacity = ?, approve_first_timers = ?,
+              capacity = ?, approve_first_timers = ?,
               status = ?
         WHERE id = ?`,
     )
@@ -691,14 +689,13 @@ export async function saveSettings(
       noRhythm ? null : input.rhythmWeekday,
       noRhythm ? null : input.rhythmTime,
       MONTHS.filter((m) => input.pausedMonths.includes(m)).join(",") || null,
-      input.resting ? null : input.homeAddress.trim() || null,
-      input.arrivalNotes.trim() || null,
       capacity,
       input.approveFirstTimers ? 1 : 0,
       status,
       circle.id,
     )
     .run();
+  if (input.resting) await forgetLocations(db, circle, actor);
   await audit(db, actor, "circle.settings_saved", circle.id, circle.slug, {
     status,
   });
@@ -751,18 +748,371 @@ export async function cityNights(
 /** How long before a gathering the overview starts asking for its location. */
 export const LOCATION_WARNING_DAYS = 14;
 
-/** Upcoming dates with no location yet (neither their own nor the usual one). */
+/** Upcoming dates within two weeks with no address to send guests yet. */
 export function datesWithoutLocation(
-  circle: Circle,
   upcoming: GatheringRow[],
   now: Date,
 ): GatheringRow[] {
-  if (circle.homeAddress?.trim()) return [];
   const soon = now.getTime() + LOCATION_WARNING_DAYS * 86_400_000;
   return upcoming.filter(
     (g) =>
-      !g.address?.trim() &&
+      !g.hasAddress &&
       new Date(g.startsAt).getTime() <= soon &&
       g.status === "open",
   );
+}
+
+// Locations -------------------------------------------------------------------
+// Each Circle's list of places it meets. A gathering points to one (or, with
+// none chosen, the default). Addresses are private: emailed only to seated
+// guests, two days before, and deleted when a location is removed or the
+// Circle rests.
+
+export type Location = {
+  id: number;
+  label: string;
+  address: string | null;
+  arrivalNotes: string | null;
+  capacity: number;
+  isDefault: number;
+  /** Upcoming dates that meet there. */
+  upcoming: number;
+  /** When it was last used, if ever. */
+  lastUsed: string | null;
+};
+
+/** Gatherings that meet at a location (chosen, or by default). */
+const meetsAt = `(g.location_id = l.id OR (g.location_id IS NULL AND l.is_default = 1
+                   AND g.circle_id = l.circle_id))`;
+
+/** The Circle's places: the default first, then the most recently used. */
+export async function listLocations(
+  db: D1Database,
+  circle: Circle,
+  now: Date,
+): Promise<Location[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT l.id, l.label, l.address, l.arrival_notes AS arrivalNotes, l.capacity,
+              l.is_default AS isDefault,
+              (SELECT COUNT(*) FROM gatherings g
+                WHERE g.status = 'open' AND g.starts_at > ?2 AND ${meetsAt}) AS upcoming,
+              (SELECT MAX(g.starts_at) FROM gatherings g
+                WHERE g.starts_at <= ?2 AND g.status != 'cancelled' AND ${meetsAt}) AS lastUsed
+         FROM locations l
+        WHERE l.circle_id = ?1 AND l.archived_at IS NULL
+        ORDER BY l.is_default DESC, lastUsed DESC, l.label`,
+    )
+    .bind(circle.id, dbTime(now))
+    .all<Location>();
+  return results;
+}
+
+export type LocationInput = {
+  label: string;
+  address: string;
+  arrivalNotes: string;
+  capacity: string;
+  isDefault: boolean;
+};
+
+/**
+ * Adds a location, or saves changes to one (by id). If its address changes,
+ * guests who already had it are sent the corrected one.
+ */
+export async function saveLocation(
+  deps: Deps,
+  circle: Circle,
+  id: number | null,
+  input: LocationInput,
+  actor: string,
+): Promise<{ ok: true; id: number } | Problem> {
+  const { db } = deps;
+  const label = input.label.trim();
+  const address = input.address.trim();
+  const arrivalNotes = input.arrivalNotes.trim() || null;
+  if (!label || label.length > 80) {
+    return problem("Please give the location a name you'll recognise.");
+  }
+  if (!address || address.length > 500) {
+    return problem("Please give its address (up to 500 characters).");
+  }
+  if ((arrivalNotes?.length ?? 0) > 500) {
+    return problem("Arrival notes can be up to 500 characters.");
+  }
+  const capacity = Number(input.capacity);
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 200) {
+    return problem("Chairs must be a number from 1 to 200.");
+  }
+
+  let savedId: number;
+  let changed = false;
+  if (id) {
+    const before = await db
+      .prepare(
+        `SELECT address, arrival_notes AS arrivalNotes FROM locations
+          WHERE id = ? AND circle_id = ? AND archived_at IS NULL`,
+      )
+      .bind(id, circle.id)
+      .first<{ address: string | null; arrivalNotes: string | null }>();
+    if (!before) return problem("That location isn't there any more.");
+    await db
+      .prepare(
+        "UPDATE locations SET label = ?, address = ?, arrival_notes = ?, capacity = ? WHERE id = ?",
+      )
+      .bind(label, address, arrivalNotes, capacity, id)
+      .run();
+    changed =
+      before.address !== address || before.arrivalNotes !== arrivalNotes;
+    savedId = id;
+  } else {
+    savedId = (await db
+      .prepare(
+        `INSERT INTO locations (circle_id, label, address, arrival_notes, capacity)
+         VALUES (?, ?, ?, ?, ?) RETURNING id`,
+      )
+      .bind(circle.id, label, address, arrivalNotes, capacity)
+      .first<{ id: number }>())!.id;
+  }
+  if (input.isDefault) {
+    await db.batch([
+      db
+        .prepare("UPDATE locations SET is_default = 0 WHERE circle_id = ?")
+        .bind(circle.id),
+      db
+        .prepare(
+          "UPDATE locations SET is_default = 1 WHERE id = ? AND circle_id = ?",
+        )
+        .bind(savedId, circle.id),
+    ]);
+  }
+
+  if (changed) {
+    await db
+      .prepare(
+        `UPDATE rsvps SET address_sent_at = NULL
+          WHERE status = 'confirmed' AND address_sent_at IS NOT NULL
+            AND gathering_id IN (SELECT g.id FROM gatherings g, locations l
+                                  WHERE l.id = ?1 AND g.status = 'open' AND g.starts_at > ?2
+                                    AND ${meetsAt})`,
+      )
+      .bind(savedId, dbTime(deps.now))
+      .run();
+    sendAddressesSoon(deps);
+  }
+  await audit(
+    db,
+    actor,
+    id ? "location.changed" : "location.added",
+    circle.id,
+    savedId,
+    {
+      label,
+    },
+  );
+  return { ok: true, id: savedId };
+}
+
+/**
+ * Removes a location: its address is deleted and it leaves the list. Refused
+ * while an upcoming date still meets there.
+ */
+export async function removeLocation(
+  db: D1Database,
+  circle: Circle,
+  id: number,
+  now: Date,
+  actor: string,
+): Promise<{ ok: true } | Problem> {
+  const inUse = await db
+    .prepare(
+      `SELECT 1 FROM gatherings g, locations l
+        WHERE l.id = ? AND l.circle_id = ? AND g.status = 'open' AND g.starts_at > ?
+          AND ${meetsAt} LIMIT 1`,
+    )
+    .bind(id, circle.id, dbTime(now))
+    .first();
+  if (inUse) {
+    return problem(
+      "An upcoming date meets there. Choose another location for it first.",
+    );
+  }
+  const changed = await db
+    .prepare(
+      `UPDATE locations SET address = NULL, arrival_notes = NULL, is_default = 0, archived_at = ?
+        WHERE id = ? AND circle_id = ? AND archived_at IS NULL`,
+    )
+    .bind(dbTime(now), id, circle.id)
+    .run();
+  if (!changed.meta.changes)
+    return problem("That location isn't there any more.");
+  await audit(db, actor, "location.removed", circle.id, id);
+  return { ok: true };
+}
+
+/** Deletes every location's address, when the Circle rests. */
+async function forgetLocations(db: D1Database, circle: Circle, actor: string) {
+  await db
+    .prepare(
+      `UPDATE locations SET address = NULL, arrival_notes = NULL, is_default = 0,
+              archived_at = COALESCE(archived_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        WHERE circle_id = ?`,
+    )
+    .bind(circle.id)
+    .run();
+  await audit(db, actor, "locations.forgotten", circle.id, circle.slug);
+}
+
+// People ----------------------------------------------------------------------
+// Everyone who's had a place at the Circle, and each person's sessions across
+// the city, so a Pair can see who's returning and correct the record after the
+// event. A Pair sees only people who've had a place at their own Circle.
+
+export type CirclePerson = {
+  id: number;
+  name: string;
+  email: string | null;
+  /** Gathering nights they came to, anywhere in the city. */
+  timesInCity: number;
+  /** Times they came to this Circle. */
+  timesHere: number;
+  lastCame: string | null;
+  isRegular: number;
+};
+
+const cityVisits = (
+  person: string,
+) => `(SELECT COUNT(DISTINCT substr(gv.starts_at, 1, 10))
+    FROM rsvps rv JOIN gatherings gv ON gv.id = rv.gathering_id
+    JOIN circles cv ON cv.id = gv.circle_id
+   WHERE rv.person_id = ${person} AND rv.attended = 1
+     AND cv.country = ?2 AND cv.city_key = ?3)`;
+
+export async function circlePeople(
+  db: D1Database,
+  circle: Circle,
+): Promise<CirclePerson[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.id, p.name, p.email,
+              ${cityVisits("p.id")} AS timesInCity,
+              (SELECT COUNT(*) FROM rsvps rh JOIN gatherings gh ON gh.id = rh.gathering_id
+                WHERE rh.person_id = p.id AND rh.attended = 1 AND gh.circle_id = ?1) AS timesHere,
+              (SELECT MAX(gl.starts_at) FROM rsvps rl JOIN gatherings gl ON gl.id = rl.gathering_id
+                 JOIN circles cl ON cl.id = gl.circle_id
+                WHERE rl.person_id = p.id AND rl.attended = 1
+                  AND cl.country = ?2 AND cl.city_key = ?3) AS lastCame,
+              COALESCE((SELECT a.is_regular FROM attendance a WHERE a.person_id = p.id
+                          AND a.country = ?2 AND a.city_key = ?3), 0) AS isRegular
+         FROM people p
+        WHERE p.id IN (SELECT r.person_id FROM rsvps r JOIN gatherings g ON g.id = r.gathering_id
+                        WHERE g.circle_id = ?1 AND r.status != 'cancelled')
+        ORDER BY lastCame IS NULL, lastCame DESC, p.name`,
+    )
+    .bind(circle.id, circle.country, cityKey(circle.city))
+    .all<CirclePerson>();
+  return results;
+}
+
+export type Session = {
+  gatheringId: string;
+  startsAt: string;
+  when: string;
+  circleName: string;
+  area: string | null;
+  /** Their place at it, if they had one. */
+  rsvpId: number | null;
+  status: string | null;
+  attended: number | null;
+  /** One of this Circle's gatherings, which the Pair can correct. */
+  ours: number;
+};
+
+export type PersonHistory = {
+  person: CirclePerson;
+  /** Gatherings they came to or had a place at, newest first. */
+  sessions: Session[];
+  /** This Circle's past gatherings they're not recorded at, to add. */
+  addable: Session[];
+};
+
+export async function personHistory(
+  db: D1Database,
+  circle: Circle,
+  personId: number,
+  now: Date,
+): Promise<PersonHistory | null> {
+  const person = (await circlePeople(db, circle)).find(
+    (p) => p.id === personId,
+  );
+  if (!person) return null;
+  const { results } = await db
+    .prepare(
+      `SELECT g.id AS gatheringId, g.starts_at AS startsAt, c.name AS circleName, c.area,
+              r.id AS rsvpId, r.status, r.attended, g.circle_id = ?1 AS ours
+         FROM gatherings g JOIN circles c ON c.id = g.circle_id
+         LEFT JOIN rsvps r ON r.gathering_id = g.id AND r.person_id = ?4
+        WHERE g.status != 'cancelled' AND c.country = ?2 AND c.city_key = ?3
+          AND (r.id IS NOT NULL AND (r.attended = 1 OR g.circle_id = ?1)
+               OR (g.circle_id = ?1 AND g.starts_at <= ?5))
+        ORDER BY g.starts_at DESC`,
+    )
+    .bind(
+      circle.id,
+      circle.country,
+      cityKey(circle.city),
+      personId,
+      dbTime(now),
+    )
+    .all<Omit<Session, "when">>();
+  const sessions = results.map((s) => ({
+    ...s,
+    when: describeLocal(s.startsAt, circle.timezone),
+  }));
+  return {
+    person,
+    sessions: sessions.filter(
+      (s) => s.rsvpId !== null && s.status !== "cancelled",
+    ),
+    addable: sessions.filter(
+      (s) =>
+        s.ours &&
+        (s.rsvpId === null || s.status === "cancelled") &&
+        s.startsAt <= dbTime(now),
+    ),
+  };
+}
+
+/** Records that someone came to one of this Circle's past gatherings. */
+export async function addPastSession(
+  db: D1Database,
+  circle: Circle,
+  personId: number,
+  gatheringId: string,
+  now: Date,
+  actor: string,
+): Promise<boolean> {
+  const allowed = await db
+    .prepare(
+      "SELECT 1 FROM gatherings WHERE id = ? AND circle_id = ? AND starts_at <= ?",
+    )
+    .bind(gatheringId, circle.id, dbTime(now))
+    .first();
+  if (
+    !allowed ||
+    !(await circlePeople(db, circle)).some((p) => p.id === personId)
+  )
+    return false;
+  await db
+    .prepare(
+      `INSERT INTO rsvps (gathering_id, person_id, source, status, attended)
+       VALUES (?, ?, 'pair_added', 'confirmed', 1)
+       ON CONFLICT (gathering_id, person_id) DO UPDATE SET status = 'confirmed', attended = 1`,
+    )
+    .bind(gatheringId, personId)
+    .run();
+  await audit(db, actor, "guest.session_added", circle.id, gatheringId, {
+    personId,
+  });
+  return true;
 }

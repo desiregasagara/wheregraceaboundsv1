@@ -59,8 +59,9 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
               p.id AS personId, p.name, p.email,
               g.id AS gatheringId, g.starts_at AS startsAt,
               c.timezone AS timeZone, c.name AS circleName,
-              COALESCE(g.address, c.home_address) AS address,
-              COALESCE(g.arrival_notes, c.arrival_notes) AS arrivalNotes,
+              CASE WHEN g.location_id IS NOT NULL THEN l.address ELSE dl.address END AS address,
+              CASE WHEN g.location_id IS NOT NULL THEN l.arrival_notes ELSE dl.arrival_notes END
+                AS arrivalNotes,
               c.pair_names AS pairNames, c.pair_phone AS pairPhone,
               (SELECT group_concat(m.email) FROM circle_members m
                 WHERE m.circle_id = c.id AND m.role = 'pair') AS pairEmails
@@ -68,6 +69,8 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
          JOIN people p ON p.id = r.person_id
          JOIN gatherings g ON g.id = r.gathering_id
          JOIN circles c ON c.id = g.circle_id
+         LEFT JOIN locations l ON l.id = g.location_id
+         LEFT JOIN locations dl ON dl.circle_id = c.id AND dl.is_default = 1 AND dl.archived_at IS NULL
         WHERE r.status = 'confirmed' AND r.address_sent_at IS NULL
           AND p.email IS NOT NULL
           AND g.status IN ('open', 'closed')
@@ -83,7 +86,7 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
   for (const guest of results) {
     if (!guest.address?.trim()) {
       problems.add(
-        `${guest.circleName}'s gathering (${guest.gatheringId}) has no address, so its guests can't be told where to go. Add the Circle's usual home, or this gathering's address.`,
+        `${guest.circleName}'s gathering (${guest.gatheringId}) has no location, so its guests can't be told where to go. Choose one on the gathering's page in the Pair workspace.`,
       );
       continue;
     }

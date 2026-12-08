@@ -840,6 +840,20 @@ early warning for dates without a location. **Before February:** set Cambridge's
 paused months (January, April, September) and area in Settings, and commission
 the second Pair (6.5 part 2), or have HQ add the Circle.
 
+### Locations and people · `BUILD` · built (from the founders' site notes, 2026-12-08)
+
+- **Chairs per session:** each date's chairs come from where it meets and can be
+  changed for that date; "where, when and how many" is the first thing on a
+  date's page.
+- **Locations:** each Circle keeps a list of its places (private label, address,
+  arrival notes, chairs, one default), managed on its Locations page; each date
+  points to one (migration `0004_locations.sql` replaced the single "usual
+  location").
+- **People and history:** a People page and a page per person with all their
+  sessions in the city; the Pair can correct came / didn't come and add a missed
+  session, so "returning" and "regular" stay true. A Past gatherings page lists
+  every session.
+
 ### 6.5 Pair workspace · `BUILD` · part 1 built
 
 **Built (running a gathering):** `/circle`, made for a phone, with a home-screen
@@ -872,6 +886,13 @@ network on one page.
   network; no free-text notes about people. Update the privacy policy (D1, Resend,
   what Pairs see, how long data is kept) and tell people added from past sheets,
   in their next email, with a way to be removed.
+- **Saved locations:** a Circle's locations keep their addresses until the Pair
+  removes them (which deletes the address) or the Circle rests (which deletes
+  them all). The privacy policy should say so; hosts agree to their address being
+  kept.
+- **Third parties on RSVP pages:** the robot check loads a script from Cloudflare
+  (Turnstile); the privacy policy should say so, alongside Cloudflare Web
+  Analytics.
 - **People already in the database from past sheets (to do with the privacy
   update).** On 2026-12-08, 45 people and their attendance at the Cambridge
   Circle's 8 gatherings from January to November 2026 were imported from the
@@ -993,6 +1014,8 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-12-08 | Friend and share links keep people at the same Circle; a friend link for a past evening offers that Circle's next date                                                                                       | Friends come together; the invitation stays relational                                                                                |
 | 2026-12-08 | Circles have a public area (optional homepage choice when a city has two or more), a country (default GB), and paused months on their rhythm                                                                 | A second Cambridge Circle starts in February; without paused months the rhythm would open January                                     |
 | 2026-12-08 | Spreading newcomers evenly between rooms is deferred                                                                                                                                                         | Shuffling covers it for now; it's a one-line tie-break change later                                                                   |
+| 2026-12-08 | Each Circle keeps a list of locations (address, arrival notes, chairs, one default); each date points to one, and its chairs can be changed per date                                                         | Locations shift between sessions, and a hall seats more than a living room                                                            |
+| 2026-12-08 | Pairs can see each person's sessions and correct them afterwards (came / didn't come, add a missed one)                                                                                                      | Badges and regulars come from attendance, so the record must be easy to fix                                                           |
 
 ## Open questions
 

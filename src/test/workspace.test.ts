@@ -4,7 +4,14 @@ import type { Email } from "../lib/server/email";
 import { sendPairDigests } from "../lib/server/pair-digest";
 import { requestPlace, type Deps } from "../lib/server/places";
 import {
+  addPastSession,
   addWalkIn,
+  circlePeople,
+  listLocations,
+  personHistory,
+  removeLocation,
+  saveLocation,
+  type LocationInput,
   cityNights,
   datesWithoutLocation,
   upcomingGatherings,
@@ -41,11 +48,15 @@ beforeEach(async () => {
       "DELETE FROM gatherings",
       "DELETE FROM circle_members",
       "DELETE FROM people",
+      "DELETE FROM locations",
       "DELETE FROM circles",
-      `INSERT INTO circles (id, slug, name, city, city_key, pair_names, home_address, status, created_by)
+      `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by)
        VALUES ('cam', 'cambridge', 'Cambridge', 'Cambridge', 'cambridge', 'Désiré & Yolanda',
-               'The usual place', 'active', 'hq'),
-              ('ely', 'ely', 'Ely', 'Ely', 'ely', 'Lee & Kim', NULL, 'active', 'hq')`,
+               'active', 'hq'),
+              ('ely', 'ely', 'Ely', 'Ely', 'ely', 'Lee & Kim', 'active', 'hq')`,
+      `INSERT INTO locations (id, circle_id, label, address, capacity, is_default) VALUES
+         (1, 'cam', 'The usual place', '1 Usual Street', 14, 1),
+         (2, 'cam', 'Stephen & Alinafe''s', '9 Elsewhere Road', 10, 0)`,
       "INSERT INTO circle_members (circle_id, email, role) VALUES ('cam', 'pair@example.com', 'pair')",
       `INSERT INTO gatherings (id, circle_id, starts_at, capacity, status, created_by) VALUES
          ('cam-past-1', 'cam', '2026-09-11T18:00:00Z', 14, 'completed', 'hq'),
@@ -341,8 +352,7 @@ describe("changing a date", () => {
         date: "2026-12-11",
         time: "19:00",
         capacity: "2",
-        address: "",
-        arrivalNotes: "",
+        locationId: "",
         ...input,
       },
       ACTOR,
@@ -371,7 +381,7 @@ describe("changing a date", () => {
     await db
       .prepare("UPDATE rsvps SET address_sent_at = '2026-12-09T19:00:00Z'")
       .run();
-    await change(d, await cambridge(), { address: "Somewhere new" });
+    await change(d, await cambridge(), { locationId: "2" });
     expect(
       await db.prepare("SELECT address_sent_at AS a FROM rsvps").first(),
     ).toEqual({ a: null });
@@ -399,6 +409,9 @@ describe("changing a date", () => {
     expect(
       await change(d, await cambridge(), { capacity: "lots" }),
     ).toMatchObject({ ok: false });
+    expect(
+      await change(d, await cambridge(), { locationId: "999" }),
+    ).toMatchObject({ ok: false });
     const ely = (await circleBySlug(db, "ely"))!;
     expect(
       await changeGathering(
@@ -409,8 +422,7 @@ describe("changing a date", () => {
           date: "2026-12-11",
           time: "19:00",
           capacity: "2",
-          address: "",
-          arrivalNotes: "",
+          locationId: "",
         },
         ACTOR,
       ),
@@ -445,8 +457,6 @@ describe("settings", () => {
     rhythmWeek: "second",
     rhythmWeekday: "Friday",
     rhythmTime: "19:00",
-    homeAddress: "The usual place",
-    arrivalNotes: "Ring the top bell",
     capacity: "14",
     approveFirstTimers: false,
     resting: false,
@@ -490,12 +500,16 @@ describe("settings", () => {
     ).toMatchObject({ ok: false });
   });
 
-  it("removes the usual location when the Circle rests", async () => {
+  it("deletes every location's address when the Circle rests", async () => {
     await saveSettings(db, await cambridge(), input({ resting: true }), ACTOR);
-    expect(await cambridge()).toMatchObject({
-      status: "resting",
-      homeAddress: null,
-    });
+    expect(await cambridge()).toMatchObject({ status: "resting" });
+    expect(
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM locations WHERE address IS NOT NULL",
+        )
+        .first(),
+    ).toEqual({ n: 0 });
   });
 
   it("refuses nonsense", async () => {
@@ -556,25 +570,188 @@ describe("the city at a glance", () => {
 });
 
 describe("dates without a location", () => {
-  it("are flagged within two weeks, unless the Circle has a usual location", async () => {
-    await db
-      .prepare("UPDATE circles SET home_address = NULL WHERE id = 'cam'")
-      .run();
+  it("are flagged within two weeks when no location has an address", async () => {
+    await db.prepare("UPDATE locations SET is_default = 0").run();
     const circle = await cambridge();
     const upcoming = await upcomingGatherings(db, circle, WEEK_BEFORE);
     expect(
-      datesWithoutLocation(circle, upcoming, WEEK_BEFORE).map((g) => g.id),
+      datesWithoutLocation(upcoming, WEEK_BEFORE).map((g) => g.id),
     ).toEqual(["cam-dec"]);
     expect(
-      datesWithoutLocation(circle, upcoming, new Date("2026-11-01T12:00:00Z")),
+      datesWithoutLocation(upcoming, new Date("2026-11-01T12:00:00Z")),
     ).toEqual([]);
     await db
-      .prepare(
-        "UPDATE gatherings SET address = 'Somewhere' WHERE id = 'cam-dec'",
-      )
+      .prepare("UPDATE gatherings SET location_id = 2 WHERE id = 'cam-dec'")
       .run();
     const again = await upcomingGatherings(db, circle, WEEK_BEFORE);
-    expect(datesWithoutLocation(circle, again, WEEK_BEFORE)).toEqual([]);
+    expect(again[0]).toMatchObject({
+      locationLabel: "Stephen & Alinafe's",
+      hasAddress: 1,
+    });
+    expect(datesWithoutLocation(again, WEEK_BEFORE)).toEqual([]);
+  });
+});
+
+describe("locations", () => {
+  const input = (extra: Partial<LocationInput> = {}): LocationInput => ({
+    label: "The church hall",
+    address: "St Philip's, Mill Road",
+    arrivalNotes: "",
+    capacity: "30",
+    isDefault: false,
+    ...extra,
+  });
+
+  it("lists the Circle's places, the default first", async () => {
+    const list = await listLocations(db, await cambridge(), WEEK_BEFORE);
+    expect(list.map((l) => [l.label, l.isDefault, l.upcoming])).toEqual([
+      ["The usual place", 1, 1],
+      ["Stephen & Alinafe's", 0, 0],
+    ]);
+  });
+
+  it("adds one and can make it the default", async () => {
+    const { d } = deps();
+    const saved = await saveLocation(
+      d,
+      await cambridge(),
+      null,
+      input({ isDefault: true }),
+      ACTOR,
+    );
+    expect(saved).toMatchObject({ ok: true });
+    const list = await listLocations(db, await cambridge(), WEEK_BEFORE);
+    expect(list[0]).toMatchObject({
+      label: "The church hall",
+      isDefault: 1,
+      capacity: 30,
+    });
+    expect(list.filter((l) => l.isDefault)).toHaveLength(1);
+  });
+
+  it("sends a corrected address to guests who already had it", async () => {
+    const { d } = deps();
+    await seatAt(d, "Ada");
+    await db
+      .prepare("UPDATE rsvps SET address_sent_at = '2026-12-09T19:00:00Z'")
+      .run();
+    await saveLocation(
+      d,
+      await cambridge(),
+      1,
+      input({
+        label: "The usual place",
+        address: "1 Usual Street, flat 2",
+        isDefault: true,
+      }),
+      ACTOR,
+    );
+    expect(
+      await db.prepare("SELECT address_sent_at AS a FROM rsvps").first(),
+    ).toEqual({
+      a: null,
+    });
+  });
+
+  it("removes one (deleting its address), unless a date still meets there", async () => {
+    const circle = await cambridge();
+    expect(
+      await removeLocation(db, circle, 1, WEEK_BEFORE, ACTOR),
+    ).toMatchObject({
+      ok: false,
+    });
+    expect(await removeLocation(db, circle, 2, WEEK_BEFORE, ACTOR)).toEqual({
+      ok: true,
+    });
+    expect(
+      await db
+        .prepare(
+          "SELECT address, archived_at IS NOT NULL AS gone FROM locations WHERE id = 2",
+        )
+        .first(),
+    ).toEqual({
+      address: null,
+      gone: 1,
+    });
+    // Another Circle can't touch them.
+    const ely = (await circleBySlug(db, "ely"))!;
+    expect(await removeLocation(db, ely, 1, WEEK_BEFORE, ACTOR)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("refuses a nameless or addressless place", async () => {
+    const { d } = deps();
+    expect(
+      await saveLocation(
+        d,
+        await cambridge(),
+        null,
+        input({ label: " " }),
+        ACTOR,
+      ),
+    ).toMatchObject({ ok: false });
+    expect(
+      await saveLocation(
+        d,
+        await cambridge(),
+        null,
+        input({ address: "" }),
+        ACTOR,
+      ),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+describe("people and their history", () => {
+  beforeEach(async () => {
+    await db.batch(
+      [
+        "INSERT INTO people (id, name, email) VALUES (1, 'Ada', 'ada@example.com'), (9, 'Stranger', 's@example.com')",
+        `INSERT INTO rsvps (gathering_id, person_id, source, status, attended) VALUES
+           ('cam-past-1', 1, 'backfill', 'confirmed', 1), ('cam-past-3', 1, 'backfill', 'confirmed', 1)`,
+      ].map((sql) => db.prepare(sql)),
+    );
+  });
+
+  it("lists everyone who's had a place at the Circle", async () => {
+    const people = await circlePeople(db, await cambridge());
+    expect(people.map((p) => [p.name, p.timesInCity, p.timesHere])).toEqual([
+      ["Ada", 2, 2],
+    ]);
+  });
+
+  it("shows someone's sessions, and lets the Pair add a missed one", async () => {
+    const now = new Date("2026-12-12T09:00:00Z");
+    const history = (await personHistory(db, await cambridge(), 1, now))!;
+    expect(history.sessions.map((s) => s.gatheringId)).toEqual([
+      "cam-past-3",
+      "cam-past-1",
+    ]);
+    // Every past gathering of this Circle they're not recorded at, newest first.
+    expect(history.addable.map((s) => s.gatheringId)).toEqual([
+      "cam-dec",
+      "cam-past-2",
+    ]);
+
+    expect(
+      await addPastSession(db, await cambridge(), 1, "cam-past-2", now, ACTOR),
+    ).toBe(true);
+    const after = (await personHistory(db, await cambridge(), 1, now))!;
+    expect(after.person.timesInCity).toBe(3);
+    // 3 of the last 6 nights: a regular now.
+    expect(after.person.isRegular).toBe(1);
+  });
+
+  it("keeps other people's history private to their Circles", async () => {
+    expect(
+      await personHistory(db, await cambridge(), 9, WEEK_BEFORE),
+    ).toBeNull();
+    const ely = (await circleBySlug(db, "ely"))!;
+    expect(await personHistory(db, ely, 1, WEEK_BEFORE)).toBeNull();
+    expect(
+      await addPastSession(db, ely, 1, "cam-past-2", WEEK_BEFORE, ACTOR),
+    ).toBe(false);
   });
 });
 

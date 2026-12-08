@@ -213,14 +213,26 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
 
 - **Overview:** what needs them (newcomers to approve, who came last time), the
   dates coming up, and the Circle's share link with a QR code for printed cards.
-- **A gathering:** who's coming, with _first time_, _returning_ and _regular_
-  badges and who brought them; approve or decline newcomers; remove someone who
-  can't come (the chair passes on); the waitlist; **Seat a guest**, with a warning
-  before adding a chair past capacity; recording who came, and adding anyone who
-  came but wasn't on the list; changing or skipping the date (guests are told).
+- **A gathering:** where, when and how many first (choose one of the Circle's
+  locations; its chairs fill in and can be changed for that date); who's coming,
+  with _first time_, _returning_ and _regular_ badges and who brought them;
+  approve or decline newcomers; remove someone who can't come (the chair passes
+  on); the waitlist; **Seat a guest**, with a warning before adding a chair past
+  capacity; recording who came, and adding anyone who came but wasn't on the
+  list; skipping the date (guests are told).
+- **Locations:** the places the Circle meets, each with its private address,
+  arrival notes and chairs, and one default for new dates. Locations change from
+  one gathering to the next, so each date points to one. Changing an address
+  sends guests who already had it the new one; removing a location deletes its
+  address.
+- **People:** everyone who's had a place, how often they've come across the city
+  and when they last came. Each person's page shows all their sessions; the Pair
+  can mark this Circle's as came / didn't come and add a session that was
+  missed, so badges stay true after the event.
+- **Past gatherings:** every gathering held, with how many came.
 - **Settings:** names, area and phone, the rhythm that opens dates by itself and
-  the months it skips, the usual (secret) location and arrival notes, chairs,
-  approving newcomers, and resting.
+  the months it skips, default chairs (when there's no default location),
+  approving newcomers, and resting (which deletes every location's address).
 - **Warnings:** a date within two weeks with no location yet is flagged on the
   overview, since locations often change from one gathering to the next.
 

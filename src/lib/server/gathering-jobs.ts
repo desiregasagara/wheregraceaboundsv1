@@ -34,7 +34,10 @@ export async function openRhythmDates(
   const { results } = await db
     .prepare(
       `SELECT id, slug, timezone, rhythm_week AS week, rhythm_weekday AS weekday,
-              rhythm_time AS time, capacity, rhythm_paused_months AS pausedMonths
+              rhythm_time AS time, rhythm_paused_months AS pausedMonths,
+              -- The default location's chairs, or else the Circle's.
+              COALESCE((SELECT l.capacity FROM locations l WHERE l.circle_id = circles.id
+                          AND l.is_default = 1 AND l.archived_at IS NULL), capacity) AS capacity
          FROM circles
         WHERE status = 'active' AND rhythm_week IS NOT NULL
           AND rhythm_weekday IS NOT NULL AND rhythm_time IS NOT NULL`,
@@ -81,9 +84,9 @@ export async function closeStarted(db: D1Database, now: Date) {
 
 /**
  * Marks gatherings completed the morning after. Confirmed guests the Pair
- * didn't mark are counted as having come (they can untick no-shows), and the
- * gathering's own address is removed. The Circle's usual home is kept: the
- * Pair chose to keep it, until the Circle rests.
+ * didn't mark are counted as having come (they can untick no-shows).
+ * Addresses live in the Circle's locations list, and are deleted when a
+ * location is removed or the Circle rests.
  */
 export async function completeFinished(db: D1Database, now: Date) {
   const cutoff = dbTime(
@@ -101,11 +104,10 @@ export async function completeFinished(db: D1Database, now: Date) {
       .bind(cutoff, at),
     db
       .prepare(
-        `UPDATE gatherings SET status = 'completed', address = NULL,
-                address_purged_at = CASE WHEN address IS NULL THEN address_purged_at ELSE ?2 END
+        `UPDATE gatherings SET status = 'completed'
           WHERE status IN ('open', 'closed') AND starts_at <= ?1`,
       )
-      .bind(cutoff, at),
+      .bind(cutoff),
   ]);
 }
 

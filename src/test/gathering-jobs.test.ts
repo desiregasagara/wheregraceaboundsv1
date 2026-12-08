@@ -23,15 +23,16 @@ beforeEach(async () => {
       "DELETE FROM rsvps",
       "DELETE FROM gatherings",
       "DELETE FROM people",
+      "DELETE FROM locations",
       "DELETE FROM circles",
       "DELETE FROM login_tokens",
       "DELETE FROM sessions",
       `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by,
-                            rhythm_week, rhythm_weekday, rhythm_time, capacity, home_address)
+                            rhythm_week, rhythm_weekday, rhythm_time, capacity)
        VALUES ('romsey', 'romsey', 'Romsey', 'Cambridge', 'cambridge', 'Sam & Hannah', 'active', 'hq',
-               'second', 'Friday', '19:00', 12, '1 Example Street'),
+               'second', 'Friday', '19:00', 12),
               ('ely', 'ely', 'Ely', 'Ely', 'ely', 'Lee & Kim', 'resting', 'hq',
-               'first', 'Monday', '19:00', 12, NULL)`,
+               'first', 'Monday', '19:00', 12)`,
     ].map((sql) => db.prepare(sql)),
   );
 });
@@ -91,6 +92,16 @@ describe("opening dates from each Circle's rhythm", () => {
     expect(await gatherings()).toHaveLength(1);
   });
 
+  it("gives new dates the default location's chairs", async () => {
+    await db
+      .prepare(
+        "INSERT INTO locations (circle_id, label, address, capacity, is_default) VALUES ('romsey', 'Hall', 'X', 30, 1)",
+      )
+      .run();
+    await openRhythmDates(db, new Date("2026-11-20T12:00:00Z"));
+    expect((await gatherings())[0]).toMatchObject({ capacity: 30 });
+  });
+
   it("skips the months the rhythm pauses", async () => {
     await db
       .prepare(
@@ -116,8 +127,8 @@ describe("after a gathering", () => {
   beforeEach(async () => {
     await db.batch(
       [
-        `INSERT INTO gatherings (id, circle_id, starts_at, address, created_by)
-         VALUES ('romsey-2026-12-11', 'romsey', '2026-12-11T19:00:00Z', '9 Elsewhere Road', 'hq')`,
+        `INSERT INTO gatherings (id, circle_id, starts_at, created_by)
+         VALUES ('romsey-2026-12-11', 'romsey', '2026-12-11T19:00:00Z', 'hq')`,
         "INSERT INTO people (id, name) VALUES (1, 'Came'), (2, 'No-show'), (3, 'Waiting')",
         `INSERT INTO rsvps (gathering_id, person_id, source, status, attended) VALUES
            ('romsey-2026-12-11', 1, 'public', 'confirmed', NULL),
@@ -134,19 +145,12 @@ describe("after a gathering", () => {
     expect((await gatherings())[0]).toMatchObject({ status: "closed" });
   });
 
-  it("completes it the next morning: guests count as came unless unticked, and its address goes", async () => {
+  it("completes it the next morning: guests count as came unless unticked", async () => {
     await completeFinished(db, new Date("2026-12-11T22:00:00Z")); // too soon
     expect((await gatherings())[0]).toMatchObject({ status: "open" });
 
     await completeFinished(db, new Date("2026-12-12T08:00:00Z"));
-    const g = await db
-      .prepare("SELECT status, address, address_purged_at FROM gatherings")
-      .first();
-    expect(g).toEqual({
-      status: "completed",
-      address: null,
-      address_purged_at: "2026-12-12T08:00:00Z",
-    });
+    expect((await gatherings())[0]).toMatchObject({ status: "completed" });
     const { results } = await db
       .prepare("SELECT person_id, attended FROM rsvps ORDER BY person_id")
       .all();
@@ -155,14 +159,6 @@ describe("after a gathering", () => {
       { person_id: 2, attended: 0 }, // the Pair's untick stands
       { person_id: 3, attended: null }, // waitlisted, not there
     ]);
-    // The Circle's usual home is kept, as the Pair chose.
-    expect(
-      await db
-        .prepare("SELECT home_address FROM circles WHERE id = 'romsey'")
-        .first(),
-    ).toEqual({
-      home_address: "1 Example Street",
-    });
   });
 });
 

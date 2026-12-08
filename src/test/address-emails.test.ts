@@ -27,13 +27,16 @@ beforeEach(async () => {
       "DELETE FROM gatherings",
       "DELETE FROM circle_members",
       "DELETE FROM people",
+      "DELETE FROM locations",
       "DELETE FROM circles",
-      `INSERT INTO circles (id, slug, name, city, city_key, pair_names, pair_phone, host_name,
-                            home_address, arrival_notes, status, created_by)
+      `INSERT INTO circles (id, slug, name, city, city_key, pair_names, pair_phone, status, created_by)
        VALUES ('romsey', 'romsey', 'Romsey', 'Cambridge', 'cambridge', 'Sam & Hannah', '07700 900123',
-               'Hannah', '1 Example Street, Cambridge CB1 1AA', 'Ring the top bell.', 'active', 'hq'),
+               'active', 'hq'),
               ('mill', 'mill-road', 'Mill Road', 'Cambridge', 'cambridge', 'Ade & Jo', NULL,
-               NULL, NULL, NULL, 'active', 'hq')`,
+               'active', 'hq')`,
+      `INSERT INTO locations (id, circle_id, label, address, arrival_notes, is_default) VALUES
+         (1, 'romsey', 'Usual', '1 Example Street, Cambridge CB1 1AA', 'Ring the top bell.', 1),
+         (2, 'romsey', 'Stephen & Alinafe''s', '9 Elsewhere Road', NULL, 0)`,
       `INSERT INTO circle_members (circle_id, email, role) VALUES
          ('romsey', 'sam@example.com', 'pair'), ('romsey', 'apprentice@example.com', 'apprentice')`,
       `INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by) VALUES
@@ -158,10 +161,10 @@ describe("the 48-hour address email", () => {
     ).not.toBeNull();
   });
 
-  it("uses a gathering's own address over the Circle's usual home", async () => {
+  it("uses the location chosen for the date over the Circle's default", async () => {
     await db
       .prepare(
-        "UPDATE gatherings SET address = '9 Elsewhere Road' WHERE id = 'romsey-2026-12-11'",
+        "UPDATE gatherings SET location_id = 2 WHERE id = 'romsey-2026-12-11'",
       )
       .run();
     await guest("Priya Shah");
@@ -196,7 +199,7 @@ describe("the 48-hour address email", () => {
     await guest("Mo Mill", "mill-2026-12-11");
     const { sent, send } = fakeSender();
     await expect(run(send, IN_WINDOW)).rejects.toThrow(
-      /Mill Road's gathering .* has no address/,
+      /Mill Road's gathering .* has no location/,
     );
     expect(sent.map((s) => s.email.to)).toEqual(["priya@example.com"]);
   });
