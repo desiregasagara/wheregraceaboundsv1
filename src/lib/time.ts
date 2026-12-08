@@ -46,6 +46,11 @@ export function localDate(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(at);
 }
 
+/** A UTC database time's local date, e.g. "Friday 11 December". */
+export function describeLocalDate(utc: string, timeZone: string): string {
+  return describeLocal(utc, timeZone).split(",")[0]!;
+}
+
 /**
  * A UTC database time as people say it locally, e.g. "Friday 11 December,
  * 7pm" or "Friday 11 December, 7:30pm".

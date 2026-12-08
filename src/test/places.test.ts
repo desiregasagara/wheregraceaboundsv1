@@ -100,7 +100,7 @@ describe("asking for a place from the homepage", () => {
       replyTo: "pair@example.com",
     });
     expect(sent[0]!.text).toContain(
-      "we'll email you the address 48 hours before",
+      "we'll email you the address two days before",
     );
     expect(sent[0]!.text).toMatch(/\/g\/cambridge-2026-12-11\?from=/);
   });

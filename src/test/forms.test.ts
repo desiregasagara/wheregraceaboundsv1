@@ -43,7 +43,7 @@ function mockKit(...responses: Array<{ status: number; body: unknown }>) {
 describe("kitSubmissions", () => {
   const ada = { first_name: " Ada ", email: "ada@example.com", city: "Leeds" };
 
-  it("sends a sign-up to Kit only for the boxes they ticked", () => {
+  it('sends a sign-up to Kit only if they ticked "keep me posted"', () => {
     expect(kitSubmissions("signup", formData(ada))).toEqual([]);
     expect(
       kitSubmissions("signup", formData({ ...ada, keepPosted: "on" }), {
@@ -57,19 +57,6 @@ describe("kitSubmissions", () => {
           first_name: "Ada",
           city: "Leeds",
           signup_source: "Homepage",
-        },
-      },
-    ]);
-    expect(
-      kitSubmissions("signup", formData({ ...ada, openToHosting: "on" })),
-    ).toEqual([
-      {
-        form: "gatherings",
-        fields: {
-          email: "ada@example.com",
-          first_name: "Ada",
-          city: "Leeds",
-          form_type: "Open to hosting",
         },
       },
     ]);

@@ -49,7 +49,7 @@ export function seatedEmail(d: PlaceEmailData) {
       "",
       `There's a chair for you at ${d.circleName} on ${when}. ${d.pairNames} are looking forward to meeting you.`,
       "",
-      "The gathering is in someone's home, so we'll email you the address 48 hours before.",
+      "The gathering is in someone's home, so we'll email you the address two days before.",
       "",
       "Bringing a friend? They can have their own seat with this link:",
       d.friendUrl,
@@ -107,7 +107,7 @@ export function promotedEmail(d: PlaceEmailData & { addressFollows: boolean }) {
       "",
       d.addressFollows
         ? "The address follows in a separate email shortly."
-        : "The gathering is in someone's home, so we'll email you the address 48 hours before.",
+        : "The gathering is in someone's home, so we'll email you the address two days before.",
       "",
       "Can't come after all? Let us know, so someone else can have your chair:",
       d.cancelUrl,

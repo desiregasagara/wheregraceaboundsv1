@@ -3,28 +3,30 @@
 // (Studio → RSVP wording); an empty field there uses the standard wording here,
 // so a blank field never breaks the site. The Studio shows these as hints.
 //
-// {name}, {when}, {circle}, {city}, {pairNames} and {inviter} are filled in.
+// {name}, {date} (e.g. "Friday 11 December"), {when} (the date and time),
+// {circle}, {city}, {pairNames} and {inviter} are filled in.
 
 export const RSVP_WORDING = {
   // The homepage form.
-  keepPostedLabel: "Also keep me posted by email about Where Grace Abounds",
+  keepPostedLabel:
+    "Send me the occasional update from the community. You can step away anytime.",
 
-  // What people see once they've asked for a place.
+  // What people see once they've asked for a place. Short: the date and time
+  // are already on the page, and the email has the details.
   seatedHeading: "There's a chair for you, {name}.",
   seatedText:
-    "We'll see you at {circle} on {when}. The gathering is in someone's home, so we'll email you the address 48 hours before.",
+    "See you on {date}. It's in someone's home, so we'll email you the address two days before.",
   waitlistedHeading: "You're on the waitlist, {name}.",
   waitlistedText:
-    "{circle} is full on {when}. If a chair opens up, it's yours, and we'll email you straight away.",
+    "{date} is full. If a chair opens up, it's yours, and we'll email you straight away.",
   pendingHeading: "Thank you, {name}.",
   pendingText:
-    "{pairNames} like to welcome each new face themselves, so they'll confirm your place at {circle} on {when}. We'll email you as soon as they have.",
+    "{pairNames} like to welcome each new guest themselves. They'll confirm your place for {date}, and we'll email you when they have.",
   interestHeading: "Thank you, {name}.",
   interestText:
-    "There isn't a gathering in {city} yet. We've noted you'd like one, and we'll email you when there's a seat near you.",
-  alreadyHeading: "You're already on the list, {name}.",
-  alreadyText:
-    "Your place at {circle} on {when} is saved. Your confirmation email has the details.",
+    "There's no gathering in {city} yet. We'll email you when there's a seat near you.",
+  alreadyHeading: "You already have a chair, {name}.",
+  alreadyText: "See you on {date}. Your confirmation email has the details.",
   closedHeading: "Sign-ups have closed.",
   closedText:
     "This gathering isn't taking sign-ups any more. The homepage has the next one.",

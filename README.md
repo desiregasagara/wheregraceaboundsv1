@@ -222,15 +222,16 @@ either way. The rules are in `src/lib/server/places.ts` and `seats.ts`; the
 wording they see is in Sanity (**Studio → RSVP wording**), with the standard
 wording in `src/lib/rsvp-wording.ts` used for any empty field.
 
-The same form posts to [Kit](https://kit.com) (`src/lib/kit.ts`) only for boxes
-the person ticks:
+The same form posts to [Kit](https://kit.com) (`src/lib/kit.ts`) only if the
+person ticks "keep me posted". Hosting isn't offered on this form: it's for people
+who've already been to a gathering.
 
-| Kit form                 | Confirmation email (double opt-in)   | Used by                                                     | Fields sent                                               |
-| ------------------------ | ------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
-| **Mailing list**         | On                                   | Sign-ups that tick "keep me posted"                         | email, `first_name`, `city`, `signup_source`              |
-| **Gatherings & hosting** | Off ("Auto-confirm new subscribers") | The hosting panel, and sign-ups that tick "open to hosting" | email, `first_name`, `phone`, `city`, `form_type`, `role` |
+| Kit form                 | Confirmation email (double opt-in)   | Used by                             | Fields sent                                               |
+| ------------------------ | ------------------------------------ | ----------------------------------- | --------------------------------------------------------- |
+| **Mailing list**         | On                                   | Sign-ups that tick "keep me posted" | email, `first_name`, `city`, `signup_source`              |
+| **Gatherings & hosting** | Off ("Auto-confirm new subscribers") | The hosting panel                   | email, `first_name`, `phone`, `city`, `form_type`, `role` |
 
-`form_type` is `Hosting interest` (the hosting panel) or `Open to hosting` (the sign-up tick box). Add a `city` custom field to the Gatherings & hosting form in Kit to keep the city of "open to hosting" leads. **Only send broadcasts to
+`form_type` is `Hosting interest` (the hosting panel; older entries may say `Open to hosting`, from a tick box the sign-up form no longer has). **Only send broadcasts to
 subscribers of the Mailing list form**, using a segment of "subscribed via Mailing
 list". People in Gatherings & hosting, and people who only RSVP'd, haven't agreed
 to newsletters.

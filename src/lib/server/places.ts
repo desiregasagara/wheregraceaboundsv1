@@ -9,7 +9,7 @@
 // the hourly job.
 
 import { cityKey } from "../city";
-import { dbTime, describeLocal } from "../time";
+import { dbTime, describeLocal, describeLocalDate } from "../time";
 import { sendAddressEmails, ADDRESS_HOURS_BEFORE } from "./address-emails";
 import { looksLikeEmail } from "./auth";
 import type { Email } from "./email";
@@ -67,6 +67,8 @@ export type GatheringSummary = {
   startsAt: string;
   /** e.g. "Friday 11 December, 7pm", in the Circle's time zone. */
   when: string;
+  /** e.g. "Friday 11 December". */
+  date: string;
   circleName: string;
   city: string;
   pairNames: string;
@@ -109,6 +111,7 @@ export async function gatheringDetails(
   return {
     ...row,
     when: describeLocal(row.startsAt, row.timeZone),
+    date: describeLocalDate(row.startsAt, row.timeZone),
     pairEmails: row.pairEmails ? row.pairEmails.split(",") : [],
   };
 }
@@ -117,6 +120,7 @@ const summary = ({
   id,
   startsAt,
   when,
+  date,
   circleName,
   city,
   pairNames,
@@ -124,6 +128,7 @@ const summary = ({
   id,
   startsAt,
   when,
+  date,
   circleName,
   city,
   pairNames,

@@ -178,7 +178,6 @@ const home = defineCollection({
       firstNamePlaceholder: text,
       emailPlaceholder: text,
       cityPlaceholder: text,
-      openToHostingLabel: text,
       sending: text,
       signupDoneHeading: text,
       signupDone: text,

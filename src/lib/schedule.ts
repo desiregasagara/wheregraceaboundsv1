@@ -42,18 +42,12 @@ export type Schedule = {
 export type Gathering = {
   /** YYYY-MM-DD */
   isoDate: string;
-  /** e.g. "Friday, November 13th" */
+  /** e.g. "Friday 13 November", the British way, as in emails */
   date: string;
   time: string;
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-function ordinal(n: number) {
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
-  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
-}
 
 /** The scheduled day in a given month (dates are handled in UTC throughout). */
 function dayInMonth(year: number, month: number, schedule: Schedule): Date {
@@ -116,7 +110,7 @@ export function nextGathering(schedule: Schedule, today: Date): Gathering {
 
     return {
       isoDate: dayIso,
-      date: `${WEEKDAYS[day.getUTCDay()]}, ${MONTHS[day.getUTCMonth()]} ${ordinal(day.getUTCDate())}`,
+      date: `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`,
       time: schedule.time,
     };
   }

@@ -265,11 +265,6 @@ export const homePage = defineType({
         line("firstNamePlaceholder", "Sign-up: first name box hint"),
         line("emailPlaceholder", "Sign-up: email box hint"),
         line("cityPlaceholder", "Sign-up: city box hint"),
-        line(
-          "openToHostingLabel",
-          "Sign-up: “open to hosting” tick box",
-          "If ticked, the person is also added to the Gatherings & hosting form in Kit as “Open to hosting”.",
-        ),
         line("sending", "Button text while sending"),
         line(
           "signupDoneHeading",

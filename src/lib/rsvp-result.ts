@@ -27,6 +27,7 @@ export function rsvpResult(
       const g = outcome.gathering;
       const v = values({
         when: g.when,
+        date: g.date,
         circle: g.circleName,
         city: g.city,
         pairNames: g.pairNames,

@@ -2,7 +2,7 @@
 //
 // - The sign-up form ("Pull up a chair") asks the site for a place at a
 //   gathering in the person's city (/api/rsvp, src/lib/server/places.ts). If
-//   they tick "keep me posted" or "open to hosting", they're also sent to Kit.
+//   they tick "keep me posted", they're also sent to Kit's mailing list.
 // - The hosting form sends interest in hosting to Kit.
 //
 // Markup contract (see src/components/):
@@ -45,8 +45,7 @@ export function kitSubmission(
 
 /**
  * Everything to send to Kit for a form. A sign-up goes to Kit only if they
- * ticked "keep me posted" (the mailing list, which asks them to confirm) or
- * "open to hosting" (the hosting form, so potential hosts are in one place).
+ * ticked "keep me posted" (the mailing list, which asks them to confirm).
  */
 export function kitSubmissions(
   kind: Kind,
@@ -64,12 +63,6 @@ export function kitSubmissions(
       kit.push({
         form: "mailingList",
         fields: { ...person, signup_source: options.source ?? "Website" },
-      });
-    }
-    if (data.has("openToHosting")) {
-      kit.push({
-        form: "gatherings",
-        fields: { ...person, form_type: "Open to hosting" },
       });
     }
     return kit;
@@ -102,7 +95,6 @@ export function buildSubmission(
         Email: field(data, "email"),
         City: field(data, "city"),
         ...(data.has("keepPosted") && { "Keep me posted": "Yes" }),
-        ...(data.has("openToHosting") && { "Open to hosting": "Yes" }),
       },
     };
   }
