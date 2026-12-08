@@ -22,7 +22,7 @@
     {
       "binding": "DB",
       "database_name": "wga-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "537a81ad-19e8-4e8f-aa9e-68236707473c",
       "migrations_dir": "migrations",
     },
   ],
@@ -32,6 +32,8 @@
     // Emails with HQ access to /admin, comma-separated.
     "HQ_EMAILS": "hello@wheregraceabounds.com",
     "SITE_ENV": "production",
+    // Turnstile's site key for the RSVP form. Public: it's sent in the page.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGmS4tgXPzqlyTJg",
     // The site's address, for links in emails sent by the hourly job.
     "SITE_URL": "https://www.wheregraceabounds.com",
   },
@@ -54,7 +56,7 @@
         {
           "binding": "DB",
           "database_name": "wga-db-staging",
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_id": "5c75726f-8d83-45d5-9b1f-42071e8421c0",
           "migrations_dir": "migrations",
         },
       ],
@@ -62,11 +64,14 @@
         "EMAIL_FROM": "Where Grace Abounds (staging) <hello@wheregraceabounds.com>",
         "HQ_EMAILS": "hello@wheregraceabounds.com",
         "SITE_ENV": "staging",
-        // Fill in once staging is deployed (its workers.dev address).
-        "SITE_URL": "",
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAGmS4tgXPzqlyTJg",
+        // The staging Worker's address.
+        "SITE_URL": "https://wheregraceabounds-staging.desiregasagara.workers.dev",
       },
       // No daily rebuild: staging is rebuilt when it's deployed.
-      "triggers": { "crons": ["0 * * * *"] },
+      "triggers": {
+        "crons": ["0 * * * *"],
+      },
     },
   },
 }
