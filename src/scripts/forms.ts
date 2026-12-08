@@ -224,6 +224,16 @@ function initForm(form: HTMLFormElement) {
     const options: Options = {
       ...(form.dataset["source"] && { source: form.dataset["source"] }),
     };
+    // "Email us your details instead", filled in, so nobody is ever stuck.
+    const offerEmail = () => {
+      const fallback =
+        error?.querySelector<HTMLAnchorElement>("a[data-fallback]");
+      if (fallback) {
+        const to = fallback.dataset["fallback"] ?? "";
+        fallback.href = mailtoLink(to, buildSubmission(kind, data, options));
+      }
+      if (error) error.hidden = false;
+    };
     try {
       const reply = await submitForm(kind, data, options);
       if (reply && TRY_AGAIN.has(reply.outcome)) {
@@ -232,19 +242,16 @@ function initForm(form: HTMLFormElement) {
           retry.textContent = reply.text;
           retry.hidden = false;
         }
+        // The robot check may never pass for them (a blocked script, a
+        // misconfigured widget), so offer the email too.
+        if (reply.outcome === "check_failed") offerEmail();
         resetRobotCheck(form);
         return;
       }
       showDone(form, reply ?? undefined);
     } catch (err) {
       console.error(err);
-      const fallback =
-        error?.querySelector<HTMLAnchorElement>("a[data-fallback]");
-      if (fallback) {
-        const to = fallback.dataset["fallback"] ?? "";
-        fallback.href = mailtoLink(to, buildSubmission(kind, data, options));
-      }
-      if (error) error.hidden = false;
+      offerEmail();
       resetRobotCheck(form);
     } finally {
       if (button) {

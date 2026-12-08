@@ -28,6 +28,7 @@ if (!circle) Astro.response.status = 404;
 const wording = await loadRsvpWording();
 let result: RsvpResult | null = null;
 let problem: string | undefined;
+let offerEmail = false;
 let name = "";
 let email = "";
 
@@ -37,6 +38,7 @@ if (circle && Astro.request.method === "POST") {
   email = formText(form, "email");
   if (!(await isPerson(form, Astro.request))) {
     problem = wording.checkFailedText;
+    offerEmail = true;
   } else {
     const outcome = await requestPlace(placeDeps(Astro.locals), {
       name,
@@ -78,6 +80,7 @@ const intro = !circle
       <RsvpForm
         button={wording.formButton}
         problem={problem}
+        offerEmail={offerEmail}
         name={name}
         email={email}
       />

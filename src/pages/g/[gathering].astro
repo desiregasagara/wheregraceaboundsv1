@@ -38,6 +38,7 @@ const open =
 
 let result: RsvpResult | null = null;
 let problem: string | undefined;
+let offerEmail = false;
 let name = "";
 let email = "";
 
@@ -47,6 +48,7 @@ if (g && open && Astro.request.method === "POST") {
   email = formText(form, "email");
   if (!(await isPerson(form, Astro.request))) {
     problem = wording.checkFailedText;
+    offerEmail = true;
   } else {
     const outcome = await requestPlace(deps, {
       name,
@@ -91,6 +93,7 @@ const inviterName = inviter?.name.split(/\s+/)[0] ?? "";
           <RsvpForm
             button={wording.formButton}
             problem={problem}
+            offerEmail={offerEmail}
             name={name}
             email={email}
           />

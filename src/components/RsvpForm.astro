@@ -1,16 +1,33 @@
 ---
 // The form on share and friend links: name, email, and the robot check. It
 // posts to the page it's on.
+import { getEntry } from "astro:content";
 import Turnstile from "./Turnstile.astro";
 
 interface Props {
   button: string;
   /** Shown above the button if the last try had a problem. */
   problem?: string | undefined;
+  /**
+   * The robot check failed. It may never pass for them (a blocked script), so
+   * they're offered an email instead.
+   */
+  offerEmail?: boolean;
   name?: string;
   email?: string;
 }
-const { button, problem, name = "", email = "" } = Astro.props;
+const {
+  button,
+  problem,
+  offerEmail = false,
+  name = "",
+  email = "",
+} = Astro.props;
+const { contactEmail } = (await getEntry("site", "main"))!.data;
+const forms = (await getEntry("home", "main"))!.data.forms;
+const mailto = `mailto:${contactEmail}?subject=${encodeURIComponent(
+  "Pulling up a chair",
+)}&body=${encodeURIComponent(`Name: ${name}\nEmail: ${email}\nPage: ${Astro.url.pathname}`)}`;
 ---
 
 <form method="post" class="mt-8 grid gap-5">
@@ -45,6 +62,14 @@ const { button, problem, name = "", email = "" } = Astro.props;
   {problem && (
     <p role="alert" class="text-sm">
       {problem}
+      {offerEmail && (
+        <>
+          {" "}
+          <a href={mailto} class="font-medium underline underline-offset-2">
+            {forms.errorFallback}
+          </a>
+        </>
+      )}
     </p>
   )}
   <button type="submit" class="btn-primary">
