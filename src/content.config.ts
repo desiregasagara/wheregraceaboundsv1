@@ -77,7 +77,6 @@ const homeProjection = `...,
     url, "width": metadata.dimensions.width, "height": metadata.dimensions.height
   }},
   ${photoProjection("pillarsPhoto")},
-  host{..., ${photoProjection("photo")}},
   closing{..., ${photoProjection("photo")}}`;
 
 const photo = z.object({
@@ -131,7 +130,7 @@ const home = defineCollection({
       pausedMonths: z.array(z.enum(MONTHS)).nullish(),
       cancelledDates: z.array(z.iso.date()).nullish(),
     }),
-    header: z.object({ hostLink: text, button: text }),
+    header: z.object({ button: text }),
     hero: z.object({
       image: z.object({
         url: z.url(),
@@ -152,26 +151,6 @@ const home = defineCollection({
       heading: text,
       steps: z.array(z.object({ title: text, duration: text, text })).min(1),
     }),
-    host: z.object({
-      photo,
-      eyebrow: text,
-      heading: text,
-      headingEmphasis: text,
-      intro: text,
-      roles: z.array(z.object({ title: text, shortName: text, text })).min(1),
-      button: text,
-    }),
-    hostPanel: z.object({
-      eyebrow: text,
-      heading: text,
-      namePlaceholder: text,
-      emailPlaceholder: text,
-      phonePlaceholder: text,
-      roleQuestion: text,
-      button: text,
-      doneHeading: text,
-      doneText: text,
-    }),
     closing: z.object({ photo, heading: text, text, button: text }),
     forms: z.object({
       firstNamePlaceholder: text,
@@ -183,8 +162,6 @@ const home = defineCollection({
       signupConfirm: z.string().trim().nullish(),
       error: text,
       errorFallback: text,
-      privacyNote: text,
-      privacyLink: text,
     }),
   }),
 });
@@ -195,8 +172,6 @@ const welcome = defineCollection({
     heading: text,
     headingEmphasis: text,
     text,
-    hostPrompt: text,
-    hostButton: text,
     followLink: text,
   }),
 });

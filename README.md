@@ -223,15 +223,11 @@ wording they see is in Sanity (**Studio → RSVP wording**), with the standard
 wording in `src/lib/rsvp-wording.ts` used for any empty field.
 
 The same form posts to [Kit](https://kit.com) (`src/lib/kit.ts`) only if the
-person ticks "keep me posted". Hosting isn't offered on this form: it's for people
-who've already been to a gathering.
-
-| Kit form                 | Confirmation email (double opt-in)   | Used by                             | Fields sent                                               |
-| ------------------------ | ------------------------------------ | ----------------------------------- | --------------------------------------------------------- |
-| **Mailing list**         | On                                   | Sign-ups that tick "keep me posted" | email, `first_name`, `city`, `signup_source`              |
-| **Gatherings & hosting** | Off ("Auto-confirm new subscribers") | The hosting panel                   | email, `first_name`, `phone`, `city`, `form_type`, `role` |
-
-`form_type` is `Hosting interest` (the hosting panel; older entries may say `Open to hosting`, from a tick box the sign-up form no longer has). **Only send broadcasts to
+person ticks "keep me posted", to the **Mailing list** form, which sends a
+confirmation email first (double opt-in). The site no longer has a hosting form or
+hosting prompts: hosting is offered to people who've been to gatherings. Kit's
+**Gatherings & hosting** form keeps the hosting interest gathered before.
+**Only send broadcasts to
 subscribers of the Mailing list form**, using a segment of "subscribed via Mailing
 list". People in Gatherings & hosting, and people who only RSVP'd, haven't agreed
 to newsletters.

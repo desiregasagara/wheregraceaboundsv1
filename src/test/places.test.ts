@@ -100,9 +100,12 @@ describe("asking for a place from the homepage", () => {
       replyTo: "pair@example.com",
     });
     expect(sent[0]!.text).toContain(
-      "we'll email you the address two days before",
+      "The location stays a secret until two days before",
     );
     expect(sent[0]!.text).toMatch(/\/g\/cambridge-2026-12-11\?from=/);
+    expect(sent[0]!.text).toContain(
+      "Your hosts for the evening are Désiré & Yolanda",
+    );
   });
 
   it("waitlists once the room is full", async () => {
@@ -169,7 +172,7 @@ describe("asking for a place from the homepage", () => {
     await settle();
     expect(sent.map((e) => e.subject)).toEqual([
       "Your seat for Friday 11 December",
-      "The address for Friday's gathering",
+      "Where we're meeting on Friday",
     ]);
   });
 
@@ -310,10 +313,10 @@ describe("cancelling", () => {
       .map((e) => e.subject);
     expect(toWes).toEqual([
       "A chair is yours for Friday 11 December",
-      "The address for Friday's gathering",
+      "Where we're meeting on Friday",
     ]);
     expect(
       late.sent.find((e) => e.subject.startsWith("A chair"))!.text,
-    ).toContain("The address follows in a separate email shortly.");
+    ).toContain("The location follows in a separate email shortly.");
   });
 });

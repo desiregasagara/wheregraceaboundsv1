@@ -1,16 +1,14 @@
-// Browser behaviour for the homepage forms and the hosting side panel.
+// Browser behaviour for the homepage sign-up form ("Pull up a chair"). It asks
+// the site for a place at a gathering in the person's city (/api/rsvp,
+// src/lib/server/places.ts). If they tick "keep me posted", they're also sent
+// to Kit's mailing list.
 //
-// - The sign-up form ("Pull up a chair") asks the site for a place at a
-//   gathering in the person's city (/api/rsvp, src/lib/server/places.ts). If
-//   they tick "keep me posted", they're also sent to Kit's mailing list.
-// - The hosting form sends interest in hosting to Kit.
-//
-// Markup contract (see src/components/):
-// - <form data-form="signup|host"> inside a [data-form-wrap] element
-// - a [data-done] element in the wrap is shown on success; a [data-name-template]
-//   inside it gets the person's first name filled in, and for sign-ups
-//   [data-done-heading] and [data-done-text] get the site's reply, and
-//   [data-keep-posted-only] is shown only if they ticked "keep me posted"
+// Markup contract (see src/components/SignupForm.astro):
+// - <form data-form="signup"> inside a [data-form-wrap] element
+// - a [data-done] element in the wrap is shown on success; [data-done-heading]
+//   and [data-done-text] get the site's reply, a [data-name-template] gets the
+//   person's first name, and [data-keep-posted-only] is shown only if they
+//   ticked "keep me posted"
 // - a [data-retry] element inside the form shows "please try again" replies
 //   (the robot check, or details that look wrong)
 // - a [data-error] element inside the form is shown if sending fails; its
@@ -18,8 +16,6 @@
 //   can email them instead
 import { submitToKit, type KitFields, type KitForm } from "../lib/kit";
 import { scrollToElement } from "./scroll";
-
-type Kind = "signup" | "host";
 
 const field = (data: FormData, name: string) =>
   String(data.get(name) ?? "").trim();
@@ -34,78 +30,38 @@ export type RsvpReply = { outcome: string; heading: string; text: string };
 /** Replies that mean "please fix something and try again", not "it failed". */
 const TRY_AGAIN = new Set(["invalid", "check_failed"]);
 
-/** What to send to Kit for a form. Free of DOM details so it can be tested. */
-export function kitSubmission(
-  kind: Kind,
-  data: FormData,
-  options: Options = {},
-): KitSubmission {
-  return kitSubmissions(kind, data, options)[0]!;
-}
-
 /**
- * Everything to send to Kit for a form. A sign-up goes to Kit only if they
- * ticked "keep me posted" (the mailing list, which asks them to confirm).
+ * What to send to Kit for a sign-up: nothing, unless they ticked "keep me
+ * posted" (the mailing list, which asks them to confirm). Free of DOM details
+ * so it can be tested.
  */
 export function kitSubmissions(
-  kind: Kind,
   data: FormData,
   options: Options = {},
 ): KitSubmission[] {
-  if (kind === "signup") {
-    const person = {
-      email: field(data, "email"),
-      first_name: field(data, "first_name"),
-      city: field(data, "city"),
-    };
-    const kit: KitSubmission[] = [];
-    if (data.has("keepPosted")) {
-      kit.push({
-        form: "mailingList",
-        fields: { ...person, signup_source: options.source ?? "Website" },
-      });
-    }
-    return kit;
-  }
+  if (!data.has("keepPosted")) return [];
   return [
     {
-      form: "gatherings",
+      form: "mailingList",
       fields: {
         email: field(data, "email"),
-        first_name: field(data, "name"),
-        phone: field(data, "phone"),
-        form_type: "Hosting interest",
-        role: field(data, "role"),
+        first_name: field(data, "first_name"),
+        city: field(data, "city"),
+        signup_source: options.source ?? "Website",
       },
     },
   ];
 }
 
-/** The same submission written out for a person, used for the fallback email. */
-export function buildSubmission(
-  kind: Kind,
-  data: FormData,
-  options: Options = {},
-): Submission {
-  if (kind === "signup") {
-    return {
-      subject: "Pulling up a chair",
-      fields: {
-        Name: field(data, "first_name"),
-        Email: field(data, "email"),
-        City: field(data, "city"),
-        ...(data.has("keepPosted") && { "Keep me posted": "Yes" }),
-      },
-    };
-  }
-  const f: Record<string, string> = kitSubmission(kind, data, options).fields;
+/** The sign-up written out for a person, used for the fallback email. */
+export function buildSubmission(data: FormData): Submission {
   return {
-    subject: "Hosting interest",
+    subject: "Pulling up a chair",
     fields: {
-      Name: f["first_name"] ?? "",
-      Email: f["email"] ?? "",
-      ...(f["phone"] && { Phone: f["phone"] }),
-      Role: f["role"] ?? "",
+      Name: field(data, "first_name"),
+      Email: field(data, "email"),
+      City: field(data, "city"),
+      ...(data.has("keepPosted") && { "Keep me posted": "Yes" }),
     },
   };
 }
@@ -121,26 +77,21 @@ export async function submitRsvp(data: FormData): Promise<RsvpReply> {
 }
 
 /**
- * Sends one form. A sign-up asks the site for a place, then (if it worked)
- * tells Kit about any ticked boxes; a Kit failure doesn't undo the place.
- * Fails only if the main submission fails.
+ * Sends a sign-up: asks the site for a place, then (if it worked) tells Kit
+ * about "keep me posted"; a Kit failure doesn't undo the place. Fails only if
+ * the site can't be reached.
  */
 export async function submitForm(
-  kind: Kind,
   data: FormData,
   options: Options = {},
-): Promise<RsvpReply | void> {
-  if (kind === "signup") {
-    const reply = await submitRsvp(data);
-    if (!TRY_AGAIN.has(reply.outcome)) {
-      for (const { form, fields } of kitSubmissions(kind, data, options)) {
-        await submitToKit(form, fields).catch(console.error);
-      }
+): Promise<RsvpReply> {
+  const reply = await submitRsvp(data);
+  if (!TRY_AGAIN.has(reply.outcome)) {
+    for (const { form, fields } of kitSubmissions(data, options)) {
+      await submitToKit(form, fields).catch(console.error);
     }
-    return reply;
   }
-  const [main] = kitSubmissions(kind, data, options);
-  if (main) await submitToKit(main.form, main.fields);
+  return reply;
 }
 
 /** A mailto: link that opens the visitor's email app with their details filled in. */
@@ -194,7 +145,6 @@ function resetRobotCheck(form: HTMLFormElement) {
 }
 
 function initForm(form: HTMLFormElement) {
-  const kind = form.dataset["form"] as Kind;
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const error = form.querySelector<HTMLElement>("[data-error]");
   const retry = form.querySelector<HTMLElement>("[data-retry]");
@@ -222,13 +172,13 @@ function initForm(form: HTMLFormElement) {
         error?.querySelector<HTMLAnchorElement>("a[data-fallback]");
       if (fallback) {
         const to = fallback.dataset["fallback"] ?? "";
-        fallback.href = mailtoLink(to, buildSubmission(kind, data, options));
+        fallback.href = mailtoLink(to, buildSubmission(data));
       }
       if (error) error.hidden = false;
     };
     try {
-      const reply = await submitForm(kind, data, options);
-      if (reply && TRY_AGAIN.has(reply.outcome)) {
+      const reply = await submitForm(data, options);
+      if (TRY_AGAIN.has(reply.outcome)) {
         // Their details or the robot check need another go: say which.
         if (retry) {
           retry.textContent = reply.text;
@@ -240,7 +190,7 @@ function initForm(form: HTMLFormElement) {
         resetRobotCheck(form);
         return;
       }
-      showDone(form, reply ?? undefined);
+      showDone(form, reply);
     } catch (err) {
       console.error(err);
       offerEmail();
@@ -251,21 +201,6 @@ function initForm(form: HTMLFormElement) {
         button.textContent = label;
       }
     }
-  });
-}
-
-function initHostPanel() {
-  const panel = document.querySelector<HTMLDialogElement>("[data-host-panel]");
-  if (!panel) return;
-  for (const opener of document.querySelectorAll("[data-open-host]")) {
-    opener.addEventListener("click", () => panel.showModal());
-  }
-  panel
-    .querySelector("[data-close]")
-    ?.addEventListener("click", () => panel.close());
-  // A click on the dimmed backdrop lands on the <dialog> element itself.
-  panel.addEventListener("click", (event) => {
-    if (event.target === panel) panel.close();
   });
 }
 
@@ -292,6 +227,5 @@ export function init() {
   document
     .querySelectorAll<HTMLFormElement>("form[data-form]")
     .forEach(initForm);
-  initHostPanel();
   initSignupLinks();
 }

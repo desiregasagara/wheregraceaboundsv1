@@ -9,7 +9,6 @@ export type AddressEmailData = {
   timeZone: string;
   address: string;
   arrivalNotes: string | null;
-  hostName: string | null;
   pairNames: string;
   pairPhone: string | null;
   cancelUrl: string;
@@ -47,9 +46,9 @@ export function seatedEmail(d: PlaceEmailData) {
     text: [
       `Hi ${firstName(d.name)},`,
       "",
-      `There's a chair for you at ${d.circleName} on ${when}. ${d.pairNames} are looking forward to meeting you.`,
+      `There's a chair for you at ${d.circleName} on ${when}. Your hosts for the evening are ${d.pairNames}, and they're looking forward to meeting you.`,
       "",
-      "The gathering is in someone's home, so we'll email you the address two days before.",
+      "The location stays a secret until two days before, when we'll email it to you.",
       "",
       "Bringing a friend? They can have their own seat with this link:",
       d.friendUrl,
@@ -86,7 +85,7 @@ export function pendingEmail(d: PlaceEmailData) {
     text: [
       `Hi ${firstName(d.name)},`,
       "",
-      `Thank you for asking to join ${d.circleName} on ${when}. It meets in a home, so ${d.pairNames} like to say yes to each new face themselves. We'll email you as soon as they have.`,
+      `Thank you for asking to join ${d.circleName} on ${when}. ${d.pairNames}, your hosts for the evening, like to welcome each new guest themselves. We'll email you as soon as they have.`,
       "",
       "Changed your mind? You can withdraw here:",
       d.cancelUrl,
@@ -105,9 +104,11 @@ export function promotedEmail(d: PlaceEmailData & { addressFollows: boolean }) {
       "",
       `Good news: there's now a chair for you at ${d.circleName} on ${when}.`,
       "",
+      `Your hosts for the evening are ${d.pairNames}.`,
+      "",
       d.addressFollows
-        ? "The address follows in a separate email shortly."
-        : "The gathering is in someone's home, so we'll email you the address two days before.",
+        ? "The location follows in a separate email shortly."
+        : "The location stays a secret until two days before, when we'll email it to you.",
       "",
       "Can't come after all? Let us know, so someone else can have your chair:",
       d.cancelUrl,
@@ -179,7 +180,7 @@ export function pairApprovalEmail(d: {
   };
 }
 
-/** The email 48 hours before a gathering, with the address. */
+/** The email two days before a gathering, with its secret location. */
 export function addressEmail(data: AddressEmailData) {
   const when = describeLocal(data.startsAt, data.timeZone);
   const weekday = when.split(" ")[0];
@@ -191,13 +192,11 @@ export function addressEmail(data: AddressEmailData) {
     data.address.trim(),
     ...(data.arrivalNotes ? ["", data.arrivalNotes.trim()] : []),
     "",
-    data.hostName
-      ? `${data.hostName} is hosting, with ${data.pairNames}.`
-      : `Your hosts are ${data.pairNames}.`,
+    `Your hosts for the evening are ${data.pairNames}.`,
     ...(data.pairPhone
       ? [`If you need anything on the night, call or text ${data.pairPhone}.`]
       : []),
-    "Please keep the address to yourself: it's someone's home.",
+    "Please keep the location to yourself.",
     "",
     "Can't come any more? Let us know, so someone else can have your chair:",
     data.cancelUrl,
@@ -211,7 +210,7 @@ export function addressEmail(data: AddressEmailData) {
     `Something worrying you? Email ${data.concernEmail}.`,
   ];
   return {
-    subject: `The address for ${weekday}'s gathering`,
+    subject: `Where we're meeting on ${weekday}`,
     text: lines.join("\n"),
   };
 }

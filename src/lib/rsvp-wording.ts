@@ -15,13 +15,13 @@ export const RSVP_WORDING = {
   // are already on the page, and the email has the details.
   seatedHeading: "There's a chair for you, {name}.",
   seatedText:
-    "See you on {date}. It's in someone's home, so we'll email you the address two days before.",
+    "See you on {date}. The location stays a secret until two days before, when we'll email it to you.",
   waitlistedHeading: "You're on the waitlist, {name}.",
   waitlistedText:
     "{date} is full. If a chair opens up, it's yours, and we'll email you straight away.",
   pendingHeading: "Thank you, {name}.",
   pendingText:
-    "{pairNames} like to welcome each new guest themselves. They'll confirm your place for {date}, and we'll email you when they have.",
+    "{pairNames}, your hosts for the evening, like to welcome each new guest themselves. They'll confirm your place for {date}, and we'll email you when they have.",
   interestHeading: "Thank you, {name}.",
   interestText:
     "There's no gathering in {city} yet. We'll email you when there's a seat near you.",

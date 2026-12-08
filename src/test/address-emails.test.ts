@@ -127,19 +127,22 @@ describe("the 48-hour address email", () => {
     expect(sent.at(-1)!.email.to).toBe("lou@example.com");
   });
 
-  it("says where, when, who to call, and how to cancel or bring a friend", async () => {
+  it("says where, when, who's hosting, who to call, and how to cancel or bring a friend", async () => {
     const place = await guest("Priya Shah");
     const { sent, send } = fakeSender();
     await run(send, IN_WINDOW);
     const { email, key } = sent[0]!;
 
-    expect(email.subject).toBe("The address for Friday's gathering");
+    expect(email.subject).toBe("Where we're meeting on Friday");
     expect(email.replyTo).toBe("sam@example.com"); // the Pair, not the apprentice
     expect(email.text).toContain("Hi Priya,");
     expect(email.text).toContain("Friday 11 December, 7pm");
     expect(email.text).toContain("1 Example Street, Cambridge CB1 1AA");
     expect(email.text).toContain("Ring the top bell.");
-    expect(email.text).toContain("Hannah is hosting, with Sam & Hannah.");
+    expect(email.text).toContain(
+      "Your hosts for the evening are Sam & Hannah.",
+    );
+    expect(email.text).not.toMatch(/home/i);
     expect(email.text).toContain("call or text 07700 900123");
     expect(key).toBe(
       `address-${place.outcome === "seated" ? place.rsvpId : 0}-1`,

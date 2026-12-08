@@ -8,7 +8,6 @@ const groups = [
   { name: "gathering", title: "Gathering dates" },
   { name: "pillars", title: "Three columns" },
   { name: "evening", title: "The evening" },
-  { name: "host", title: "Hosting" },
   { name: "closing", title: "Closing invitation" },
   { name: "forms", title: "Form messages" },
   { name: "header", title: "Menu" },
@@ -203,42 +202,6 @@ export const homePage = defineType({
       ),
     ]),
 
-    section("host", "Hosting section", "host", [
-      photo("photo", "Photo", "Shown beside the introduction."),
-      line("eyebrow", "Small heading"),
-      line("heading", "Heading"),
-      line("headingEmphasis", "Heading (green italic part)"),
-      paragraph("intro", "Introduction"),
-      list("roles", "Roles", "role", [
-        line("title", "Title", "e.g. The Host"),
-        line(
-          "shortName",
-          "Short name",
-          "Used on the role buttons in the sign-up panel, e.g. Host.",
-        ),
-        paragraph("text", "Text"),
-      ]),
-      line("button", "Button"),
-    ]),
-
-    section(
-      "hostPanel",
-      "Hosting sign-up panel",
-      "host",
-      [
-        line("eyebrow", "Small heading"),
-        line("heading", "Heading"),
-        line("namePlaceholder", "Name box hint"),
-        line("emailPlaceholder", "Email box hint"),
-        line("phonePlaceholder", "Phone box hint"),
-        line("roleQuestion", "Role question"),
-        line("button", "Button"),
-        line("doneHeading", "Thank-you heading"),
-        paragraph("doneText", "Thank-you text"),
-      ],
-      "The side panel that opens from the hosting button.",
-    ),
-
     section(
       "closing",
       "Closing invitation",
@@ -284,14 +247,11 @@ export const homePage = defineType({
           "Error message link",
           "Opens the visitor's email app with their details filled in.",
         ),
-        line("privacyNote", "Note under the hosting form"),
-        line("privacyLink", "Privacy policy link text"),
       ],
       "Messages shared by the forms on the page.",
     ),
 
     section("header", "Menu", "header", [
-      line("hostLink", "Link to hosting"),
       line("button", "Button", "Takes people to the sign-up form."),
     ]),
 

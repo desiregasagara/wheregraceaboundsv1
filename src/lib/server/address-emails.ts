@@ -43,7 +43,6 @@ type Due = {
   startsAt: string;
   timeZone: string;
   circleName: string;
-  hostName: string | null;
   address: string | null;
   arrivalNotes: string | null;
   pairNames: string;
@@ -60,7 +59,6 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
               p.id AS personId, p.name, p.email,
               g.id AS gatheringId, g.starts_at AS startsAt,
               c.timezone AS timeZone, c.name AS circleName,
-              COALESCE(g.host_name, c.host_name) AS hostName,
               COALESCE(g.address, c.home_address) AS address,
               COALESCE(g.arrival_notes, c.arrival_notes) AS arrivalNotes,
               c.pair_names AS pairNames, c.pair_phone AS pairPhone,
