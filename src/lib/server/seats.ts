@@ -255,26 +255,14 @@ export type CancelResult =
   /** Unknown link, or already cancelled. */
   | { cancelled: false };
 
-/** Cancels the place a signed cancel link names, and passes the chair on. */
-export async function cancelByToken(
+/** Cancels a place (if it isn't already), and passes the chair on. */
+async function cancelPlaceRow(
   db: D1Database,
-  secret: string,
-  token: string,
-  now: Date = new Date(),
+  place: { id: number; gatheringId: string; status: PlaceStatus },
+  now: Date,
 ): Promise<CancelResult> {
-  const link = await readCancelToken(secret, token);
-  if (!link) return { cancelled: false };
-  const at = dbTime(now);
-  const place = await db
-    .prepare(
-      `SELECT id, gathering_id AS gatheringId, status FROM rsvps
-        WHERE id = ? AND link_version = ? AND status != 'cancelled'`,
-    )
-    .bind(link.rsvpId, link.linkVersion)
-    .first<{ id: number; gatheringId: string; status: PlaceStatus }>();
-  if (!place) return { cancelled: false };
-
   // Only if it's still in the state just read, so pressing twice does nothing.
+  const at = dbTime(now);
   const changed = await db
     .prepare(
       `UPDATE rsvps SET status = 'cancelled', cancelled_at = ?1, updated_at = ?1
@@ -294,6 +282,46 @@ export async function cancelByToken(
     gatheringId: place.gatheringId,
     promotedRsvpId,
   };
+}
+
+/** Cancels the place a signed cancel link names, and passes the chair on. */
+export async function cancelByToken(
+  db: D1Database,
+  secret: string,
+  token: string,
+  now: Date = new Date(),
+): Promise<CancelResult> {
+  const link = await readCancelToken(secret, token);
+  if (!link) return { cancelled: false };
+  const place = await db
+    .prepare(
+      `SELECT id, gathering_id AS gatheringId, status FROM rsvps
+        WHERE id = ? AND link_version = ? AND status != 'cancelled'`,
+    )
+    .bind(link.rsvpId, link.linkVersion)
+    .first<{ id: number; gatheringId: string; status: PlaceStatus }>();
+  return place ? cancelPlaceRow(db, place, now) : { cancelled: false };
+}
+
+/**
+ * The Pair cancels a guest's place (they've said they can't come), and the
+ * chair is passed on. Only for a place at one of that Circle's gatherings.
+ */
+export async function cancelForCircle(
+  db: D1Database,
+  rsvpId: number,
+  circleId: string,
+  now: Date = new Date(),
+): Promise<CancelResult> {
+  const place = await db
+    .prepare(
+      `SELECT r.id, r.gathering_id AS gatheringId, r.status FROM rsvps r
+         JOIN gatherings g ON g.id = r.gathering_id
+        WHERE r.id = ? AND g.circle_id = ? AND r.status != 'cancelled'`,
+    )
+    .bind(rsvpId, circleId)
+    .first<{ id: number; gatheringId: string; status: PlaceStatus }>();
+  return place ? cancelPlaceRow(db, place, now) : { cancelled: false };
 }
 
 /**

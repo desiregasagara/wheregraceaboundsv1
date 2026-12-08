@@ -74,3 +74,13 @@ export function describeLocal(utc: string, timeZone: string): string {
   const ampm = (parts["dayPeriod"] ?? "").toLowerCase().replace(/\./g, "");
   return `${parts["weekday"]} ${parts["day"]} ${parts["month"]}, ${parts["hour"]}${minutes}${ampm}`;
 }
+
+/** A UTC database time's local clock time, e.g. "19:00", for form fields. */
+export function localTime(utc: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(utc));
+}

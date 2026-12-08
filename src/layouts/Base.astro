@@ -59,6 +59,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
     )}
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <slot name="head" />
     <Font cssVariable="--font-cormorant" preload />
     <Font cssVariable="--font-great-vibes" />
     <Font cssVariable="--font-jakarta" preload />

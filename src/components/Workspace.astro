@@ -1,0 +1,46 @@
+---
+// The layout for the Pair workspace: made for a phone, with a home-screen
+// icon (public/circle.webmanifest), the Circle's name and a way back.
+import Base from "../layouts/Base.astro";
+
+interface Props {
+  title: string;
+  /** Where the back link goes, and what it says. */
+  back?: { href: string; label: string };
+  /** A short confirmation after an action, e.g. "Saved." */
+  message?: string | null | undefined;
+}
+const { title, back, message } = Astro.props;
+---
+
+<Base title={`${title} — Where Grace Abounds`} indexable={false}>
+  <Fragment slot="head">
+    <link rel="manifest" href="/circle.webmanifest" />
+    <meta name="theme-color" content="#006C43" />
+  </Fragment>
+  <div class="mx-auto min-h-screen max-w-xl px-4 pb-16 pt-6">
+    <nav class="flex items-center justify-between text-sm">
+      {back ? (
+        <a href={back.href} class="underline underline-offset-2">
+          ← {back.label}
+        </a>
+      ) : (
+        <span class="eyebrow text-primary">Your Circle</span>
+      )}
+      <form method="post" action="/sign-out">
+        <button type="submit" class="underline underline-offset-2">
+          Sign out
+        </button>
+      </form>
+    </nav>
+    {message && (
+      <p
+        role="status"
+        class="mt-4 rounded-lg bg-primary px-4 py-3 text-sm text-primary-foreground"
+      >
+        {message}
+      </p>
+    )}
+    <slot />
+  </div>
+</Base>

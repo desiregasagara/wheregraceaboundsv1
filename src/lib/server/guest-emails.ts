@@ -214,3 +214,105 @@ export function addressEmail(data: AddressEmailData) {
     text: lines.join("\n"),
   };
 }
+
+/** When the Pair says "not this time" to a first-timer. */
+export function declinedEmail(d: {
+  name: string;
+  startsAt: string;
+  timeZone: string;
+  circleName: string;
+  siteUrl: string;
+  concernEmail: string;
+}) {
+  const when = describeLocal(d.startsAt, d.timeZone);
+  return {
+    subject: `About ${when.split(",")[0]}`,
+    text: [
+      `Hi ${firstName(d.name)},`,
+      "",
+      `Thank you for wanting to join ${d.circleName} on ${when}. There isn't a place this time, but we'd love to see you at a future gathering. You can sign up again at ${d.siteUrl}.`,
+      ...signOff(d.concernEmail),
+    ].join("\n"),
+  };
+}
+
+/** When the Pair moves a gathering to another date or time. */
+export function movedEmail(d: PlaceEmailData & { oldStartsAt: string }) {
+  const when = describeLocal(d.startsAt, d.timeZone);
+  const was = describeLocal(d.oldStartsAt, d.timeZone);
+  return {
+    subject: `${d.circleName} has moved to ${when.split(",")[0]}`,
+    text: [
+      `Hi ${firstName(d.name)},`,
+      "",
+      `${d.circleName}'s gathering has moved from ${was} to ${when}. Your place is kept.`,
+      "",
+      "Can't make the new time? Let us know, so someone else can have your chair:",
+      d.cancelUrl,
+      ...signOff(d.concernEmail),
+    ].join("\n"),
+  };
+}
+
+/** When the Pair skips a date that people had signed up for. */
+export function skippedEmail(d: {
+  name: string;
+  startsAt: string;
+  timeZone: string;
+  circleName: string;
+  siteUrl: string;
+  concernEmail: string;
+}) {
+  const when = describeLocal(d.startsAt, d.timeZone);
+  return {
+    subject: `${d.circleName} isn't meeting on ${when.split(",")[0]}`,
+    text: [
+      `Hi ${firstName(d.name)},`,
+      "",
+      `We're sorry: ${d.circleName}'s gathering on ${when} isn't going ahead. We'd love to see you at the next one, which you can sign up for at ${d.siteUrl}.`,
+      ...signOff(d.concernEmail),
+    ].join("\n"),
+  };
+}
+
+export type DigestGuest = {
+  name: string;
+  /** "first time", "returning" or "regular" */
+  badge: string;
+  broughtBy: string | null;
+};
+
+/** To the Pair, two days before: who's coming. */
+export function pairDigestEmail(d: {
+  circleName: string;
+  startsAt: string;
+  timeZone: string;
+  guests: DigestGuest[];
+  waitlist: number;
+  pending: number;
+  rosterUrl: string;
+}) {
+  const when = describeLocal(d.startsAt, d.timeZone);
+  const lines = d.guests.map(
+    (g) =>
+      `- ${g.name} (${g.badge}${g.broughtBy ? `, brought by ${g.broughtBy}` : ""})`,
+  );
+  const firstTimers = d.guests.filter((g) => g.badge === "first time").length;
+  return {
+    subject: `${d.guests.length} coming to ${d.circleName} on ${when.split(",")[0]}`,
+    text: [
+      `${d.guests.length} ${d.guests.length === 1 ? "person is" : "people are"} coming on ${when}${firstTimers ? `, ${firstTimers} for the first time` : ""}. They've just been sent the location.`,
+      "",
+      ...(lines.length ? lines : ["Nobody yet."]),
+      ...(d.waitlist ? ["", `${d.waitlist} on the waitlist.`] : []),
+      ...(d.pending
+        ? [
+            "",
+            `${d.pending} waiting for your yes. They won't get the location until you approve them.`,
+          ]
+        : []),
+      "",
+      `Your roster: ${d.rosterUrl}`,
+    ].join("\n"),
+  };
+}

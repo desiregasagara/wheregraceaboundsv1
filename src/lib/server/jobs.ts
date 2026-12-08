@@ -1,8 +1,8 @@
 // The scheduled jobs, run by the Worker's crons (src/worker.ts).
 //
 // Hourly, in order: open dates from each Circle's rhythm, close gatherings that
-// have started, send the 48-hour address emails, complete finished gatherings,
-// clear expired sign-ins. Each step only does what's due and not yet done, so an
+// have started, send the 48-hour address emails and the Pairs' "who's coming"
+// emails, complete finished gatherings, clear expired sign-ins. Each step only does what's due and not yet done, so an
 // hour that fails is caught up by the next, and one step failing doesn't stop
 // the others.
 //
@@ -22,6 +22,7 @@ import {
   openRhythmDates,
 } from "./gathering-jobs";
 import { linkSecret } from "./links";
+import { sendPairDigests } from "./pair-digest";
 
 const ALERT_EVERY_HOURS = 6;
 const HOURLY_STALE_AFTER_HOURS = 3;
@@ -97,6 +98,16 @@ export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
           send: (email: Email, key: string) => sendEmail(email, settings, key),
           // Resend allows a few emails a second.
           pause: () => new Promise((resolve) => setTimeout(resolve, 600)),
+        }),
+    },
+    {
+      name: "pair-digests",
+      run: () =>
+        sendPairDigests({
+          db,
+          now,
+          siteUrl: env.SITE_URL.replace(/\/$/, ""),
+          send: (email: Email, key: string) => sendEmail(email, settings, key),
         }),
     },
     { name: "complete-finished", run: () => completeFinished(db, now) },

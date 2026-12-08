@@ -112,7 +112,7 @@ needing attention.
 | 6.2 | Circles: people, attendance, past sheets   | BUILD | Built on `rsvp-portal`                      |
 | 6.3 | Circles: guests and invitations            | BUILD | Built; to try on staging                    |
 | 6.4 | Circles: hourly jobs                       | BUILD | Built, except the Pair's email (with 6.5)   |
-| 6.5 | Circles: Pair workspace                    | BUILD | Not started                                 |
+| 6.5 | Circles: Pair workspace                    | BUILD | Part 1 built; part 2 (growing) next         |
 | 6.6 | Circles: HQ and movement health            | BUILD | Not started                                 |
 | 6.7 | Circles: privacy, safeguarding, guides     | BUILD | Not started                                 |
 | 6.8 | Circles: safety nets (CI, updates, alerts) | BUILD | Built; GitHub and Cloudflare settings to do |
@@ -826,17 +826,20 @@ emails HQ. **Built** (`src/lib/server/jobs.ts`, `address-emails.ts`,
 `gathering-jobs.ts`), except the Pair's email two days before, which comes with
 the workspace it links to (6.5).
 
-### 6.5 Pair workspace · `BUILD`
+### 6.5 Pair workspace · `BUILD` · part 1 built
 
-`/circle`, made for a phone, with a home-screen icon: the next gathering and
-who's coming (first-time / returning / regular badges, who brought them); "Seat a
-guest" (with the over-capacity warning); approve first-timers; record who came;
-skip or change a date; the Circle's rhythm and usual home; resting switch; share
-link and QR code. **Growing:** "Regulars who might be ready", mark apprentices,
-commission a Pair, the coaching view of Circles they started, a prompt when the
-room has been full three times, and the materials for their stage from Sanity
-(night-of run sheet, host checklist, apprentice and commissioning guides; see
-Phase 4). **Done when:** a Cambridge Pair runs a staging gathering from a phone.
+**Built (running a gathering):** `/circle`, made for a phone, with a home-screen
+icon: overview (newcomers to approve, recording who came, dates coming up, share
+link with a QR code); a gathering's page (badges, who brought whom, approve or
+decline, remove, waitlist, "Seat a guest" with the over-capacity warning, who
+came, walk-ins, change or skip the date); settings (names, phone, rhythm, usual
+location, chairs, approve first-timers, resting); the Pair's email two days
+before. **Part 2 (growing):** "Regulars who might be ready", marking apprentices,
+commissioning a Pair, the coaching view of Circles they started, a prompt when the
+room has been full three times, inviting regulars to host, and the materials for
+their stage from Sanity (night-of run sheet, host checklist, apprentice and
+commissioning guides; see Phase 4). **Done when:** a Cambridge Pair runs a staging
+gathering from a phone.
 
 ### 6.6 HQ and movement health · `BUILD`
 
@@ -970,6 +973,8 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-12-08 | Someone with a place at an upcoming gathering in their city is told "already on the list", not seated again at a later date                                                                   | Found testing: a full room otherwise gave a second place                                                                              |
 | 2026-12-08 | No hosting prompts on the public site (the "Open your home" section, its panel, the header link, the welcome page button and the sign-up tick box are gone)                                   | Hosting is for people who've been to gatherings: it's offered to regulars in the Pair workspace (6.5)                                 |
 | 2026-12-08 | Guests are told about a secret location, never "someone's home"; the Circle's Pair are named as the hosts of the evening                                                                      | Gatherings aren't always in a home, and the secret adds to the allure                                                                 |
+| 2026-12-08 | QR codes for share links with `uqr` (MIT, no dependencies, from the unjs project)                                                                                                             | Pairs print cards with their share link; drawing QR codes by hand isn't worth maintaining                                             |
+| 2026-12-08 | When a gathering's location changes, anyone who already had it is sent the new one; a moved date emails everyone signed up                                                                    | Nothing for Pairs to remember                                                                                                         |
 
 ## Open questions
 

@@ -1,0 +1,206 @@
+---
+// A Circle's settings: names, phone, the rhythm that opens dates by itself,
+// the usual location, chairs, approving first-timers, and resting.
+import { env } from "cloudflare:workers";
+import Workspace from "../../../components/Workspace.astro";
+import { WEEKDAYS, WEEKS } from "../../../lib/schedule";
+import { circleForViewer } from "../../../lib/server/circle-access";
+import { formText } from "../../../lib/server/requests";
+import { saveSettings } from "../../../lib/server/workspace";
+import { workspaceMessage } from "../../../lib/workspace-messages";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+let circle = await circleForViewer(env.DB, viewer, Astro.params["slug"] ?? "");
+if (!circle) return new Response("Not found", { status: 404 });
+const here = `/circle/${circle.slug}/settings`;
+let problem: string | null = null;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const result = await saveSettings(
+    env.DB,
+    circle,
+    {
+      name: formText(form, "name"),
+      pairNames: formText(form, "pairNames"),
+      pairPhone: formText(form, "pairPhone"),
+      rhythmWeek: formText(form, "rhythmWeek"),
+      rhythmWeekday: formText(form, "rhythmWeekday"),
+      rhythmTime: formText(form, "rhythmTime"),
+      homeAddress: formText(form, "homeAddress"),
+      arrivalNotes: formText(form, "arrivalNotes"),
+      capacity: formText(form, "capacity"),
+      approveFirstTimers: form.has("approveFirstTimers"),
+      resting: form.has("resting"),
+    },
+    viewer.email,
+  );
+  if (result.ok) return Astro.redirect(`${here}?m=saved`, 303);
+  problem = result.problem;
+  circle = (await circleForViewer(env.DB, viewer, circle.slug))!;
+}
+const c = circle;
+---
+
+<Workspace
+  title={`${c.name} settings`}
+  back={{ href: `/circle/${c.slug}`, label: c.name }}
+  message={workspaceMessage(Astro.url)}
+>
+  <h1 class="mt-8 text-3xl">Settings</h1>
+  {problem && (
+    <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
+      {problem}
+    </p>
+  )}
+
+  <form method="post" class="mt-6 grid gap-8">
+    <fieldset class="grid gap-4">
+      <legend class="text-xl">Your Circle</legend>
+      <label class="text-sm">
+        Name
+        <input required name="name" value={c.name} class="field" />
+      </label>
+      <label class="text-sm">
+        Your names, as guests see them
+        <input
+          required
+          name="pairNames"
+          value={c.pairNames}
+          class="field"
+          placeholder="e.g. Des & Yolanda"
+        />
+        <span class="text-xs text-muted-foreground">
+          Emails call you the hosts of the evening.
+        </span>
+      </label>
+      <label class="text-sm">
+        Phone for the night
+        <input
+          type="tel"
+          name="pairPhone"
+          value={c.pairPhone ?? ""}
+          class="field"
+        />
+        <span class="text-xs text-muted-foreground">
+          Shared with guests with the location, two days before.
+        </span>
+      </label>
+    </fieldset>
+
+    <fieldset class="grid gap-4">
+      <legend class="text-xl">When you meet</legend>
+      <div class="grid grid-cols-3 gap-3">
+        <label class="text-sm">
+          Week
+          <select name="rhythmWeek" class="field">
+            <option value="" selected={!c.rhythmWeek}>
+              No rhythm
+            </option>
+            {WEEKS.map((w) => (
+              <option value={w} selected={c.rhythmWeek === w}>
+                {w}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="text-sm">
+          Day
+          <select name="rhythmWeekday" class="field">
+            {WEEKDAYS.map((d) => (
+              <option value={d} selected={(c.rhythmWeekday ?? "Friday") === d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="text-sm">
+          Time
+          <input
+            type="time"
+            name="rhythmTime"
+            value={c.rhythmTime ?? "19:00"}
+            class="field"
+          />
+        </label>
+      </div>
+      <p class="text-xs text-muted-foreground">
+        Dates open by themselves about six weeks ahead, e.g. the second Friday
+        of each month. Skip or change any one of them from its page.
+      </p>
+      <label class="text-sm">
+        Chairs
+        <input
+          required
+          type="number"
+          min="1"
+          max="200"
+          name="capacity"
+          value={c.capacity}
+          class="field"
+        />
+        <span class="text-xs text-muted-foreground">
+          For dates that open from now on.
+        </span>
+      </label>
+    </fieldset>
+
+    <fieldset class="grid gap-4">
+      <legend class="text-xl">Where you meet</legend>
+      <label class="text-sm">
+        The usual location
+        <textarea
+          name="homeAddress"
+          rows="3"
+          class="field"
+        >{c.homeAddress ?? ""}</textarea>
+        <span class="text-xs text-muted-foreground">
+          Secret: only seated guests get it, by email, two days before. Removed
+          if your Circle rests.
+        </span>
+      </label>
+      <label class="text-sm">
+        Arrival notes
+        <textarea
+          name="arrivalNotes"
+          rows="2"
+          class="field"
+          placeholder="e.g. ring the top bell"
+        >{c.arrivalNotes ?? ""}</textarea>
+      </label>
+    </fieldset>
+
+    <fieldset class="grid gap-4">
+      <legend class="text-xl">Welcoming people</legend>
+      <label class="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          name="approveFirstTimers"
+          checked={c.approveFirstTimers === 1}
+          class="mt-1 accent-primary"
+        />
+        <span>
+          Say yes to newcomers from the website myself, before they get the
+          location. People you invite, and people who've come before, aren't
+          held.
+        </span>
+      </label>
+      <label class="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          name="resting"
+          checked={c.status === "resting"}
+          class="mt-1 accent-primary"
+        />
+        <span>
+          We're resting for a season. No new dates open, and the usual location
+          is removed.
+        </span>
+      </label>
+    </fieldset>
+
+    <button class="btn-primary">Save</button>
+  </form>
+</Workspace>

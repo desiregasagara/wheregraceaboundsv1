@@ -59,6 +59,9 @@ export function rsvpResult(
             ? wording.invalidLinkText
             : wording.checkDetailsText,
       };
+    case "full":
+      // Only the Pair's workspace sees this, with its own warning.
+      return { outcome: "full", heading: "", text: "" };
     case "check_failed":
       return {
         outcome: "check_failed",

@@ -204,6 +204,25 @@ nobody is added twice; give two people with the same name an email each. At the
 end it lists the regulars: people who came to at least 3 of the Circle's last 6
 gatherings (the rule is the `attendance` view in `migrations/0001_initial.sql`).
 
+## The Pair workspace (`/circle`)
+
+Where each Circle's Pair runs their gatherings, made for a phone (it can be added
+to the home screen, `public/circle.webmanifest`). After signing in, a Pair sees
+their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
+
+- **Overview:** what needs them (newcomers to approve, who came last time), the
+  dates coming up, and the Circle's share link with a QR code for printed cards.
+- **A gathering:** who's coming, with _first time_, _returning_ and _regular_
+  badges and who brought them; approve or decline newcomers; remove someone who
+  can't come (the chair passes on); the waitlist; **Seat a guest**, with a warning
+  before adding a chair past capacity; recording who came, and adding anyone who
+  came but wasn't on the list; changing or skipping the date (guests are told).
+- **Settings:** names and phone, the rhythm that opens dates by itself, the usual
+  (secret) location and arrival notes, chairs, approving newcomers, and resting.
+
+Two days before each gathering the Pair is emailed who's coming
+(`src/lib/server/pair-digest.ts`). Every change is recorded in `audit_log`.
+
 ## Signing in (Pairs and HQ)
 
 Pairs (`/circle`) and HQ (`/admin`) sign in with a link sent to their email; there

@@ -53,7 +53,9 @@ export type Deps = {
 export type Via =
   | { kind: "city"; city: string }
   | { kind: "circle"; slug: string }
-  | { kind: "friend"; gatheringId: string; token: string };
+  | { kind: "friend"; gatheringId: string; token: string }
+  /** The Pair seats someone they invited ("Seat a guest"). */
+  | { kind: "pair"; gatheringId: string; pastCapacity?: boolean };
 
 export type PlaceRequest = {
   name: string;
@@ -82,9 +84,11 @@ export type PlaceOutcome =
   | { outcome: "interest"; city: string }
   /** The gathering isn't taking sign-ups (or the link is for one that's over). */
   | { outcome: "closed" }
+  /** The Pair tried to seat someone in a full room: they're asked first. */
+  | { outcome: "full"; seated: number; capacity: number }
   | { outcome: "invalid"; problem: "name" | "email" | "city" | "link" };
 
-type Details = GatheringSummary & {
+export type Details = GatheringSummary & {
   timeZone: string;
   pairEmails: string[];
 };
@@ -135,7 +139,7 @@ const summary = ({
 });
 
 /** Sends an email and records it; a failure is logged, never thrown. */
-async function deliver(
+export async function deliver(
   deps: Deps,
   kind: string,
   email: Email,
@@ -165,7 +169,7 @@ async function deliver(
 }
 
 /** The links and details every email about someone's place carries. */
-async function placeEmailData(
+export async function placeEmailData(
   deps: Deps,
   place: {
     rsvpId: number;
@@ -193,12 +197,12 @@ async function placeEmailData(
   };
 }
 
-const withinAddressWindow = (deps: Deps, startsAt: string) =>
+export const withinAddressWindow = (deps: Deps, startsAt: string) =>
   new Date(startsAt).getTime() - deps.now.getTime() <=
   ADDRESS_HOURS_BEFORE * 3_600_000;
 
 /** Sends the address now to anyone due it, rather than at the next hourly run. */
-function sendAddressesSoon(deps: Deps) {
+export function sendAddressesSoon(deps: Deps) {
   deps.later(
     sendAddressEmails({
       db: deps.db,
@@ -262,6 +266,26 @@ export async function requestPlace(
         .first<{ city: string }>();
       if (!circle) return { outcome: "closed" };
       city = circle.city;
+    }
+  } else if (via.kind === "pair") {
+    gatheringId = via.gatheringId;
+    source = "pair_added";
+    if (!via.pastCapacity) {
+      const room = await db
+        .prepare(
+          `SELECT g.capacity,
+                  (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed') AS seated
+             FROM gatherings g WHERE g.id = ?`,
+        )
+        .bind(gatheringId)
+        .first<{ capacity: number; seated: number }>();
+      if (room && room.seated >= room.capacity) {
+        return {
+          outcome: "full",
+          seated: room.seated,
+          capacity: room.capacity,
+        };
+      }
     }
   } else {
     invitedByPersonId = await readFriendToken(
@@ -334,6 +358,7 @@ export async function requestPlace(
       gatheringId,
       personId,
       source,
+      pastCapacity: via.kind === "pair" && via.pastCapacity === true,
       invitedByPersonId:
         invitedByPersonId === personId ? null : invitedByPersonId,
     },
@@ -428,43 +453,11 @@ export async function cancelPlace(
   if (!result.cancelled) return { cancelled: false };
   const g = (await gatheringDetails(deps.db, result.gatheringId))!;
 
-  const who = async (rsvpId: number) =>
-    deps.db
-      .prepare(
-        `SELECT r.id AS rsvpId, r.link_version AS linkVersion, p.id AS personId, p.name, p.email
-           FROM rsvps r JOIN people p ON p.id = r.person_id WHERE r.id = ?`,
-      )
-      .bind(rsvpId)
-      .first<{
-        rsvpId: number;
-        linkVersion: number;
-        personId: number;
-        name: string;
-        email: string | null;
-      }>();
-
-  const leaving = await who(result.rsvpId);
+  const leaving = await placeHolder(deps.db, result.rsvpId);
   const promoted = result.promotedRsvpId
-    ? await who(result.promotedRsvpId)
+    ? await placeHolder(deps.db, result.promotedRsvpId)
     : null;
-
-  if (promoted?.email) {
-    const addressFollows = withinAddressWindow(deps, g.startsAt);
-    const data = await placeEmailData(deps, promoted, g);
-    deps.later(
-      deliver(
-        deps,
-        "promoted",
-        {
-          to: promoted.email,
-          ...promotedEmail({ ...data, addressFollows }),
-          ...(g.pairEmails[0] && { replyTo: g.pairEmails[0] }),
-        },
-        promoted.rsvpId,
-      ),
-    );
-    if (addressFollows) sendAddressesSoon(deps);
-  }
+  if (promoted) await notifyPromoted(deps, g, promoted.rsvpId);
   for (const pairEmail of g.pairEmails) {
     deps.later(
       deliver(
@@ -485,4 +478,45 @@ export async function cancelPlace(
     );
   }
   return { cancelled: true, gathering: summary(g) };
+}
+
+/** Who holds a place, with what their emails need. */
+export async function placeHolder(db: D1Database, rsvpId: number) {
+  return db
+    .prepare(
+      `SELECT r.id AS rsvpId, r.link_version AS linkVersion, p.id AS personId, p.name, p.email
+         FROM rsvps r JOIN people p ON p.id = r.person_id WHERE r.id = ?`,
+    )
+    .bind(rsvpId)
+    .first<{
+      rsvpId: number;
+      linkVersion: number;
+      personId: number;
+      name: string;
+      email: string | null;
+    }>();
+}
+
+/**
+ * Tells someone a chair is now theirs (off the waitlist, or approved by the
+ * Pair), and sends the location at once if it's within 48 hours.
+ */
+export async function notifyPromoted(deps: Deps, g: Details, rsvpId: number) {
+  const promoted = await placeHolder(deps.db, rsvpId);
+  if (!promoted?.email) return;
+  const addressFollows = withinAddressWindow(deps, g.startsAt);
+  const data = await placeEmailData(deps, promoted, g);
+  deps.later(
+    deliver(
+      deps,
+      "promoted",
+      {
+        to: promoted.email,
+        ...promotedEmail({ ...data, addressFollows }),
+        ...(g.pairEmails[0] && { replyTo: g.pairEmails[0] }),
+      },
+      promoted.rsvpId,
+    ),
+  );
+  if (addressFollows) sendAddressesSoon(deps);
 }
