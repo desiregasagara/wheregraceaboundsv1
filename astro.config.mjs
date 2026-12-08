@@ -13,6 +13,9 @@ export default defineConfig({
     // Build the static pages in Node, as before (Sanity, fonts, photos).
     prerenderEnvironment: "node",
   }),
+  // No Astro sessions: sign-in has its own, in the database (src/lib/server/auth.ts).
+  // Without this the adapter would add a Cloudflare KV store nobody uses.
+  session: false,
   // The live address, used for absolute links such as the share-preview image.
   site: "https://www.wheregraceabounds.com",
   server: { host: true, port: 8080 },
