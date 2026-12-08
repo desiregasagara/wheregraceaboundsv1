@@ -215,17 +215,37 @@ and its reasoning are in `src/lib/server/auth.ts`.
 
 ## Forms
 
-Every form sends to [Kit](https://kit.com) (`src/lib/kit.ts`), which stores each
-person as a subscriber. There are two Kit forms:
+**"Pull up a chair"** (the homepage sign-up) asks the site for a place: the
+earliest gathering in the person's city with a free chair, or its waitlist. If
+their city has no Circle yet, their interest is noted for HQ. They get an email
+either way. The rules are in `src/lib/server/places.ts` and `seats.ts`; the
+wording they see is in Sanity (**Studio → RSVP wording**), with the standard
+wording in `src/lib/rsvp-wording.ts` used for any empty field.
+
+The same form posts to [Kit](https://kit.com) (`src/lib/kit.ts`) only for boxes
+the person ticks:
 
 | Kit form                 | Confirmation email (double opt-in)   | Used by                                                     | Fields sent                                               |
 | ------------------------ | ------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
-| **Mailing list**         | On                                   | The sign-up at the top of the page ("Pull up a chair")      | email, `first_name`, `city`, `signup_source`              |
+| **Mailing list**         | On                                   | Sign-ups that tick "keep me posted"                         | email, `first_name`, `city`, `signup_source`              |
 | **Gatherings & hosting** | Off ("Auto-confirm new subscribers") | The hosting panel, and sign-ups that tick "open to hosting" | email, `first_name`, `phone`, `city`, `form_type`, `role` |
 
 `form_type` is `Hosting interest` (the hosting panel) or `Open to hosting` (the sign-up tick box). Add a `city` custom field to the Gatherings & hosting form in Kit to keep the city of "open to hosting" leads. **Only send broadcasts to
 subscribers of the Mailing list form**, using a segment of "subscribed via Mailing
-list". People in Gatherings & hosting haven't agreed to newsletters.
+list". People in Gatherings & hosting, and people who only RSVP'd, haven't agreed
+to newsletters.
+
+**Other RSVP pages**, all rendered live and kept out of search results:
+
+| Page                    | What it's for                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `/c/<slug>`             | A Circle's share link, e.g. `/c/cambridge`, for the Pair to send to people they invite   |
+| `/g/<gathering>?from=…` | The "bring a friend" link in guest emails; records who brought whom                      |
+| `/cancel?t=…`           | The cancel link in guest emails. Opening it only shows what it's for; the button cancels |
+
+Every RSVP form has Cloudflare **Turnstile**'s "not a robot" check
+(`src/components/Turnstile.astro`) and the hidden honeypot field. Locally, Turnstile
+uses Cloudflare's test keys, which always pass.
 
 **Connecting the forms:** paste each form's address into `KIT_FORMS` in
 `src/lib/kit.ts`. Find it in Kit by opening the form and clicking **Embed → HTML**:

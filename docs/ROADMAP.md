@@ -110,7 +110,7 @@ needing attention.
 | 6.0 | Circles: accounts and settings             | HUMAN | Not started                                 |
 | 6.1 | Circles: foundation, sign-in, staging      | BUILD | Built on `rsvp-portal`; needs 6.0           |
 | 6.2 | Circles: people, attendance, past sheets   | BUILD | Built on `rsvp-portal`                      |
-| 6.3 | Circles: guests and invitations            | BUILD | Seating rules built; pages and emails next  |
+| 6.3 | Circles: guests and invitations            | BUILD | Built; to try on staging                    |
 | 6.4 | Circles: hourly jobs                       | BUILD | Built, except the Pair's email (with 6.5)   |
 | 6.5 | Circles: Pair workspace                    | BUILD | Not started                                 |
 | 6.6 | Circles: HQ and movement health            | BUILD | Not started                                 |
@@ -800,17 +800,19 @@ The schema above (people, roles, rhythm, lineage, the `attendance` and
 It creates past gatherings, matches people by email or name, records who brought
 whom, can run again safely, and lists the regulars at the end.
 
-### 6.3 Guests and invitations · `BUILD`
+### 6.3 Guests and invitations · `BUILD` · built
 
-**Built:** the seating rules (`src/lib/server/seats.ts`: seat by city, waitlist,
-past-capacity seats, approving first-timers, cancelling and passing the chair on)
-and signed cancel and friend links (`src/lib/server/links.ts`). **Next:**
-`POST /api/rsvp` (Turnstile, honeypot); `/c/<slug>` share links with a printable
-QR code; `/g/<gathering>?from=…` friend links (already in the address email); the
-homepage form (seat by city, confirm which gathering); `/cancel`; the confirmation
-emails; and moving all guest-email wording, including the address email's
-(`src/lib/server/guest-emails.ts`), into Sanity with the current text as fallback. **Done when:** tested on staging, including two people
-taking the last chair at once and a cancellation that seats the next person.
+**Built:** the seating rules (`src/lib/server/seats.ts`) and the RSVP flow with its
+emails (`places.ts`); signed cancel and friend links (`links.ts`); `POST /api/rsvp`
+and the homepage form (seat by city, "keep me posted" to Kit); `/c/<slug>` share
+links; `/g/<gathering>?from=…` friend links; `/cancel`; Turnstile and the honeypot
+on every form; the wording guests see on these pages in Sanity (**RSVP wording**).
+**Moved:** the share link's printable QR code goes with the workspace that shows the
+link (6.5). **Left:** email wording in Sanity (it's in
+`src/lib/server/guest-emails.ts`; the hourly job's address email can't read Sanity
+content while running, so this needs the wording built into the site, if editors
+ask for it). **Done when:** tested on staging, including two people taking the last
+chair at once and a cancellation that seats the next person.
 
 ### 6.4 The hourly jobs · `BUILD`
 
@@ -963,6 +965,9 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-11-20 | CI on every pull request; Dependabot weekly; development-tool updates merge themselves, updates to what the site runs on wait for a person and staging; majors yearly                         | Updates stay small and safe; merging into `main` deploys                                                                              |
 | 2026-11-20 | Ground rule 6: a new service, account or package needs a decision-log entry                                                                                                                   | Each one is upkeep forever                                                                                                            |
 | 2026-11-20 | Links in guest emails are signed with `LINK_SECRET` (an id plus a signature), not stored random tokens                                                                                        | The hourly job must rebuild each guest's cancel link for the address email; a link version kills old links when someone rebooks       |
+| 2026-12-08 | The wording guests see on RSVP pages is in Sanity (RSVP wording), every field optional with the standard wording in code                                                                      | Editors can change it; a blank field never breaks the site                                                                            |
+| 2026-12-08 | Email wording stays in code (`guest-emails.ts`) for now                                                                                                                                       | The hourly job can't read Sanity while it runs; move it only if editors ask                                                           |
+| 2026-12-08 | Someone with a place at an upcoming gathering in their city is told "already on the list", not seated again at a later date                                                                   | Found testing: a full room otherwise gave a second place                                                                              |
 
 ## Open questions
 
