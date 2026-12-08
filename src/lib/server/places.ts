@@ -1,0 +1,463 @@
+// What happens when someone asks for a place, or cancels one: the seating
+// rules (seats.ts) plus the emails that go with them. Used by the homepage form
+// (/api/rsvp), share links (/c/<slug>), friend links (/g/<gathering>) and
+// /cancel.
+//
+// Emails are handed to `later`, which on Cloudflare runs them just after the
+// page has replied, so nobody waits for them. A failed email is logged in
+// email_log and never undoes the place; the address email is also retried by
+// the hourly job.
+
+import { cityKey } from "../city";
+import { dbTime, describeLocal } from "../time";
+import { sendAddressEmails, ADDRESS_HOURS_BEFORE } from "./address-emails";
+import { looksLikeEmail } from "./auth";
+import type { Email } from "./email";
+import {
+  interestEmail,
+  pairApprovalEmail,
+  pairCancellationEmail,
+  pendingEmail,
+  promotedEmail,
+  seatedEmail,
+  waitlistedEmail,
+  type PlaceEmailData,
+} from "./guest-emails";
+import {
+  cancelToken,
+  friendToken,
+  readCancelToken,
+  readFriendToken,
+} from "./links";
+import {
+  cancelByToken,
+  gatheringForCity,
+  nextGatheringOfCircle,
+  seat,
+  upsertPerson,
+  type Source,
+} from "./seats";
+
+export type Deps = {
+  db: D1Database;
+  send: (email: Email, idempotencyKey?: string) => Promise<string | null>;
+  linkSecret: string;
+  /** e.g. "https://www.wheregraceabounds.com" */
+  siteUrl: string;
+  concernEmail: string;
+  now: Date;
+  /** Runs work after the reply (Cloudflare's waitUntil). */
+  later: (work: Promise<unknown>) => void;
+};
+
+export type Via =
+  | { kind: "city"; city: string }
+  | { kind: "circle"; slug: string }
+  | { kind: "friend"; gatheringId: string; token: string };
+
+export type PlaceRequest = {
+  name: string;
+  email: string;
+  phone?: string | undefined;
+  via: Via;
+};
+
+export type GatheringSummary = {
+  id: string;
+  startsAt: string;
+  /** e.g. "Friday 11 December, 7pm", in the Circle's time zone. */
+  when: string;
+  circleName: string;
+  city: string;
+  pairNames: string;
+};
+
+export type PlaceOutcome =
+  | {
+      outcome: "seated" | "waitlisted" | "pending" | "already";
+      gathering: GatheringSummary;
+    }
+  | { outcome: "interest"; city: string }
+  /** The gathering isn't taking sign-ups (or the link is for one that's over). */
+  | { outcome: "closed" }
+  | { outcome: "invalid"; problem: "name" | "email" | "city" | "link" };
+
+type Details = GatheringSummary & {
+  timeZone: string;
+  pairEmails: string[];
+};
+
+/** A gathering with what emails and pages need to describe it. */
+export async function gatheringDetails(
+  db: D1Database,
+  gatheringId: string,
+): Promise<Details | null> {
+  const row = await db
+    .prepare(
+      `SELECT g.id, g.starts_at AS startsAt, c.timezone AS timeZone,
+              c.name AS circleName, c.city, c.pair_names AS pairNames,
+              (SELECT group_concat(m.email) FROM circle_members m
+                WHERE m.circle_id = c.id AND m.role = 'pair') AS pairEmails
+         FROM gatherings g JOIN circles c ON c.id = g.circle_id
+        WHERE g.id = ?`,
+    )
+    .bind(gatheringId)
+    .first<
+      Omit<Details, "when" | "pairEmails"> & { pairEmails: string | null }
+    >();
+  if (!row) return null;
+  return {
+    ...row,
+    when: describeLocal(row.startsAt, row.timeZone),
+    pairEmails: row.pairEmails ? row.pairEmails.split(",") : [],
+  };
+}
+
+const summary = ({
+  id,
+  startsAt,
+  when,
+  circleName,
+  city,
+  pairNames,
+}: Details) => ({
+  id,
+  startsAt,
+  when,
+  circleName,
+  city,
+  pairNames,
+});
+
+/** Sends an email and records it; a failure is logged, never thrown. */
+async function deliver(
+  deps: Deps,
+  kind: string,
+  email: Email,
+  rsvpId: number | null,
+) {
+  try {
+    const id = await deps.send(
+      email,
+      rsvpId ? `${kind}-${rsvpId}-${dbTime(deps.now)}` : undefined,
+    );
+    await deps.db
+      .prepare(
+        "INSERT INTO email_log (rsvp_id, kind, to_email, provider_id) VALUES (?, ?, ?, ?)",
+      )
+      .bind(rsvpId, kind, email.to, id)
+      .run();
+  } catch (err) {
+    console.error(`The "${kind}" email to ${email.to} failed`, err);
+    await deps.db
+      .prepare(
+        "INSERT INTO email_log (rsvp_id, kind, to_email, error) VALUES (?, ?, ?, ?)",
+      )
+      .bind(rsvpId, kind, email.to, String(err))
+      .run()
+      .catch(console.error);
+  }
+}
+
+/** The links and details every email about someone's place carries. */
+async function placeEmailData(
+  deps: Deps,
+  place: {
+    rsvpId: number;
+    linkVersion: number;
+    personId: number;
+    name: string;
+  },
+  g: Details,
+): Promise<PlaceEmailData> {
+  const cancel = await cancelToken(
+    deps.linkSecret,
+    place.rsvpId,
+    place.linkVersion,
+  );
+  const friend = await friendToken(deps.linkSecret, place.personId, g.id);
+  return {
+    name: place.name,
+    startsAt: g.startsAt,
+    timeZone: g.timeZone,
+    circleName: g.circleName,
+    pairNames: g.pairNames,
+    cancelUrl: `${deps.siteUrl}/cancel?t=${cancel}`,
+    friendUrl: `${deps.siteUrl}/g/${g.id}?from=${friend}`,
+    concernEmail: deps.concernEmail,
+  };
+}
+
+const withinAddressWindow = (deps: Deps, startsAt: string) =>
+  new Date(startsAt).getTime() - deps.now.getTime() <=
+  ADDRESS_HOURS_BEFORE * 3_600_000;
+
+/** Sends the address now to anyone due it, rather than at the next hourly run. */
+function sendAddressesSoon(deps: Deps) {
+  deps.later(
+    sendAddressEmails({
+      db: deps.db,
+      send: (email, key) => deps.send(email, key),
+      linkSecret: deps.linkSecret,
+      siteUrl: deps.siteUrl,
+      concernEmail: deps.concernEmail,
+      now: deps.now,
+    }).catch((err: unknown) =>
+      // The hourly job tries again, and tells HQ if it keeps failing.
+      console.error("Sending the address straight away failed", err),
+    ),
+  );
+}
+
+function check(request: PlaceRequest): PlaceOutcome | null {
+  const name = request.name.trim();
+  if (!name || name.length > 80) return { outcome: "invalid", problem: "name" };
+  if (!looksLikeEmail(request.email.trim().toLowerCase())) {
+    return { outcome: "invalid", problem: "email" };
+  }
+  if (request.via.kind === "city") {
+    const city = request.via.city.trim();
+    if (!city || city.length > 80 || !cityKey(city)) {
+      return { outcome: "invalid", problem: "city" };
+    }
+  }
+  return null;
+}
+
+/** Someone asks for a place: seat them, waitlist them, or note their city. */
+export async function requestPlace(
+  deps: Deps,
+  request: PlaceRequest,
+): Promise<PlaceOutcome> {
+  const problem = check(request);
+  if (problem) return problem;
+  const { db, now } = deps;
+  const { via } = request;
+  const name = request.name.trim().replace(/\s+/g, " ");
+
+  let gatheringId: string | null;
+  let source: Source;
+  let invitedByPersonId: number | null = null;
+  let city: string | undefined;
+
+  if (via.kind === "city") {
+    city = via.city.trim();
+    gatheringId = await gatheringForCity(db, city, now);
+    source = "public";
+  } else if (via.kind === "circle") {
+    gatheringId = await nextGatheringOfCircle(db, via.slug, now);
+    source = "share_link";
+    if (!gatheringId) {
+      // No date open yet: note them in the Circle's city.
+      const circle = await db
+        .prepare(
+          "SELECT city FROM circles WHERE slug = ? AND status IN ('active', 'resting')",
+        )
+        .bind(via.slug)
+        .first<{ city: string }>();
+      if (!circle) return { outcome: "closed" };
+      city = circle.city;
+    }
+  } else {
+    invitedByPersonId = await readFriendToken(
+      deps.linkSecret,
+      via.token,
+      via.gatheringId,
+    );
+    if (invitedByPersonId === null)
+      return { outcome: "invalid", problem: "link" };
+    gatheringId = via.gatheringId;
+    source = "friend_link";
+  }
+
+  const personId = await upsertPerson(
+    db,
+    { name, email: request.email, phone: request.phone, city },
+    now,
+  );
+
+  if (!gatheringId) {
+    const place = city!;
+    await db
+      .prepare(
+        `INSERT INTO interest (person_id, city, city_key, updated_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (person_id) DO UPDATE SET city = ?2, city_key = ?3, updated_at = ?4`,
+      )
+      .bind(personId, place, cityKey(place), dbTime(now))
+      .run();
+    deps.later(
+      deliver(
+        deps,
+        "interest",
+        {
+          to: request.email.trim().toLowerCase(),
+          ...interestEmail({
+            name,
+            city: place,
+            concernEmail: deps.concernEmail,
+          }),
+        },
+        null,
+      ),
+    );
+    return { outcome: "interest", city: place };
+  }
+
+  const result = await seat(
+    db,
+    {
+      gatheringId,
+      personId,
+      source,
+      invitedByPersonId:
+        invitedByPersonId === personId ? null : invitedByPersonId,
+    },
+    now,
+  );
+  if (result.outcome === "closed") return { outcome: "closed" };
+  const g = (await gatheringDetails(db, gatheringId))!;
+  if (result.outcome === "already")
+    return { outcome: "already", gathering: summary(g) };
+
+  const to = request.email.trim().toLowerCase();
+  const data = await placeEmailData(deps, { ...result, personId, name }, g);
+  const pairReply = g.pairEmails[0];
+  const email = {
+    seated: seatedEmail,
+    waitlisted: waitlistedEmail,
+    pending: pendingEmail,
+  }[result.outcome](data);
+  deps.later(
+    deliver(
+      deps,
+      result.outcome,
+      { to, ...email, ...(pairReply && { replyTo: pairReply }) },
+      result.rsvpId,
+    ),
+  );
+
+  if (result.outcome === "pending") {
+    for (const pairEmail of g.pairEmails) {
+      deps.later(
+        deliver(
+          deps,
+          "pair_approval",
+          {
+            to: pairEmail,
+            ...pairApprovalEmail({
+              guestName: name,
+              guestCity: city ?? null,
+              startsAt: g.startsAt,
+              timeZone: g.timeZone,
+              circleUrl: `${deps.siteUrl}/circle`,
+            }),
+          },
+          result.rsvpId,
+        ),
+      );
+    }
+  }
+  if (result.outcome === "seated" && withinAddressWindow(deps, g.startsAt)) {
+    sendAddressesSoon(deps);
+  }
+  return { outcome: result.outcome, gathering: summary(g) };
+}
+
+export type PlaceForToken = {
+  name: string;
+  status: string;
+  gathering: GatheringSummary;
+};
+
+/** What a cancel link is for, to show before cancelling. */
+export async function placeForToken(
+  db: D1Database,
+  secret: string,
+  token: string,
+): Promise<PlaceForToken | null> {
+  const link = await readCancelToken(secret, token);
+  if (!link) return null;
+  const row = await db
+    .prepare(
+      `SELECT p.name, r.status, r.gathering_id AS gatheringId
+         FROM rsvps r JOIN people p ON p.id = r.person_id
+        WHERE r.id = ? AND r.link_version = ? AND r.status != 'cancelled'`,
+    )
+    .bind(link.rsvpId, link.linkVersion)
+    .first<{ name: string; status: string; gatheringId: string }>();
+  if (!row) return null;
+  const g = await gatheringDetails(db, row.gatheringId);
+  return g
+    ? { name: row.name, status: row.status, gathering: summary(g) }
+    : null;
+}
+
+/** Someone cancels: pass their chair on, and tell whoever needs to know. */
+export async function cancelPlace(
+  deps: Deps,
+  token: string,
+): Promise<
+  { cancelled: true; gathering: GatheringSummary } | { cancelled: false }
+> {
+  const result = await cancelByToken(deps.db, deps.linkSecret, token, deps.now);
+  if (!result.cancelled) return { cancelled: false };
+  const g = (await gatheringDetails(deps.db, result.gatheringId))!;
+
+  const who = async (rsvpId: number) =>
+    deps.db
+      .prepare(
+        `SELECT r.id AS rsvpId, r.link_version AS linkVersion, p.id AS personId, p.name, p.email
+           FROM rsvps r JOIN people p ON p.id = r.person_id WHERE r.id = ?`,
+      )
+      .bind(rsvpId)
+      .first<{
+        rsvpId: number;
+        linkVersion: number;
+        personId: number;
+        name: string;
+        email: string | null;
+      }>();
+
+  const leaving = await who(result.rsvpId);
+  const promoted = result.promotedRsvpId
+    ? await who(result.promotedRsvpId)
+    : null;
+
+  if (promoted?.email) {
+    const addressFollows = withinAddressWindow(deps, g.startsAt);
+    const data = await placeEmailData(deps, promoted, g);
+    deps.later(
+      deliver(
+        deps,
+        "promoted",
+        {
+          to: promoted.email,
+          ...promotedEmail({ ...data, addressFollows }),
+          ...(g.pairEmails[0] && { replyTo: g.pairEmails[0] }),
+        },
+        promoted.rsvpId,
+      ),
+    );
+    if (addressFollows) sendAddressesSoon(deps);
+  }
+  for (const pairEmail of g.pairEmails) {
+    deps.later(
+      deliver(
+        deps,
+        "pair_cancellation",
+        {
+          to: pairEmail,
+          ...pairCancellationEmail({
+            guestName: leaving?.name ?? "A guest",
+            startsAt: g.startsAt,
+            timeZone: g.timeZone,
+            promotedName: promoted?.name ?? null,
+            circleUrl: `${deps.siteUrl}/circle`,
+          }),
+        },
+        result.rsvpId,
+      ),
+    );
+  }
+  return { cancelled: true, gathering: summary(g) };
+}

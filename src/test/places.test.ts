@@ -1,0 +1,295 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import type { Email } from "../lib/server/email";
+import { friendToken } from "../lib/server/links";
+import {
+  cancelPlace,
+  placeForToken,
+  requestPlace,
+  type Deps,
+  type PlaceRequest,
+} from "../lib/server/places";
+import { testDatabase } from "./helpers/d1";
+
+let db: D1Database;
+let dispose: () => Promise<void>;
+
+const SECRET = "test-secret";
+const WEEK_BEFORE = new Date("2026-12-04T12:00:00Z");
+const DAY_BEFORE = new Date("2026-12-10T19:00:00Z");
+
+beforeAll(async () => {
+  ({ db, dispose } = await testDatabase());
+}, 60_000);
+afterAll(() => dispose?.());
+
+beforeEach(async () => {
+  await db.batch(
+    [
+      "DELETE FROM email_log",
+      "DELETE FROM interest",
+      "DELETE FROM rsvps",
+      "DELETE FROM gatherings",
+      "DELETE FROM circle_members",
+      "DELETE FROM people",
+      "DELETE FROM circles",
+      `INSERT INTO circles (id, slug, name, city, city_key, pair_names, home_address, status, created_by)
+       VALUES ('cam', 'cambridge', 'Cambridge', 'Cambridge', 'cambridge', 'Désiré & Yolanda',
+               '1 Example Street', 'active', 'hq')`,
+      `INSERT INTO circle_members (circle_id, email, role) VALUES ('cam', 'pair@example.com', 'pair')`,
+      `INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by)
+       VALUES ('cambridge-2026-12-11', 'cam', '2026-12-11T19:00:00Z', 2, 'hq')`,
+    ].map((sql) => db.prepare(sql)),
+  );
+});
+
+/** Deps with a fake email service; `settle` waits for the after-reply work. */
+function deps(now: Date) {
+  const sent: Email[] = [];
+  const pending: Promise<unknown>[] = [];
+  const d: Deps = {
+    db,
+    now,
+    linkSecret: SECRET,
+    siteUrl: "https://www.example.com",
+    concernEmail: "hello@example.com",
+    send: async (email) => {
+      sent.push(email);
+      return "re_1";
+    },
+    later: (work) => {
+      pending.push(work);
+    },
+  };
+  const settle = async () => {
+    while (pending.length) await pending.shift();
+  };
+  return { d, sent, settle };
+}
+
+const ask = (
+  d: Deps,
+  name: string,
+  via: PlaceRequest["via"] = { kind: "city", city: "Cambridge" },
+) =>
+  requestPlace(d, {
+    name,
+    email: `${name.split(" ")[0]!.toLowerCase()}@example.com`,
+    via,
+  });
+
+const cancelLink = (email: Email) => /\/cancel\?t=(\S+)/.exec(email.text)![1]!;
+
+describe("asking for a place from the homepage", () => {
+  it("seats someone and emails them their seat, with cancel and friend links", async () => {
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    const result = await ask(d, "Priya Shah");
+    await settle();
+    expect(result).toEqual({
+      outcome: "seated",
+      gathering: expect.objectContaining({
+        id: "cambridge-2026-12-11",
+        when: "Friday 11 December, 7pm",
+        circleName: "Cambridge",
+      }),
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      to: "priya@example.com",
+      subject: "Your seat for Friday 11 December",
+      replyTo: "pair@example.com",
+    });
+    expect(sent[0]!.text).toContain(
+      "we'll email you the address 48 hours before",
+    );
+    expect(sent[0]!.text).toMatch(/\/g\/cambridge-2026-12-11\?from=/);
+  });
+
+  it("waitlists once the room is full", async () => {
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    await ask(d, "One");
+    await ask(d, "Two");
+    expect((await ask(d, "Three")).outcome).toBe("waitlisted");
+    await settle();
+    expect(sent.at(-1)!.subject).toBe(
+      "You're on the waitlist for Friday 11 December",
+    );
+  });
+
+  it("notes the city when there's no Circle there, and says so", async () => {
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    expect(await ask(d, "Leo", { kind: "city", city: "Leeds" })).toEqual({
+      outcome: "interest",
+      city: "Leeds",
+    });
+    await settle();
+    expect(
+      await db.prepare("SELECT city, city_key FROM interest").first(),
+    ).toEqual({ city: "Leeds", city_key: "leeds" });
+    expect(sent[0]!.text).toContain(
+      "There isn't a Where Grace Abounds gathering in Leeds yet.",
+    );
+  });
+
+  it("doesn't email again when someone signs up twice", async () => {
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    await ask(d, "Priya");
+    expect((await ask(d, "Priya")).outcome).toBe("already");
+    await settle();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("sends the address straight away to someone seated within 48 hours", async () => {
+    const { d, sent, settle } = deps(DAY_BEFORE);
+    await ask(d, "Late Lou");
+    await settle();
+    expect(sent.map((e) => e.subject)).toEqual([
+      "Your seat for Friday 11 December",
+      "The address for Friday's gathering",
+    ]);
+  });
+
+  it("asks the Pair first when the Circle approves first-timers", async () => {
+    await db.prepare("UPDATE circles SET approve_first_timers = 1").run();
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    expect((await ask(d, "New Nia")).outcome).toBe("pending");
+    await settle();
+    expect(sent.map((e) => [e.to, e.subject])).toEqual([
+      ["new@example.com", "Thank you for asking to come on Friday 11 December"],
+      ["pair@example.com", "New Nia would like to come on Friday 11 December"],
+    ]);
+  });
+
+  it("refuses a missing name, a bad email or no city", async () => {
+    const { d } = deps(WEEK_BEFORE);
+    expect(
+      await requestPlace(d, {
+        name: " ",
+        email: "a@b.co",
+        via: { kind: "city", city: "Cambridge" },
+      }),
+    ).toEqual({ outcome: "invalid", problem: "name" });
+    expect(
+      await requestPlace(d, {
+        name: "A",
+        email: "nope",
+        via: { kind: "city", city: "Cambridge" },
+      }),
+    ).toEqual({ outcome: "invalid", problem: "email" });
+    expect(
+      await requestPlace(d, {
+        name: "A",
+        email: "a@b.co",
+        via: { kind: "city", city: " " },
+      }),
+    ).toEqual({ outcome: "invalid", problem: "city" });
+  });
+});
+
+describe("share and friend links", () => {
+  it("seats someone from a Circle's share link", async () => {
+    const { d } = deps(WEEK_BEFORE);
+    const result = await ask(d, "Sam", { kind: "circle", slug: "cambridge" });
+    expect(result.outcome).toBe("seated");
+    expect(await db.prepare("SELECT source FROM rsvps").first()).toEqual({
+      source: "share_link",
+    });
+  });
+
+  it("notes interest when the Circle has no date open, and refuses unknown Circles", async () => {
+    await db.prepare("UPDATE gatherings SET status = 'cancelled'").run();
+    const { d } = deps(WEEK_BEFORE);
+    expect(await ask(d, "Sam", { kind: "circle", slug: "cambridge" })).toEqual({
+      outcome: "interest",
+      city: "Cambridge",
+    });
+    expect(await ask(d, "Sam", { kind: "circle", slug: "nowhere" })).toEqual({
+      outcome: "closed",
+    });
+  });
+
+  it("records who brought a friend, and refuses forged links", async () => {
+    const { d } = deps(WEEK_BEFORE);
+    await ask(d, "Priya");
+    const priya = (await db
+      .prepare("SELECT id FROM people WHERE name = 'Priya'")
+      .first<{ id: number }>())!.id;
+    const token = await friendToken(SECRET, priya, "cambridge-2026-12-11");
+
+    const friend = await ask(d, "Femi", {
+      kind: "friend",
+      gatheringId: "cambridge-2026-12-11",
+      token,
+    });
+    expect(friend.outcome).toBe("seated");
+    expect(
+      await db
+        .prepare(
+          "SELECT r.source, r.invited_by_person_id AS by FROM rsvps r JOIN people p ON p.id = r.person_id WHERE p.name = 'Femi'",
+        )
+        .first(),
+    ).toEqual({ source: "friend_link", by: priya });
+
+    const forged = await friendToken("wrong", priya, "cambridge-2026-12-11");
+    expect(
+      await ask(d, "Fake", {
+        kind: "friend",
+        gatheringId: "cambridge-2026-12-11",
+        token: forged,
+      }),
+    ).toEqual({ outcome: "invalid", problem: "link" });
+  });
+});
+
+describe("cancelling", () => {
+  it("shows what the link is for, then cancels and passes the chair on", async () => {
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    await ask(d, "One");
+    await ask(d, "Two");
+    await ask(d, "Waiting Wes");
+    await settle();
+    const token = cancelLink(sent[0]!);
+
+    expect(await placeForToken(db, SECRET, token)).toMatchObject({
+      name: "One",
+      status: "confirmed",
+    });
+    sent.length = 0;
+    expect(await cancelPlace(d, token)).toMatchObject({ cancelled: true });
+    await settle();
+    expect(sent.map((e) => [e.to, e.subject])).toEqual([
+      ["waiting@example.com", "A chair is yours for Friday 11 December"],
+      ["pair@example.com", "One can't come on Friday 11 December"],
+    ]);
+    expect(sent[1]!.text).toContain(
+      "Waiting Wes was next on the waitlist and has been given the chair.",
+    );
+
+    // The link is used up.
+    expect(await placeForToken(db, SECRET, token)).toBeNull();
+    expect(await cancelPlace(d, token)).toEqual({ cancelled: false });
+  });
+
+  it("sends the address straight away to someone given a chair within 48 hours", async () => {
+    const week = deps(WEEK_BEFORE);
+    await ask(week.d, "One");
+    await ask(week.d, "Two");
+    await ask(week.d, "Waiting Wes");
+    await week.settle();
+    const token = cancelLink(week.sent[0]!);
+
+    const late = deps(DAY_BEFORE);
+    await cancelPlace(late.d, token);
+    await late.settle();
+    const toWes = late.sent
+      .filter((e) => e.to === "waiting@example.com")
+      .map((e) => e.subject);
+    expect(toWes).toEqual([
+      "A chair is yours for Friday 11 December",
+      "The address for Friday's gathering",
+    ]);
+    expect(
+      late.sent.find((e) => e.subject.startsWith("A chair"))!.text,
+    ).toContain("The address follows in a separate email shortly.");
+  });
+});
