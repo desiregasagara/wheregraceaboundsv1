@@ -91,6 +91,21 @@ describe("opening dates from each Circle's rhythm", () => {
     expect(await gatherings()).toHaveLength(1);
   });
 
+  it("skips the months the rhythm pauses", async () => {
+    await db
+      .prepare(
+        "UPDATE circles SET rhythm_paused_months = 'January,April,September' WHERE id = 'romsey'",
+      )
+      .run();
+    await openRhythmDates(db, new Date("2026-12-20T12:00:00Z"));
+    // Six weeks from 20 December reaches into February; January is skipped.
+    expect((await gatherings()).map((g) => g["id"])).toEqual([]);
+    await openRhythmDates(db, new Date("2027-01-05T12:00:00Z"));
+    expect((await gatherings()).map((g) => g["id"])).toEqual([
+      "romsey-2027-02-12",
+    ]);
+  });
+
   it("doesn't open today's gathering once it has started", async () => {
     expect(await openRhythmDates(db, new Date("2026-12-11T19:30:00Z"))).toBe(1);
     expect((await gatherings())[0]).toMatchObject({ id: "romsey-2027-01-08" });

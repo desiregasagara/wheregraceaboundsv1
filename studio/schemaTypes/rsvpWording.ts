@@ -4,7 +4,7 @@ import { RSVP_WORDING, type RsvpWordingKey } from "../../src/lib/rsvp-wording";
 // What guests see around RSVPs. Every field is optional: an empty one uses the
 // standard wording shown as its hint (from src/lib/rsvp-wording.ts).
 const PLACEHOLDERS =
-  "{name}, {date} (e.g. Friday 11 December), {when} (the date and time), {circle}, {city}, {pairNames} and {inviter} are filled in where they make sense.";
+  "{name}, {date} (e.g. Friday 11 December), {when} (the date and time), {where} (the area, e.g. Romsey, or else the city), {circle}, {city}, {pairNames} and {inviter} are filled in where they make sense.";
 
 const field = (name: RsvpWordingKey, title: string, group: string) =>
   defineField({
@@ -29,6 +29,12 @@ export const rsvpWording = defineType({
   ],
   fields: [
     field("keepPostedLabel", "Homepage: “keep me posted” tick box", "results"),
+    field(
+      "areaLabel",
+      "Homepage: area question (cities with several Circles)",
+      "results",
+    ),
+    field("areaAnywhere", "Homepage: “anywhere” choice", "results"),
     field("seatedHeading", "Seated: heading", "results"),
     field("seatedText", "Seated: text", "results"),
     field("waitlistedHeading", "Waitlisted: heading", "results"),
@@ -48,6 +54,11 @@ export const rsvpWording = defineType({
     field("shareNoDate", "Share link: no date open", "links"),
     field("friendHeading", "Friend link: heading", "links"),
     field("friendIntro", "Friend link: intro", "links"),
+    field(
+      "friendLaterIntro",
+      "Friend link: intro once that evening has passed",
+      "links",
+    ),
     field("formButton", "Share & friend links: button", "links"),
     field("invalidLinkText", "A link that no longer works", "links"),
     field("cancelHeading", "Heading", "cancel"),

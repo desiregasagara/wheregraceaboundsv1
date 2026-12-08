@@ -6,7 +6,9 @@ import {
   approvePending,
   cancelByToken,
   fillFromWaitlist,
-  gatheringForCity,
+  areasOfCity,
+  chooseGathering,
+  gatheringForPerson,
   nextGatheringOfCircle,
   seat,
   upsertPerson,
@@ -106,26 +108,34 @@ describe("people", () => {
   });
 });
 
+/** The gathering a new person in a city would get from the homepage. */
+const cityFor = async (city: string, now: Date, area?: string) =>
+  gatheringForPerson(
+    db,
+    { city, country: "GB", area, personId: await person() },
+    now,
+  );
+
 describe("finding a gathering", () => {
   it("gives a city's earliest gathering with a free chair", async () => {
-    expect(await gatheringForCity(db, "cambridge", NOW)).toBe("romsey-dec");
+    expect(await cityFor("cambridge", NOW)).toBe("romsey-dec");
     await seatNew("romsey-dec");
     await seatNew("romsey-dec");
     // Romsey is full, so the next Cambridge gathering with room.
-    expect(await gatheringForCity(db, "Cambridge", NOW)).toBe("mill-dec");
+    expect(await cityFor("Cambridge", NOW)).toBe("mill-dec");
   });
 
   it("falls back to the earliest gathering's waitlist when all are full", async () => {
     for (const id of ["romsey-dec", "romsey-dec", "mill-dec", "mill-dec"])
       await seatNew(id);
-    expect(await gatheringForCity(db, "cambridge", NOW)).toBe("romsey-dec");
+    expect(await cityFor("cambridge", NOW)).toBe("romsey-dec");
   });
 
   it("skips resting Circles, past gatherings and other cities", async () => {
-    expect(await gatheringForCity(db, "Ely", NOW)).toBeNull();
-    expect(await gatheringForCity(db, "Leeds", NOW)).toBeNull();
+    expect(await cityFor("Ely", NOW)).toBeNull();
+    expect(await cityFor("Leeds", NOW)).toBeNull();
     expect(
-      await gatheringForCity(db, "cambridge", new Date("2026-12-19T00:00:00Z")),
+      await cityFor("cambridge", new Date("2026-12-19T00:00:00Z")),
     ).toBeNull();
   });
 
@@ -381,5 +391,102 @@ describe("cancelling", () => {
       "confirmed",
       "confirmed",
     ]);
+  });
+});
+
+describe("shuffling guests between a city's Circles", () => {
+  const at = (
+    id: string,
+    startsAt: string,
+    hasRoom = 1,
+    lastVisit: string | null = null,
+  ) => ({
+    id,
+    startsAt,
+    hasRoom,
+    lastVisit,
+  });
+
+  it("prefers a Circle they've never been to, then the one they've been to least recently", () => {
+    expect(
+      chooseGathering([
+        at("romsey", "2027-02-12T19:00:00Z", 1, "2026-11-13T19:00:00Z"),
+        at("mill", "2027-02-12T19:00:00Z", 1, null),
+      ]),
+    ).toBe("mill");
+    expect(
+      chooseGathering([
+        at("romsey", "2027-02-12T19:00:00Z", 1, "2026-11-13T19:00:00Z"),
+        at("mill", "2027-02-12T19:00:00Z", 1, "2026-10-09T18:00:00Z"),
+      ]),
+    ).toBe("mill");
+  });
+
+  it("only looks a week past the soonest gathering with room", () => {
+    expect(
+      chooseGathering([
+        at("soon", "2027-02-12T19:00:00Z", 1, "2026-11-13T19:00:00Z"),
+        at("later", "2027-03-12T19:00:00Z", 1, null),
+      ]),
+    ).toBe("soon");
+  });
+
+  it("skips full rooms, and waitlists at the earliest when all are full", () => {
+    expect(
+      chooseGathering([
+        at("full", "2027-02-12T19:00:00Z", 0, null),
+        at("room", "2027-02-12T19:00:00Z", 1, "2026-11-13T19:00:00Z"),
+      ]),
+    ).toBe("room");
+    expect(
+      chooseGathering([
+        at("b", "2027-02-19T19:00:00Z", 0),
+        at("a", "2027-02-12T19:00:00Z", 0),
+      ]),
+    ).toBe("a");
+    expect(chooseGathering([])).toBeNull();
+  });
+
+  it("sends someone who came to Romsey to Mill Road next time", async () => {
+    const regular = await person("Regular Rae");
+    await db
+      .prepare(
+        `INSERT INTO rsvps (gathering_id, person_id, source, status, attended)
+         VALUES ('romsey-past', ?, 'public', 'confirmed', 1)`,
+      )
+      .bind(regular)
+      .run();
+    expect(
+      await gatheringForPerson(
+        db,
+        { city: "Cambridge", country: "GB", personId: regular },
+        NOW,
+      ),
+    ).toBe("mill-dec");
+  });
+
+  it("keeps to one area when they ask, and lists a city's areas", async () => {
+    await db.batch(
+      [
+        "UPDATE circles SET area = 'Romsey' WHERE id = 'romsey'",
+        "UPDATE circles SET area = 'Mill Road' WHERE id = 'mill'",
+      ].map((sql) => db.prepare(sql)),
+    );
+    expect(await cityFor("Cambridge", NOW, "mill road")).toBe("mill-dec");
+    expect(await areasOfCity(db, "Cambridge", "gb")).toEqual([
+      "Mill Road",
+      "Romsey",
+    ]);
+    expect(await areasOfCity(db, "Leeds", "GB")).toEqual([]);
+  });
+
+  it("doesn't mix up cities of the same name in different countries", async () => {
+    expect(
+      await gatheringForPerson(
+        db,
+        { city: "Cambridge", country: "US", personId: await person() },
+        NOW,
+      ),
+    ).toBeNull();
   });
 });

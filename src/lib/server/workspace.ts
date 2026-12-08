@@ -3,7 +3,7 @@
 // Circle, and is recorded in audit_log. Emails go through places.ts, so they
 // match the ones guests get anyway.
 
-import { WEEKDAYS, WEEKS } from "../schedule";
+import { MONTHS, WEEKDAYS, WEEKS } from "../schedule";
 import { dbTime, describeLocal, localToUtc } from "../time";
 import { normalizeEmail, looksLikeEmail } from "./auth";
 import {
@@ -40,22 +40,34 @@ export type Circle = {
   arrivalNotes: string | null;
   capacity: number;
   approveFirstTimers: number;
+  /** Where in the city, shown publicly, e.g. "Romsey". */
+  area: string | null;
+  country: string;
+  /** Months the rhythm skips, e.g. ["January", "April"]. */
+  pausedMonths: string[];
 };
 
 export async function circleBySlug(
   db: D1Database,
   slug: string,
 ): Promise<Circle | null> {
-  return db
+  const row = await db
     .prepare(
       `SELECT id, slug, name, city, timezone, pair_names AS pairNames, pair_phone AS pairPhone,
               status, rhythm_week AS rhythmWeek, rhythm_weekday AS rhythmWeekday,
               rhythm_time AS rhythmTime, home_address AS homeAddress,
-              arrival_notes AS arrivalNotes, capacity, approve_first_timers AS approveFirstTimers
+              arrival_notes AS arrivalNotes, capacity, approve_first_timers AS approveFirstTimers,
+              area, country, rhythm_paused_months AS pausedMonths
          FROM circles WHERE slug = ?`,
     )
     .bind(slug)
-    .first<Circle>();
+    .first<Omit<Circle, "pausedMonths"> & { pausedMonths: string | null }>();
+  return row
+    ? {
+        ...row,
+        pausedMonths: row.pausedMonths ? row.pausedMonths.split(",") : [],
+      }
+    : null;
 }
 
 async function audit(
@@ -169,13 +181,17 @@ export type Guest = {
   overCapacity: number;
   attended: number | null;
   broughtBy: string | null;
+  /** New to Where Grace Abounds in this city, returning, or a regular. */
   badge: Badge;
+  /** Their first time at this Circle (guests move between a city's Circles). */
+  newToCircle: boolean;
 };
 
 /**
- * Everyone with a place at a gathering, newcomers needing a yes first. The
- * badge says whether this is their first time at the Circle, whether they've
- * come before, or whether they're a regular (see the attendance view).
+ * Everyone with a place at a gathering, newcomers needing a yes first. Guests
+ * move between a city's Circles, so the badge is about the city: their first
+ * time with Where Grace Abounds there, returning, or a regular (the attendance
+ * view). newToCircle says whether they've been to this Circle before.
  */
 export async function roster(
   db: D1Database,
@@ -187,27 +203,42 @@ export async function roster(
       `SELECT r.id AS rsvpId, p.id AS personId, p.name, p.email, p.phone, r.status, r.source,
               r.over_capacity AS overCapacity, r.attended,
               (SELECT b.name FROM people b WHERE b.id = r.invited_by_person_id) AS broughtBy,
-              (SELECT COUNT(*) FROM rsvps r2 JOIN gatherings g2 ON g2.id = r2.gathering_id
-                WHERE r2.person_id = r.person_id AND r2.attended = 1 AND g2.circle_id = ?2
+              (SELECT COUNT(*) FROM rsvps r2
+                 JOIN gatherings g2 ON g2.id = r2.gathering_id
+                 JOIN circles c2 ON c2.id = g2.circle_id
+                WHERE r2.person_id = r.person_id AND r2.attended = 1
+                  AND c2.country = c.country AND c2.city_key = c.city_key
                   AND g2.starts_at < g.starts_at) AS visitsBefore,
+              (SELECT COUNT(*) FROM rsvps r3 JOIN gatherings g3 ON g3.id = r3.gathering_id
+                WHERE r3.person_id = r.person_id AND r3.attended = 1 AND g3.circle_id = ?2
+                  AND g3.starts_at < g.starts_at) AS visitsHere,
               COALESCE((SELECT a.is_regular FROM attendance a
-                         WHERE a.person_id = r.person_id AND a.circle_id = ?2), 0) AS isRegular
+                         WHERE a.person_id = r.person_id AND a.country = c.country
+                           AND a.city_key = c.city_key), 0) AS isRegular
          FROM rsvps r
          JOIN people p ON p.id = r.person_id
          JOIN gatherings g ON g.id = r.gathering_id
+         JOIN circles c ON c.id = g.circle_id
         WHERE r.gathering_id = ?1 AND g.circle_id = ?2 AND r.status != 'cancelled'
         ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END,
                  r.created_at, r.id`,
     )
     .bind(gatheringId, circle.id)
-    .all<Omit<Guest, "badge"> & { visitsBefore: number; isRegular: number }>();
-  return results.map(({ visitsBefore, isRegular, ...guest }) => ({
+    .all<
+      Omit<Guest, "badge" | "newToCircle"> & {
+        visitsBefore: number;
+        visitsHere: number;
+        isRegular: number;
+      }
+    >();
+  return results.map(({ visitsBefore, visitsHere, isRegular, ...guest }) => ({
     ...guest,
     badge: isRegular
       ? "regular"
       : visitsBefore > 0
         ? "returning"
         : "first time",
+    newToCircle: visitsHere === 0,
   }));
 }
 
@@ -574,6 +605,8 @@ export async function skipGathering(
 
 export type SettingsInput = {
   name: string;
+  /** Where in the city, shown publicly, e.g. "Romsey". */
+  area: string;
   pairNames: string;
   pairPhone: string;
   rhythmWeek: string;
@@ -582,6 +615,8 @@ export type SettingsInput = {
   homeAddress: string;
   arrivalNotes: string;
   capacity: string;
+  /** Months the rhythm skips, e.g. ["January", "April", "September"]. */
+  pausedMonths: string[];
   approveFirstTimers: boolean;
   resting: boolean;
 };
@@ -602,6 +637,15 @@ export async function saveSettings(
     return problem("Please give the Circle a name.");
   if (!pairNames || pairNames.length > 80)
     return problem("Please give the Pair's names.");
+  if (input.area.trim().length > 60)
+    return problem("The area can be up to 60 characters.");
+  if (
+    input.pausedMonths.some((m) => !(MONTHS as readonly string[]).includes(m))
+  ) {
+    return problem("Please choose months from the list.");
+  }
+  if (input.pausedMonths.length >= 12)
+    return problem("A rhythm can't pause every month.");
   if (input.pairPhone.trim().length > 30)
     return problem("That phone number is too long.");
 
@@ -632,19 +676,21 @@ export async function saveSettings(
       : "active";
   await db
     .prepare(
-      `UPDATE circles SET name = ?, pair_names = ?, pair_phone = ?,
-              rhythm_week = ?, rhythm_weekday = ?, rhythm_time = ?,
+      `UPDATE circles SET name = ?, area = ?, pair_names = ?, pair_phone = ?,
+              rhythm_week = ?, rhythm_weekday = ?, rhythm_time = ?, rhythm_paused_months = ?,
               home_address = ?, arrival_notes = ?, capacity = ?, approve_first_timers = ?,
               status = ?
         WHERE id = ?`,
     )
     .bind(
       name,
+      input.area.trim() || null,
       pairNames,
       input.pairPhone.trim() || null,
       noRhythm ? null : input.rhythmWeek,
       noRhythm ? null : input.rhythmWeekday,
       noRhythm ? null : input.rhythmTime,
+      MONTHS.filter((m) => input.pausedMonths.includes(m)).join(",") || null,
       input.resting ? null : input.homeAddress.trim() || null,
       input.arrivalNotes.trim() || null,
       capacity,
@@ -657,4 +703,66 @@ export async function saveSettings(
     status,
   });
   return { ok: true };
+}
+
+export type CityNight = {
+  /** Local date, e.g. "2027-02-12". */
+  night: string;
+  circles: number;
+  chairs: number;
+  seated: number;
+  waiting: number;
+  /** Seated guests who've never been to a gathering in the city. */
+  newFaces: number;
+};
+
+/**
+ * The city at a glance: for each upcoming night, how many Circles meet, chairs,
+ * seats taken, people waiting, and new faces. A city that keeps filling up is
+ * the sign another Pair is needed.
+ */
+export async function cityNights(
+  db: D1Database,
+  country: string,
+  cityKey: string,
+  now: Date,
+  limit = 3,
+): Promise<CityNight[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT substr(g.starts_at, 1, 10) AS night,
+              COUNT(DISTINCT g.circle_id) AS circles,
+              SUM(g.capacity) AS chairs,
+              SUM((SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed')) AS seated,
+              SUM((SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status IN ('waitlist', 'pending'))) AS waiting,
+              SUM((SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed'
+                     AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.person_id = r.person_id
+                                       AND a.country = c.country AND a.city_key = c.city_key))) AS newFaces
+         FROM gatherings g JOIN circles c ON c.id = g.circle_id
+        WHERE c.country = ? AND c.city_key = ? AND c.status = 'active'
+          AND g.status = 'open' AND g.starts_at > ?
+        GROUP BY night ORDER BY night LIMIT ?`,
+    )
+    .bind(country, cityKey, dbTime(now), limit)
+    .all<CityNight>();
+  return results;
+}
+
+/** How long before a gathering the overview starts asking for its location. */
+export const LOCATION_WARNING_DAYS = 14;
+
+/** Upcoming dates with no location yet (neither their own nor the usual one). */
+export function datesWithoutLocation(
+  circle: Circle,
+  upcoming: GatheringRow[],
+  now: Date,
+): GatheringRow[] {
+  if (circle.homeAddress?.trim()) return [];
+  const soon = now.getTime() + LOCATION_WARNING_DAYS * 86_400_000;
+  return upcoming.filter(
+    (g) =>
+      !g.address?.trim() &&
+      new Date(g.startsAt).getTime() <= soon &&
+      g.status === "open",
+  );
 }

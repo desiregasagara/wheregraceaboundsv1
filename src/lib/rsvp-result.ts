@@ -28,6 +28,7 @@ export function rsvpResult(
       const v = values({
         when: g.when,
         date: g.date,
+        where: g.where,
         circle: g.circleName,
         city: g.city,
         pairNames: g.pairNames,

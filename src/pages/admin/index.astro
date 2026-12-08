@@ -1,8 +1,11 @@
 ---
-// HQ overview. Phase 1: confirms HQ access and that the database is reachable.
-// Circles, lineage and city demand come in the next phases.
+// HQ overview: totals, and each city at a glance (its Circles, the next
+// gathering night, and people waiting for a Circle there). Circles, lineage
+// and the rest of HQ's tools come in step 6.6.
 import { env } from "cloudflare:workers";
 import Base from "../../layouts/Base.astro";
+import { cityNights } from "../../lib/server/workspace";
+import { describeLocalDate, localToUtc } from "../../lib/time";
 
 export const prerender = false;
 
@@ -21,6 +24,35 @@ const counts = await env.DB.prepare(
      (SELECT COUNT(*) FROM rsvps) AS rsvps,
      (SELECT COUNT(*) FROM interest) AS interest`,
 ).first<Record<"circles" | "gatherings" | "rsvps" | "interest", number>>();
+
+// Every city with a Circle or with people waiting for one.
+const { results: cities } = await env.DB.prepare(
+  `SELECT country, city_key AS cityKey, MAX(city) AS city,
+          SUM(circles) AS circles, SUM(waitingForCircle) AS waitingForCircle
+     FROM (
+       SELECT country, city_key, city, 1 AS circles, 0 AS waitingForCircle
+         FROM circles WHERE status IN ('active', 'resting', 'pending')
+       UNION ALL
+       SELECT country, city_key, city, 0, 1 FROM interest
+     )
+    GROUP BY country, city_key
+    ORDER BY circles DESC, waitingForCircle DESC`,
+).all<{
+  country: string;
+  cityKey: string;
+  city: string;
+  circles: number;
+  waitingForCircle: number;
+}>();
+const now = new Date();
+const withNights = await Promise.all(
+  cities.map(async (c) => ({
+    ...c,
+    next: (await cityNights(env.DB, c.country, c.cityKey, now, 1))[0] ?? null,
+  })),
+);
+const night = (n: string) =>
+  describeLocalDate(localToUtc(n, "12:00", "Europe/London"), "Europe/London");
 ---
 
 <Base title="HQ — Where Grace Abounds" indexable={false}>
@@ -38,6 +70,42 @@ const counts = await env.DB.prepare(
         </div>
       ))}
     </dl>
+
+    <section class="mt-12">
+      <h2 class="text-2xl">Cities</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        A city whose gatherings keep filling up needs another Pair; people
+        waiting in a city with no Circle show where to start one.
+      </p>
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b">
+              <th class="py-2 pr-4">City</th>
+              <th class="py-2 pr-4">Circles</th>
+              <th class="py-2 pr-4">Next night</th>
+              <th class="py-2">Waiting for a Circle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {withNights.map((c) => (
+              <tr class="border-b">
+                <td class="py-2 pr-4">
+                  {c.city} ({c.country})
+                </td>
+                <td class="py-2 pr-4">{c.circles}</td>
+                <td class="py-2 pr-4">
+                  {c.next
+                    ? `${night(c.next.night)}: ${c.next.seated} of ${c.next.chairs} chairs${c.next.waiting ? `, ${c.next.waiting} waiting` : ""}${c.next.newFaces ? `, ${c.next.newFaces} new` : ""}`
+                    : "None open"}
+                </td>
+                <td class="py-2">{c.waitingForCircle || ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
     <form method="post" action="/sign-out" class="mt-10">
       <button type="submit" class="text-sm underline underline-offset-2">
         Sign out

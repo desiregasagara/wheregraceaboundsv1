@@ -56,30 +56,108 @@ export async function upsertPerson(
   return row!.id;
 }
 
+/** A gathering someone from the homepage could go to. */
+export type Candidate = {
+  id: string;
+  startsAt: string;
+  /** Whether it still has a free chair (1 or 0). */
+  hasRoom: number;
+  /** When they last came to this gathering's Circle, or null if never. */
+  lastVisit: string | null;
+};
+
+/** How far after the soonest gathering with room the shuffle looks. */
+const SHUFFLE_DAYS = 7;
+
 /**
- * Where a guest from the homepage goes: the earliest open gathering in their
- * city with a free chair, or else the earliest open one (for its waitlist).
- * Null if their city has no Circle gathering yet.
+ * Which gathering someone from the homepage gets. Guests are shuffled between
+ * a city's Circles so each evening feels fresh: from the soonest gathering with
+ * a free chair, any gathering with room in the following week counts, and they
+ * get the Circle they've been to least recently (one they've never been to
+ * first), then the earliest. If every gathering is full, they join the
+ * earliest one's waitlist. Kept apart from the database so it's easy to test
+ * and to change (e.g. to spread newcomers evenly later).
  */
-export async function gatheringForCity(
+export function chooseGathering(candidates: Candidate[]): string | null {
+  const byTime = [...candidates].sort((a, b) =>
+    a.startsAt.localeCompare(b.startsAt),
+  );
+  const withRoom = byTime.filter((c) => c.hasRoom);
+  if (!withRoom.length) return byTime[0]?.id ?? null;
+  const windowEnd =
+    Date.parse(withRoom[0]!.startsAt) + SHUFFLE_DAYS * 86_400_000;
+  const choices = withRoom.filter((c) => Date.parse(c.startsAt) <= windowEnd);
+  choices.sort((a, b) => {
+    if (a.lastVisit !== b.lastVisit) {
+      if (a.lastVisit === null) return -1;
+      if (b.lastVisit === null) return 1;
+      return a.lastVisit.localeCompare(b.lastVisit);
+    }
+    return a.startsAt.localeCompare(b.startsAt);
+  });
+  return choices[0]!.id;
+}
+
+/** Where someone from the homepage asks to go: their city, maybe an area. */
+export type Wanted = {
+  city: string;
+  /** ISO 3166 code, e.g. "GB". */
+  country: string;
+  /** Only Circles in this area (e.g. "Romsey"); empty for anywhere in the city. */
+  area?: string | null | undefined;
+  personId: number;
+};
+
+/**
+ * The gathering someone from the homepage gets (see chooseGathering), or null
+ * if their city (or area) has no Circle gathering yet.
+ */
+export async function gatheringForPerson(
   db: D1Database,
-  city: string,
+  wanted: Wanted,
   now: Date = new Date(),
 ): Promise<string | null> {
-  const row = await db
+  const area = wanted.area?.trim() || null;
+  const { results } = await db
     .prepare(
-      `SELECT g.id,
+      `SELECT g.id, g.starts_at AS startsAt,
               g.capacity > (SELECT COUNT(*) FROM rsvps r
-                             WHERE r.gathering_id = g.id AND r.status = 'confirmed') AS has_room
+                             WHERE r.gathering_id = g.id AND r.status = 'confirmed') AS hasRoom,
+              (SELECT MAX(g2.starts_at) FROM rsvps r2 JOIN gatherings g2 ON g2.id = r2.gathering_id
+                WHERE r2.person_id = ?4 AND r2.attended = 1 AND g2.circle_id = g.circle_id) AS lastVisit
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
-        WHERE c.city_key = ? AND c.status = 'active'
-          AND g.status = 'open' AND g.starts_at > ?
-        ORDER BY has_room DESC, g.starts_at
-        LIMIT 1`,
+        WHERE c.country = ?1 AND c.city_key = ?2 AND c.status = 'active'
+          AND g.status = 'open' AND g.starts_at > ?3
+          AND (?5 IS NULL OR lower(trim(c.area)) = lower(?5))
+        ORDER BY g.starts_at`,
     )
-    .bind(cityKey(city), dbTime(now))
-    .first<{ id: string }>();
-  return row?.id ?? null;
+    .bind(
+      wanted.country.toUpperCase(),
+      cityKey(wanted.city),
+      dbTime(now),
+      wanted.personId,
+      area,
+    )
+    .all<Candidate>();
+  return chooseGathering(results);
+}
+
+/** A city's areas with a Circle, for the homepage's optional area choice. */
+export async function areasOfCity(
+  db: D1Database,
+  city: string,
+  country: string,
+): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT trim(area) AS area FROM circles
+        WHERE country = ? AND city_key = ? AND status = 'active'
+          AND area IS NOT NULL AND trim(area) != ''
+        ORDER BY area`,
+    )
+    .bind(country.toUpperCase(), cityKey(city))
+    .all<{ area: string }>();
+  return results.map((r) => r.area);
 }
 
 /** A Circle's next open gathering, for its share link. */

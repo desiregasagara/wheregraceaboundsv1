@@ -3,7 +3,7 @@
 // the usual location, chairs, approving first-timers, and resting.
 import { env } from "cloudflare:workers";
 import Workspace from "../../../components/Workspace.astro";
-import { WEEKDAYS, WEEKS } from "../../../lib/schedule";
+import { MONTHS, WEEKDAYS, WEEKS } from "../../../lib/schedule";
 import { circleForViewer } from "../../../lib/server/circle-access";
 import { formText } from "../../../lib/server/requests";
 import { saveSettings } from "../../../lib/server/workspace";
@@ -24,6 +24,8 @@ if (Astro.request.method === "POST") {
     circle,
     {
       name: formText(form, "name"),
+      area: formText(form, "area"),
+      pausedMonths: form.getAll("pausedMonths").map(String),
       pairNames: formText(form, "pairNames"),
       pairPhone: formText(form, "pairPhone"),
       rhythmWeek: formText(form, "rhythmWeek"),
@@ -62,6 +64,19 @@ const c = circle;
       <label class="text-sm">
         Name
         <input required name="name" value={c.name} class="field" />
+      </label>
+      <label class="text-sm">
+        Area
+        <input
+          name="area"
+          value={c.area ?? ""}
+          class="field"
+          placeholder="e.g. Romsey"
+        />
+        <span class="text-xs text-muted-foreground">
+          Where in {c.city} you meet, shown to guests (never the location).
+          Helps when the city has more than one Circle.
+        </span>
       </label>
       <label class="text-sm">
         Your names, as guests see them
@@ -130,6 +145,26 @@ const c = circle;
         Dates open by themselves about six weeks ahead, e.g. the second Friday
         of each month. Skip or change any one of them from its page.
       </p>
+      <div class="text-sm">
+        Months you don't meet
+        <div class="mt-2 grid grid-cols-3 gap-2">
+          {MONTHS.map((m) => (
+            <label class="flex items-center gap-2">
+              <input
+                type="checkbox"
+                name="pausedMonths"
+                value={m}
+                checked={c.pausedMonths.includes(m)}
+                class="accent-primary"
+              />
+              {m.slice(0, 3)}
+            </label>
+          ))}
+        </div>
+        <span class="text-xs text-muted-foreground">
+          No dates open in these months, e.g. January, April and September.
+        </span>
+      </div>
       <label class="text-sm">
         Chairs
         <input

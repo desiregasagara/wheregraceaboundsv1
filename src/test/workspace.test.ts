@@ -5,6 +5,9 @@ import { sendPairDigests } from "../lib/server/pair-digest";
 import { requestPlace, type Deps } from "../lib/server/places";
 import {
   addWalkIn,
+  cityNights,
+  datesWithoutLocation,
+  upcomingGatherings,
   approve,
   changeGathering,
   circleBySlug,
@@ -130,6 +133,7 @@ describe("the roster", () => {
       )
       .run();
     const guests = await roster(db, await cambridge(), "cam-dec");
+    expect(guests.map((g) => g.newToCircle)).toEqual([false, false, true]);
     expect(guests.map((g) => [g.name, g.status, g.badge, g.broughtBy])).toEqual(
       [
         ["Ada", "confirmed", "regular", null],
@@ -137,6 +141,24 @@ describe("the roster", () => {
         ["Cleo", "waitlist", "first time", "Ada"],
       ],
     );
+    // Someone who's only been to another Circle in the city is returning,
+    // but new to this one.
+    await db.batch(
+      [
+        `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by)
+         VALUES ('mill', 'mill-road', 'Mill Road', 'Cambridge', 'cambridge', 'Ade & Jo', 'active', 'hq')`,
+        `INSERT INTO gatherings (id, circle_id, starts_at, status, created_by)
+         VALUES ('mill-past', 'mill', '2026-11-20T19:00:00Z', 'completed', 'hq')`,
+        "INSERT INTO people (id, name, email) VALUES (4, 'Dev', 'dev@example.com')",
+        `INSERT INTO rsvps (gathering_id, person_id, source, status, attended) VALUES
+           ('mill-past', 4, 'public', 'confirmed', 1), ('cam-dec', 4, 'public', 'confirmed', NULL)`,
+      ].map((sql) => db.prepare(sql)),
+    );
+    const dev = (await roster(db, await cambridge(), "cam-dec")).find(
+      (g) => g.name === "Dev",
+    )!;
+    expect([dev.badge, dev.newToCircle]).toEqual(["returning", true]);
+
     // Another Circle can't see it.
     expect(
       await roster(db, (await circleBySlug(db, "ely"))!, "cam-dec"),
@@ -416,6 +438,8 @@ describe("skipping a date", () => {
 describe("settings", () => {
   const input = (extra: Partial<SettingsInput> = {}): SettingsInput => ({
     name: "Cambridge",
+    area: "",
+    pausedMonths: [],
     pairNames: "Désiré & Yolanda",
     pairPhone: "07700 900123",
     rhythmWeek: "second",
@@ -440,6 +464,30 @@ describe("settings", () => {
       pairPhone: "07700 900123",
       capacity: 14,
     });
+  });
+
+  it("saves the area and the months the rhythm pauses", async () => {
+    await saveSettings(
+      db,
+      await cambridge(),
+      input({
+        area: "Romsey",
+        pausedMonths: ["September", "January", "April"],
+      }),
+      ACTOR,
+    );
+    expect(await cambridge()).toMatchObject({
+      area: "Romsey",
+      pausedMonths: ["January", "April", "September"],
+    });
+    expect(
+      await saveSettings(
+        db,
+        await cambridge(),
+        input({ pausedMonths: ["Smarch"] }),
+        ACTOR,
+      ),
+    ).toMatchObject({ ok: false });
   });
 
   it("removes the usual location when the Circle rests", async () => {
@@ -475,6 +523,58 @@ describe("settings", () => {
         ACTOR,
       ),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("the city at a glance", () => {
+  it("adds up each night across the city's Circles", async () => {
+    await db.batch(
+      [
+        `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by)
+         VALUES ('mill', 'mill-road', 'Mill Road', 'Cambridge', 'cambridge', 'Ade & Jo', 'active', 'hq')`,
+        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by)
+         VALUES ('mill-dec', 'mill', '2026-12-11T19:30:00Z', 10, 'hq')`,
+        "INSERT INTO people (id, name, email) VALUES (1, 'Ada', 'ada@example.com')",
+        `INSERT INTO rsvps (gathering_id, person_id, source, status, attended)
+         VALUES ('cam-past-3', 1, 'backfill', 'confirmed', 1)`,
+      ].map((sql) => db.prepare(sql)),
+    );
+    const { d } = deps();
+    await seatAt(d, "Ada"); // has been before
+    await seatAt(d, "Ben", "mill-dec"); // new face
+    expect(await cityNights(db, "GB", "cambridge", WEEK_BEFORE)).toEqual([
+      {
+        night: "2026-12-11",
+        circles: 2,
+        chairs: 12,
+        seated: 2,
+        waiting: 0,
+        newFaces: 1,
+      },
+    ]);
+  });
+});
+
+describe("dates without a location", () => {
+  it("are flagged within two weeks, unless the Circle has a usual location", async () => {
+    await db
+      .prepare("UPDATE circles SET home_address = NULL WHERE id = 'cam'")
+      .run();
+    const circle = await cambridge();
+    const upcoming = await upcomingGatherings(db, circle, WEEK_BEFORE);
+    expect(
+      datesWithoutLocation(circle, upcoming, WEEK_BEFORE).map((g) => g.id),
+    ).toEqual(["cam-dec"]);
+    expect(
+      datesWithoutLocation(circle, upcoming, new Date("2026-11-01T12:00:00Z")),
+    ).toEqual([]);
+    await db
+      .prepare(
+        "UPDATE gatherings SET address = 'Somewhere' WHERE id = 'cam-dec'",
+      )
+      .run();
+    const again = await upcomingGatherings(db, circle, WEEK_BEFORE);
+    expect(datesWithoutLocation(circle, again, WEEK_BEFORE)).toEqual([]);
   });
 });
 

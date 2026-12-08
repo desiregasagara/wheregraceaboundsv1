@@ -223,9 +223,59 @@ function initSignupLinks() {
   }
 }
 
+/**
+ * The optional "where in the city?" choice: once a city is typed, ask the site
+ * for its areas; only a city with two or more shows the choice, defaulting to
+ * "anywhere" (shuffled between its Circles).
+ */
+function initAreaChoice(form: HTMLFormElement) {
+  const city = form.querySelector<HTMLInputElement>('input[name="city"]');
+  const wrap = form.querySelector<HTMLElement>("[data-area]");
+  const select = wrap?.querySelector<HTMLElement>("select");
+  const label = wrap?.querySelector<HTMLElement>("[data-area-label]");
+  if (!city || !wrap || !select || !label) return;
+  const option = (text: string, value: string) => {
+    const el = document.createElement("option");
+    el.textContent = text;
+    el.setAttribute("value", value);
+    return el;
+  };
+  // Hidden, the choice is "anywhere" (an empty area).
+  const hide = () => {
+    wrap.hidden = true;
+    select.replaceChildren(option("", ""));
+  };
+  let asked = "";
+  const update = async () => {
+    const name = city.value.trim();
+    if (!name || name === asked) return;
+    asked = name;
+    try {
+      const res = await fetch(`/api/areas?city=${encodeURIComponent(name)}`);
+      const { areas } = (await res.json()) as { areas: string[] };
+      if (asked !== name) return; // they've typed something else since
+      if (areas.length < 2) return hide();
+      const fill = (template: string) => template.replaceAll("{city}", name);
+      label.textContent = fill(label.dataset["template"] ?? "");
+      select.replaceChildren(
+        option(fill(select.dataset["anywhere"] ?? ""), ""),
+        ...areas.map((area) => option(area, area)),
+      );
+      wrap.hidden = false;
+    } catch {
+      hide(); // the choice is optional: without it, it's "anywhere"
+    }
+  };
+  city.addEventListener("change", update);
+  city.addEventListener("blur", update);
+}
+
 export function init() {
   document
     .querySelectorAll<HTMLFormElement>("form[data-form]")
-    .forEach(initForm);
+    .forEach((form) => {
+      initForm(form);
+      initAreaChoice(form);
+    });
   initSignupLinks();
 }

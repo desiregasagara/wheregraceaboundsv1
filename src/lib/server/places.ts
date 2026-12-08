@@ -31,7 +31,7 @@ import {
 } from "./links";
 import {
   cancelByToken,
-  gatheringForCity,
+  gatheringForPerson,
   nextGatheringOfCircle,
   seat,
   upsertPerson,
@@ -51,9 +51,17 @@ export type Deps = {
 };
 
 export type Via =
-  | { kind: "city"; city: string }
+  /**
+   * The homepage: anywhere in their city (shuffled between its Circles), or one
+   * area of it. Country is an ISO code; it defaults to the site's (GB).
+   */
+  | { kind: "city"; city: string; country?: string; area?: string }
   | { kind: "circle"; slug: string }
-  | { kind: "friend"; gatheringId: string; token: string }
+  /**
+   * A friend's link, for the gathering it was sent for. If that has happened
+   * already, `instead` is the same Circle's next gathering.
+   */
+  | { kind: "friend"; gatheringId: string; token: string; instead?: string }
   /** The Pair seats someone they invited ("Seat a guest"). */
   | { kind: "pair"; gatheringId: string; pastCapacity?: boolean };
 
@@ -71,6 +79,10 @@ export type GatheringSummary = {
   when: string;
   /** e.g. "Friday 11 December". */
   date: string;
+  /** Where in the city, shown publicly, e.g. "Romsey", if the Circle has one. */
+  area: string | null;
+  /** The area, or else the city: "in Romsey", "in Cambridge". */
+  where: string;
   circleName: string;
   city: string;
   pairNames: string;
@@ -101,7 +113,7 @@ export async function gatheringDetails(
   const row = await db
     .prepare(
       `SELECT g.id, g.starts_at AS startsAt, c.timezone AS timeZone,
-              c.name AS circleName, c.city, c.pair_names AS pairNames,
+              c.name AS circleName, c.city, c.pair_names AS pairNames, c.area,
               (SELECT group_concat(m.email) FROM circle_members m
                 WHERE m.circle_id = c.id AND m.role = 'pair') AS pairEmails
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
@@ -109,13 +121,16 @@ export async function gatheringDetails(
     )
     .bind(gatheringId)
     .first<
-      Omit<Details, "when" | "pairEmails"> & { pairEmails: string | null }
+      Omit<Details, "when" | "date" | "where" | "pairEmails"> & {
+        pairEmails: string | null;
+      }
     >();
   if (!row) return null;
   return {
     ...row,
     when: describeLocal(row.startsAt, row.timeZone),
     date: describeLocalDate(row.startsAt, row.timeZone),
+    where: row.area?.trim() || row.city,
     pairEmails: row.pairEmails ? row.pairEmails.split(",") : [],
   };
 }
@@ -127,16 +142,23 @@ const summary = ({
   date,
   circleName,
   city,
+  area,
+  where,
   pairNames,
-}: Details) => ({
+}: Details): GatheringSummary => ({
   id,
   startsAt,
   when,
   date,
   circleName,
   city,
+  area,
+  where,
   pairNames,
 });
+
+/** Where the homepage's guests are, unless the form says otherwise. */
+export const DEFAULT_COUNTRY = "GB";
 
 /** Sends an email and records it; a failure is logged, never thrown. */
 export async function deliver(
@@ -244,15 +266,44 @@ export async function requestPlace(
   const { via } = request;
   const name = request.name.trim().replace(/\s+/g, " ");
 
-  let gatheringId: string | null;
+  let gatheringId: string | null = null;
   let source: Source;
   let invitedByPersonId: number | null = null;
   let city: string | undefined;
+  let country = DEFAULT_COUNTRY;
+  let personId: number | null = null;
 
   if (via.kind === "city") {
     city = via.city.trim();
-    gatheringId = await gatheringForCity(db, city, now);
+    country = (via.country || DEFAULT_COUNTRY).toUpperCase();
     source = "public";
+    personId = await upsertPerson(
+      db,
+      { name, email: request.email, phone: request.phone, city },
+      now,
+    );
+    // Someone with a place at an upcoming gathering in their city keeps it,
+    // rather than also being given a seat at a later one.
+    const booked = await db
+      .prepare(
+        `SELECT g.id FROM rsvps r
+           JOIN gatherings g ON g.id = r.gathering_id
+           JOIN circles c ON c.id = g.circle_id
+          WHERE r.person_id = ? AND r.status IN ('confirmed', 'waitlist', 'pending')
+            AND c.country = ? AND c.city_key = ? AND g.status = 'open' AND g.starts_at > ?
+          ORDER BY g.starts_at LIMIT 1`,
+      )
+      .bind(personId, country, cityKey(city), dbTime(now))
+      .first<{ id: string }>();
+    if (booked) {
+      const g = (await gatheringDetails(db, booked.id))!;
+      return { outcome: "already", gathering: summary(g) };
+    }
+    gatheringId = await gatheringForPerson(
+      db,
+      { city, country, area: via.area, personId },
+      now,
+    );
   } else if (via.kind === "circle") {
     gatheringId = await nextGatheringOfCircle(db, via.slug, now);
     source = "share_link";
@@ -260,12 +311,13 @@ export async function requestPlace(
       // No date open yet: note them in the Circle's city.
       const circle = await db
         .prepare(
-          "SELECT city FROM circles WHERE slug = ? AND status IN ('active', 'resting')",
+          "SELECT city, country FROM circles WHERE slug = ? AND status IN ('active', 'resting')",
         )
         .bind(via.slug)
-        .first<{ city: string }>();
+        .first<{ city: string; country: string }>();
       if (!circle) return { outcome: "closed" };
       city = circle.city;
+      country = circle.country;
     }
   } else if (via.kind === "pair") {
     gatheringId = via.gatheringId;
@@ -296,43 +348,35 @@ export async function requestPlace(
     if (invitedByPersonId === null)
       return { outcome: "invalid", problem: "link" };
     gatheringId = via.gatheringId;
+    if (via.instead && via.instead !== via.gatheringId) {
+      // Friends join the same Circle: only another date of the link's Circle.
+      const same = await db
+        .prepare(
+          `SELECT 1 FROM gatherings a JOIN gatherings b ON b.circle_id = a.circle_id
+            WHERE a.id = ? AND b.id = ?`,
+        )
+        .bind(via.gatheringId, via.instead)
+        .first();
+      if (!same) return { outcome: "invalid", problem: "link" };
+      gatheringId = via.instead;
+    }
     source = "friend_link";
   }
 
-  const personId = await upsertPerson(
+  personId ??= await upsertPerson(
     db,
     { name, email: request.email, phone: request.phone, city },
     now,
   );
 
-  // Someone with a place at an upcoming gathering in their city keeps it,
-  // rather than also being given a seat at a later one.
-  if (via.kind === "city") {
-    const booked = await db
-      .prepare(
-        `SELECT g.id FROM rsvps r
-           JOIN gatherings g ON g.id = r.gathering_id
-           JOIN circles c ON c.id = g.circle_id
-          WHERE r.person_id = ? AND r.status IN ('confirmed', 'waitlist', 'pending')
-            AND c.city_key = ? AND g.status = 'open' AND g.starts_at > ?
-          ORDER BY g.starts_at LIMIT 1`,
-      )
-      .bind(personId, cityKey(via.city), dbTime(now))
-      .first<{ id: string }>();
-    if (booked) {
-      const g = (await gatheringDetails(db, booked.id))!;
-      return { outcome: "already", gathering: summary(g) };
-    }
-  }
-
   if (!gatheringId) {
     const place = city!;
     await db
       .prepare(
-        `INSERT INTO interest (person_id, city, city_key, updated_at) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT (person_id) DO UPDATE SET city = ?2, city_key = ?3, updated_at = ?4`,
+        `INSERT INTO interest (person_id, city, city_key, country, updated_at) VALUES (?1, ?2, ?3, ?5, ?4)
+         ON CONFLICT (person_id) DO UPDATE SET city = ?2, city_key = ?3, country = ?5, updated_at = ?4`,
       )
-      .bind(personId, place, cityKey(place), dbTime(now))
+      .bind(personId, place, cityKey(place), dbTime(now), country)
       .run();
     deps.later(
       deliver(

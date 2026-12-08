@@ -201,8 +201,9 @@ bun run import:attendance -- --file sheet.csv --circle romsey --remote --yes
 taken to have started at 19:00 London time (change with `--time`). The import can
 run again with a corrected sheet: people are matched by email, or else by name, so
 nobody is added twice; give two people with the same name an email each. At the
-end it lists the regulars: people who came to at least 3 of the Circle's last 6
-gatherings (the rule is the `attendance` view in `migrations/0001_initial.sql`).
+end it lists the city's regulars: people who came on at least 3 of the city's last
+6 gathering nights (the rule is the `attendance` view, in
+`migrations/0003_cities.sql`).
 
 ## The Pair workspace (`/circle`)
 
@@ -217,8 +218,11 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   can't come (the chair passes on); the waitlist; **Seat a guest**, with a warning
   before adding a chair past capacity; recording who came, and adding anyone who
   came but wasn't on the list; changing or skipping the date (guests are told).
-- **Settings:** names and phone, the rhythm that opens dates by itself, the usual
-  (secret) location and arrival notes, chairs, approving newcomers, and resting.
+- **Settings:** names, area and phone, the rhythm that opens dates by itself and
+  the months it skips, the usual (secret) location and arrival notes, chairs,
+  approving newcomers, and resting.
+- **Warnings:** a date within two weeks with no location yet is flagged on the
+  overview, since locations often change from one gathering to the next.
 
 Two days before each gathering the Pair is emailed who's coming
 (`src/lib/server/pair-digest.ts`). Every change is recorded in `audit_log`.
@@ -234,12 +238,42 @@ and its reasoning are in `src/lib/server/auth.ts`.
 
 ## Forms
 
-**"Pull up a chair"** (the homepage sign-up) asks the site for a place: the
-earliest gathering in the person's city with a free chair, or its waitlist. If
-their city has no Circle yet, their interest is noted for HQ. They get an email
-either way. The rules are in `src/lib/server/places.ts` and `seats.ts`; the
-wording they see is in Sanity (**Studio → RSVP wording**), with the standard
-wording in `src/lib/rsvp-wording.ts` used for any empty field.
+**"Pull up a chair"** (the homepage sign-up) asks the site for a place in the
+person's city. If their city has no Circle yet, their interest is noted for HQ.
+They get an email either way. The rules are in `src/lib/server/places.ts` and
+`seats.ts`; the wording they see is in Sanity (**Studio → RSVP wording**), with
+the standard wording in `src/lib/rsvp-wording.ts` used for any empty field.
+
+### Cities with several Circles
+
+The community belongs to the city: guests are **shuffled between its Circles** so
+each evening feels fresh, and locations change from one gathering to the next.
+
+- **Which gathering someone gets** (`chooseGathering` in `seats.ts`): from the
+  soonest gathering with a free chair, any gathering with room in the following
+  week counts, and they get the Circle they've been to least recently (one
+  they've never been to first), then the earliest. If all are full, they join the
+  earliest one's waitlist. Someone already booked in the city is told so.
+- **Areas.** Each Circle can have a public area (e.g. "Romsey", never the
+  location), set by its Pair. Messages say "See you on Friday 12 February in
+  Romsey". When a city has two or more areas, the homepage form offers an
+  optional "Where in Cambridge?" choice (`/api/areas`), defaulting to "Anywhere in
+  Cambridge, mix it up".
+- **Friends stay together.** Share links (`/c/<slug>`) and friend links go to
+  that Circle, never shuffled. A friend link for an evening that has passed
+  offers the same Circle's next date, still crediting the friend.
+- **Regulars and badges are per city**, by gathering night (two Circles meeting
+  the same Friday count once). The Pair's roster also notes "first time with you".
+- **Country.** Circles and interest have a country (ISO code, default GB), so
+  Cambridge (GB) and Cambridge (US) are different cities. The homepage uses the
+  site's country from Site settings.
+- **City view.** Pairs see the whole city's next nights on their overview once it
+  has more than one Circle; HQ sees every city at `/admin`.
+- **Paused months.** Each Circle's rhythm can skip months (Settings), e.g.
+  January, April and September for Cambridge, so dates aren't opened by mistake.
+
+Spreading newcomers evenly between rooms is a later step: it would be a change
+to `chooseGathering`'s tie-break.
 
 The same form posts to [Kit](https://kit.com) (`src/lib/kit.ts`) only if the
 person ticks "keep me posted", to the **Mailing list** form, which sends a
@@ -348,8 +382,6 @@ bun run preview   # the site works when run the way Cloudflare runs it
 Tests live in `src/test/` and use a fake network, so running them never sends real
 emails.
 
-- `forms.test.ts` checks what each form sends to Kit, error handling, and the
-  fallback email.
 - `schedule.test.ts` checks the next gathering date and its start time.
 - `portable-text.test.ts` checks how Sanity rich text becomes HTML.
 - `auth.test.ts` checks signing in: links work once and expire, sessions end,
@@ -360,7 +392,16 @@ emails.
   twice without duplicates, and who counts as a regular.
 - `time.test.ts` checks converting local times to UTC across clock changes.
 - `seats.test.ts` checks the seating rules: the last chair, the waitlist,
-  approving first-timers, and cancelling.
+  approving first-timers, cancelling, and shuffling guests between a city's
+  Circles (areas, countries).
+- `places.test.ts` checks the RSVP flow and its emails, including friend links
+  staying with their Circle.
+- `workspace.test.ts` checks the Pair workspace: badges, approving, removing,
+  attendance, changing or skipping a date, settings, the city view, and the
+  Pair's email two days before.
+- `forms.test.ts` checks the homepage form: the RSVP, "keep me posted" to Kit,
+  "try again" replies and the fallback email.
+- `rsvp-wording.test.ts` checks Sanity's wording over the standard wording.
 - `links.test.ts` checks that signed links in emails can't be forged or altered.
 - `address-emails.test.ts` checks the 48-hour address email: every confirmed
   guest gets it once, including late joiners, and failures are retried and reported.

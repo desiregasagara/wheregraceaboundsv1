@@ -4,10 +4,14 @@
 // so a blank field never breaks the site. The Studio shows these as hints.
 //
 // {name}, {date} (e.g. "Friday 11 December"), {when} (the date and time),
-// {circle}, {city}, {pairNames} and {inviter} are filled in.
+// {where} (the Circle's area, e.g. "Romsey", or else the city), {circle},
+// {city}, {pairNames} and {inviter} are filled in.
 
 export const RSVP_WORDING = {
-  // The homepage form.
+  // The homepage form. The area choice only appears for a city with more than
+  // one area; "anywhere" (shuffled between the city's Circles) is the default.
+  areaLabel: "Where in {city}?",
+  areaAnywhere: "Anywhere in {city}, mix it up",
   keepPostedLabel:
     "Send me the occasional update from the community. You can step away anytime.",
 
@@ -15,10 +19,10 @@ export const RSVP_WORDING = {
   // are already on the page, and the email has the details.
   seatedHeading: "There's a chair for you, {name}.",
   seatedText:
-    "See you on {date}. The location stays a secret until two days before, when we'll email it to you.",
+    "See you on {date} in {where}. The location stays a secret until two days before, when we'll email it to you.",
   waitlistedHeading: "You're on the waitlist, {name}.",
   waitlistedText:
-    "{date} is full. If a chair opens up, it's yours, and we'll email you straight away.",
+    "{date} in {where} is full. If a chair opens up, it's yours, and we'll email you straight away.",
   pendingHeading: "Thank you, {name}.",
   pendingText:
     "{pairNames}, your hosts for the evening, like to welcome each new guest themselves. They'll confirm your place for {date}, and we'll email you when they have.",
@@ -26,7 +30,8 @@ export const RSVP_WORDING = {
   interestText:
     "There's no gathering in {city} yet. We'll email you when there's a seat near you.",
   alreadyHeading: "You already have a chair, {name}.",
-  alreadyText: "See you on {date}. Your confirmation email has the details.",
+  alreadyText:
+    "See you on {date} in {where}. Your confirmation email has the details.",
   closedHeading: "Sign-ups have closed.",
   closedText:
     "This gathering isn't taking sign-ups any more. The homepage has the next one.",
@@ -44,6 +49,8 @@ export const RSVP_WORDING = {
   // A friend's link (/g/<gathering>).
   friendHeading: "{inviter} has saved you a chair",
   friendIntro: "Join them at {circle} on {when}.",
+  friendLaterIntro:
+    "That evening has passed, but there's a chair for you at {circle}'s next one, on {when}.",
   formButton: "Pull up a chair",
 
   // Cancelling (/cancel).

@@ -2,7 +2,7 @@
 // Each one only does what is due and not yet done, so it's safe to run twice
 // or to miss an hour.
 
-import { rhythmDates, type Schedule } from "../schedule";
+import { MONTHS, rhythmDates, type Schedule } from "../schedule";
 import { dbTime, localDate, localToUtc } from "../time";
 
 /** How far ahead a Circle's rhythm opens dates. */
@@ -18,12 +18,14 @@ type RhythmCircle = {
   weekday: Schedule["weekday"];
   time: string;
   capacity: number;
+  /** Months the rhythm skips, comma-separated, e.g. "January,April". */
+  pausedMonths: string | null;
 };
 
 /**
- * Opens each active Circle's dates from its rhythm, about six weeks ahead. A
- * date the Pair skipped (cancelled) or moved isn't opened again, because its
- * row still exists.
+ * Opens each active Circle's dates from its rhythm, about six weeks ahead,
+ * except in the months it pauses (e.g. January). A date the Pair skipped
+ * (cancelled) or moved isn't opened again, because its row still exists.
  */
 export async function openRhythmDates(
   db: D1Database,
@@ -32,7 +34,7 @@ export async function openRhythmDates(
   const { results } = await db
     .prepare(
       `SELECT id, slug, timezone, rhythm_week AS week, rhythm_weekday AS weekday,
-              rhythm_time AS time, capacity
+              rhythm_time AS time, capacity, rhythm_paused_months AS pausedMonths
          FROM circles
         WHERE status = 'active' AND rhythm_week IS NOT NULL
           AND rhythm_weekday IS NOT NULL AND rhythm_time IS NOT NULL`,
@@ -46,7 +48,9 @@ export async function openRhythmDates(
       new Date(now.getTime() + OPEN_DAYS_AHEAD * 86_400_000),
       circle.timezone,
     );
+    const paused = new Set(circle.pausedMonths?.split(",") ?? []);
     for (const date of rhythmDates(circle, from, to)) {
+      if (paused.has(MONTHS[Number(date.slice(5, 7)) - 1]!)) continue;
       const startsAt = localToUtc(date, circle.time, circle.timezone);
       if (startsAt <= dbTime(now)) continue;
       statements.push(

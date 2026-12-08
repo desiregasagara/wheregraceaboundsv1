@@ -1,7 +1,9 @@
 ---
 // A friend's link to a gathering, from the "bring a friend" line in guest
 // emails: /g/<gathering>?from=<signed token naming who sent it>. The friend
-// gets their own place, and who brought them is recorded.
+// gets their own place at the same Circle, and who brought them is recorded.
+// If that gathering has already happened, they're offered the same Circle's
+// next date instead (friends aren't shuffled to another Circle).
 import { env } from "cloudflare:workers";
 import RsvpDone from "../../components/RsvpDone.astro";
 import RsvpForm from "../../components/RsvpForm.astro";
@@ -12,6 +14,7 @@ import { fill } from "../../lib/rsvp-wording";
 import { dbTime } from "../../lib/time";
 import { readFriendToken } from "../../lib/server/links";
 import { gatheringDetails, requestPlace } from "../../lib/server/places";
+import { nextGatheringOfCircle } from "../../lib/server/seats";
 import { formText, isPerson, placeDeps } from "../../lib/server/requests";
 
 export const prerender = false;
@@ -27,14 +30,29 @@ const inviter = inviterId
       .bind(inviterId)
       .first<{ name: string }>()
   : null;
-const g = inviter ? await gatheringDetails(env.DB, gatheringId) : null;
-const open =
-  g !== null &&
+const sent = inviter ? await gatheringDetails(env.DB, gatheringId) : null;
+const isOpen = async (id: string) =>
   (await env.DB.prepare(
     "SELECT 1 FROM gatherings WHERE id = ? AND status = 'open' AND starts_at > ?",
   )
-    .bind(gatheringId, dbTime(new Date()))
+    .bind(id, dbTime(new Date()))
     .first()) !== null;
+
+// The gathering they'll join: the one the link was sent for, or else the same
+// Circle's next one.
+let instead: string | undefined;
+if (sent && !(await isOpen(gatheringId))) {
+  const circle = await env.DB.prepare(
+    "SELECT c.slug FROM gatherings g JOIN circles c ON c.id = g.circle_id WHERE g.id = ?",
+  )
+    .bind(gatheringId)
+    .first<{ slug: string }>();
+  instead =
+    (circle && (await nextGatheringOfCircle(env.DB, circle.slug))) || undefined;
+}
+const g = instead ? await gatheringDetails(env.DB, instead) : sent;
+const open =
+  sent !== null && (instead !== undefined || (await isOpen(gatheringId)));
 
 let result: RsvpResult | null = null;
 let problem: string | undefined;
@@ -53,7 +71,7 @@ if (g && open && Astro.request.method === "POST") {
     const outcome = await requestPlace(deps, {
       name,
       email,
-      via: { kind: "friend", gatheringId, token },
+      via: { kind: "friend", gatheringId, token, ...(instead && { instead }) },
     });
     if (outcome.outcome === "invalid" && outcome.problem !== "link") {
       problem = wording.checkDetailsText;
@@ -84,7 +102,7 @@ const inviterName = inviter?.name.split(/\s+/)[0] ?? "";
       ) : (
         <>
           <p class="mt-4">
-            {fill(wording.friendIntro, {
+            {fill(instead ? wording.friendLaterIntro : wording.friendIntro, {
               circle: g.circleName,
               when: g.when,
               inviter: inviterName,

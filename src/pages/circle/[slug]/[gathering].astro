@@ -224,6 +224,11 @@ const badgeClass: Record<string, string> = {
               {guest.overCapacity === 1 && (
                 <span class="text-xs text-muted-foreground">extra chair</span>
               )}
+              {guest.newToCircle && guest.badge !== "first time" && (
+                <span class="text-xs text-muted-foreground">
+                  first time with you
+                </span>
+              )}
             </div>
             {guest.broughtBy && (
               <p class="text-sm text-muted-foreground">

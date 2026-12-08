@@ -268,6 +268,73 @@ describe("share and friend links", () => {
   });
 });
 
+describe("friend links keep friends at the same Circle", () => {
+  beforeEach(async () => {
+    await db.batch(
+      [
+        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by)
+         VALUES ('cambridge-2027-02-12', 'cam', '2027-02-12T19:00:00Z', 14, 'hq')`,
+        `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by)
+         VALUES ('mill', 'mill-road', 'Mill Road', 'Cambridge', 'cambridge', 'Ade & Jo', 'active', 'hq')`,
+        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by)
+         VALUES ('mill-2027-02-12', 'mill', '2027-02-12T19:00:00Z', 14, 'hq')`,
+      ].map((sql) => db.prepare(sql)),
+    );
+  });
+
+  it("offers the same Circle's next date once the evening has passed, still crediting the friend", async () => {
+    const { d } = deps(WEEK_BEFORE);
+    await ask(d, "Priya");
+    const priya = (await db
+      .prepare("SELECT id FROM people WHERE name = 'Priya'")
+      .first<{ id: number }>())!.id;
+    const token = await friendToken(SECRET, priya, "cambridge-2026-12-11");
+    const later = deps(new Date("2026-12-20T12:00:00Z")).d;
+    const result = await requestPlace(later, {
+      name: "Femi",
+      email: "femi@example.com",
+      via: {
+        kind: "friend",
+        gatheringId: "cambridge-2026-12-11",
+        token,
+        instead: "cambridge-2027-02-12",
+      },
+    });
+    expect(result).toMatchObject({
+      outcome: "seated",
+      gathering: { id: "cambridge-2027-02-12" },
+    });
+    expect(
+      await db
+        .prepare(
+          "SELECT invited_by_person_id AS by FROM rsvps r JOIN people p ON p.id = r.person_id WHERE p.name = 'Femi'",
+        )
+        .first(),
+    ).toEqual({ by: priya });
+  });
+
+  it("won't move a friend to another Circle", async () => {
+    const { d } = deps(WEEK_BEFORE);
+    await ask(d, "Priya");
+    const priya = (await db
+      .prepare("SELECT id FROM people WHERE name = 'Priya'")
+      .first<{ id: number }>())!.id;
+    const token = await friendToken(SECRET, priya, "cambridge-2026-12-11");
+    expect(
+      await requestPlace(d, {
+        name: "Femi",
+        email: "femi@example.com",
+        via: {
+          kind: "friend",
+          gatheringId: "cambridge-2026-12-11",
+          token,
+          instead: "mill-2027-02-12",
+        },
+      }),
+    ).toEqual({ outcome: "invalid", problem: "link" });
+  });
+});
+
 describe("cancelling", () => {
   it("shows what the link is for, then cancels and passes the chair on", async () => {
     const { d, sent, settle } = deps(WEEK_BEFORE);

@@ -2,6 +2,7 @@
 // the earliest gathering in the person's city, or a note of their interest.
 // Answers with the heading and text to show.
 import type { APIRoute } from "astro";
+import { getEntry } from "astro:content";
 import { loadRsvpWording } from "../../lib/rsvp-content";
 import { rsvpResult } from "../../lib/rsvp-result";
 import { requestPlace } from "../../lib/server/places";
@@ -27,10 +28,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   }
 
+  // The site's own country (Site settings); the form only asks for a city.
+  const { country } = (await getEntry("site", "main"))!.data;
   const outcome = await requestPlace(placeDeps(locals), {
     name,
     email: formText(form, "email"),
-    via: { kind: "city", city: formText(form, "city") },
+    via: {
+      kind: "city",
+      city: formText(form, "city"),
+      country,
+      area: formText(form, "area"),
+    },
   });
   const status = outcome.outcome === "invalid" ? 400 : 200;
   return Response.json(rsvpResult(outcome, wording, name), { status });
