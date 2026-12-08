@@ -119,11 +119,6 @@ export const homePage = defineType({
         "{date} and {time} are filled in automatically, e.g. “Next gathering: {date}, {time}”.",
       ),
       line("signupButton", "Sign-up button"),
-      line(
-        "signupNote",
-        "Line under the sign-up form",
-        "Tells people what happens next.",
-      ),
     ]),
 
     defineField({

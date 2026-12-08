@@ -144,7 +144,6 @@ const home = defineCollection({
       intro: text,
       nextGatheringLabel: text,
       signupButton: text,
-      signupNote: text,
     }),
     pillars: z.array(z.object({ title: text, text })).min(1),
     pillarsPhoto: photo,

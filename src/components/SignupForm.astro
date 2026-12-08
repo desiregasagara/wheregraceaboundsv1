@@ -16,12 +16,10 @@ interface Props {
   /** Where on the site this form sits, included in the sign-up email. */
   source: string;
   button: string;
-  /** A short line under the form; hidden once they've signed up. */
-  note?: string;
   class?: string;
 }
 
-const { source, button, note, class: className } = Astro.props;
+const { source, button, class: className } = Astro.props;
 const forms = (await getEntry("home", "main"))!.data.forms;
 const rsvp = await loadRsvpWording();
 ---
@@ -71,11 +69,6 @@ const rsvp = await loadRsvpWording();
     <Turnstile class="sm:col-span-2" />
     <p data-retry hidden role="alert" class="text-sm sm:col-span-2"></p>
     <FormError class="sm:col-span-2" />
-    {note && (
-      <p class="text-center text-sm text-muted-foreground sm:col-span-2">
-        {note}
-      </p>
-    )}
   </form>
   <div data-done hidden role="status">
     <p

@@ -24,11 +24,7 @@ const { hero, intro, nextGathering } = Astro.props;
     <p class="mx-auto mt-10 max-w-xl text-lg text-muted-foreground">{intro}</p>
     <p class="eyebrow mt-6 text-primary">{nextGathering}</p>
     <div id="join" class="mx-auto mt-8 max-w-xl scroll-mt-28 text-left">
-      <SignupForm
-        source="Homepage"
-        button={hero.signupButton}
-        note={hero.signupNote}
-      />
+      <SignupForm source="Homepage" button={hero.signupButton} />
     </div>
   </div>
 </section>
