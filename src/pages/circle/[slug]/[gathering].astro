@@ -15,6 +15,9 @@ import {
   gatheringOfCircle,
   listLocations,
   markAttended,
+  messageGuests,
+  messageRecipients,
+  MESSAGES_PER_DAY,
   removeGuest,
   roster,
   skipGathering,
@@ -46,6 +49,8 @@ let full: {
   seated: number;
   capacity: number;
 } | null = null;
+/** What the Pair had written, kept if their message couldn't be sent. */
+let draft: { subject: string; message: string } | null = null;
 
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
@@ -121,6 +126,26 @@ if (Astro.request.method === "POST") {
     );
     if (result.ok) done = "changed";
     else problem = result.problem;
+  } else if (action === "message") {
+    const result = await messageGuests(
+      deps,
+      circle,
+      gatheringId,
+      {
+        subject: formText(form, "subject"),
+        message: String(form.get("message") ?? ""),
+        includeWaitlist: form.has("includeWaitlist"),
+      },
+      viewer.email,
+    );
+    if (result.ok) done = "messaged";
+    else {
+      problem = result.problem;
+      draft = {
+        subject: formText(form, "subject"),
+        message: String(form.get("message") ?? ""),
+      };
+    }
   } else if (action === "skip") {
     if (await skipGathering(deps, circle, gatheringId, viewer.email)) {
       return Astro.redirect(`${base}?m=skipped`, 303);
@@ -137,6 +162,8 @@ const pending = guests.filter((guest) => guest.status === "pending");
 const seated = guests.filter((guest) => guest.status === "confirmed");
 const waiting = guests.filter((guest) => guest.status === "waitlist");
 const started = g.startsAt <= dbTime(new Date());
+const toMessage = messageRecipients(guests, false).length;
+const waitingWithEmail = messageRecipients(guests, true).length - toMessage;
 const changeable = g.status === "open" && !started;
 const badgeClass: Record<string, string> = {
   "first time": "bg-primary text-primary-foreground",
@@ -469,6 +496,75 @@ const badgeClass: Record<string, string> = {
     </section>
   )}
 
+  {g.status !== "cancelled" && toMessage + waitingWithEmail > 0 && (
+    <details
+      id="message"
+      class="mt-10 scroll-mt-4 rounded-lg border bg-card p-5"
+      open={draft !== null}
+    >
+      <summary class="cursor-pointer text-lg">Message guests</summary>
+      <p class="mt-2 text-sm text-muted-foreground">
+        {started
+          ? "A thank-you, or something to follow up."
+          : "Something to bring, a change of plan, or a welcome."}{" "}
+        Each guest gets their own email from Where Grace Abounds, signed from
+        you; replies come to your email.
+      </p>
+      <form
+        method="post"
+        class="mt-4 grid gap-4"
+        data-confirm-count={toMessage}
+        data-confirm-waiting={waitingWithEmail}
+        data-message
+      >
+        <input type="hidden" name="action" value="message" />
+        <label class="grid gap-1 text-sm">
+          <span class="font-medium">Subject</span>
+          <input
+            required
+            maxlength="120"
+            name="subject"
+            value={draft?.subject ?? ""}
+            class="field"
+            placeholder={
+              started
+                ? "Thank you for coming"
+                : `A note before ${g.when.split(",")[0]}`
+            }
+          />
+        </label>
+        <label class="grid gap-1 text-sm">
+          <span class="font-medium">Message</span>
+          <textarea
+            required
+            maxlength="5000"
+            rows="6"
+            name="message"
+            class="field resize-y"
+            placeholder="Write as you would to a friend. They'll be greeted by name."
+          >{draft?.message ?? ""}</textarea>
+        </label>
+        {waitingWithEmail > 0 && (
+          <label class="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="includeWaitlist"
+              class="size-4 accent-primary"
+              data-include-waitlist
+            />
+            Also send to the {waitingWithEmail} on the waitlist
+          </label>
+        )}
+        <p class="text-xs text-muted-foreground">
+          Goes to {toMessage} {toMessage === 1 ? "person" : "people"}
+          {started ? " who came" : " with a chair"}. Up to {MESSAGES_PER_DAY}{" "}
+          messages a day for each date.
+        </p>
+        <button class="btn-primary justify-self-start">Send</button>
+      </form>
+    </details>
+  )}
+
   {changeable && (
     <details class="mt-10 rounded-lg border bg-card p-5">
       <summary class="cursor-pointer text-lg">Skip this date</summary>
@@ -497,6 +593,24 @@ const badgeClass: Record<string, string> = {
     const chosen = location.querySelector<HTMLElement>("option:checked");
     const capacity = chosen?.dataset["capacity"];
     if (chairs && capacity) chairs.value = capacity;
+  });
+
+  // A link to a folded section (e.g. #message from the Circle page) opens it.
+  const { hash } = window.location;
+  const target = hash && document.getElementById(hash.slice(1));
+  if (target instanceof HTMLDetailsElement) target.open = true;
+
+  // Say how many people a message goes to, before it's sent.
+  const message = document.querySelector<HTMLFormElement>("form[data-message]");
+  message?.addEventListener("submit", (event) => {
+    const waitlist = message.querySelector<HTMLInputElement>(
+      "[data-include-waitlist]",
+    );
+    const count =
+      Number(message.dataset["confirmCount"]) +
+      (waitlist?.checked ? Number(message.dataset["confirmWaiting"]) : 0);
+    if (!confirm(`Send this to ${count} ${count === 1 ? "person" : "people"}?`))
+      event.preventDefault();
   });
 
   // Ask before removing a guest or skipping a date.

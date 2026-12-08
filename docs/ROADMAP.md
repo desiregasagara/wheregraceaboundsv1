@@ -859,6 +859,11 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   (`origin = 'pair'`) for extra evenings or a Circle without a rhythm; people,
   past gatherings and the rest as tiles. Settings regrouped, with resting set
   apart and warning that it deletes every location.
+- **Messaging guests, HQ's way to /admin, and gentler regulars** (2026-12-08):
+  a Pair can email everyone at a date (each guest separately, in the branded
+  layout, replies to the Pair; 3 a day per date); HQ sees "HQ admin" in the
+  workspace; a regular is now 3 of the city's last 10 nights
+  (`0005_regulars.sql`).
 
 ### 6.5 Pair workspace · `BUILD` · built
 

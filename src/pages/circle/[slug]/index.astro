@@ -269,6 +269,14 @@ const tiles = [
               Change date, time or chairs
             </a>
           )}
+          {next.seated > 0 && (
+            <a
+              href={`${base}/${next.id}#message`}
+              class="text-sm underline underline-offset-2"
+            >
+              Message guests
+            </a>
+          )}
         </div>
       </article>
     ) : (

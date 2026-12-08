@@ -15,6 +15,7 @@ import {
   saveLocation,
   type LocationInput,
   type NewGathering,
+  type GuestMessage,
   cityNights,
   datesWithoutLocation,
   upcomingGatherings,
@@ -23,6 +24,7 @@ import {
   circleBySlug,
   decline,
   markAttended,
+  messageGuests,
   removeGuest,
   roster,
   saveSettings,
@@ -522,6 +524,91 @@ describe("adding a date by hand", () => {
       .prepare("UPDATE circles SET status = 'resting' WHERE id = 'cam'")
       .run();
     expect(await add()).toMatchObject({ ok: false });
+  });
+});
+
+describe("messaging guests", () => {
+  const waitlist = (d: Deps, name: string) =>
+    requestPlace(d, {
+      name,
+      email: `${name.toLowerCase()}@example.com`,
+      via: { kind: "city", city: "Cambridge" },
+    });
+  const send = async (d: Deps, extra: Partial<GuestMessage> = {}) =>
+    messageGuests(
+      d,
+      await cambridge(),
+      "cam-dec",
+      {
+        subject: "Bring a dish",
+        message: "We're sharing food.\n\nSomething <small> is lovely.",
+        includeWaitlist: false,
+        ...extra,
+      },
+      ACTOR,
+    );
+
+  it("emails each seated guest on their own, branded, with replies to the Pair", async () => {
+    const { d, sent, settle } = deps();
+    await seatAt(d, "Ada");
+    await seatAt(d, "Ben");
+    await waitlist(d, "Wes"); // the room holds 2: Wes waits
+    await settle();
+    sent.length = 0;
+    expect(await send(d)).toEqual({ ok: true, sent: 2 });
+    await settle();
+    expect(sent.map((e) => e.to)).toEqual([
+      "ada@example.com",
+      "ben@example.com",
+    ]);
+    const [first] = sent;
+    expect(first!.subject).toBe("Bring a dish");
+    expect(first!.replyTo).toBe(ACTOR);
+    expect(first!.text).toContain("Hi Ada,\n\nWe're sharing food.");
+    expect(first!.text).toContain("From Désiré & Yolanda, your hosts");
+    expect(first!.html).toContain("Something &lt;small&gt; is lovely.");
+    expect(
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM email_log WHERE kind = 'pair_message'",
+        )
+        .first(),
+    ).toEqual({ n: 2 });
+  });
+
+  it("includes the waitlist only when asked", async () => {
+    const { d, sent, settle } = deps();
+    await seatAt(d, "Ada");
+    await seatAt(d, "Ben");
+    await waitlist(d, "Wes");
+    await settle();
+    sent.length = 0;
+    expect(await send(d, { includeWaitlist: true })).toEqual({
+      ok: true,
+      sent: 3,
+    });
+    await settle();
+    expect(sent.map((e) => e.to)).toContain("wes@example.com");
+  });
+
+  it("refuses an empty message, another Circle's date, and a fourth in a day", async () => {
+    const { d, settle } = deps();
+    await seatAt(d, "Ada");
+    expect(await send(d, { message: "  " })).toMatchObject({ ok: false });
+    const ely = (await circleBySlug(db, "ely"))!;
+    expect(
+      await messageGuests(
+        d,
+        ely,
+        "cam-dec",
+        { subject: "Hi", message: "Hi", includeWaitlist: false },
+        ACTOR,
+      ),
+    ).toMatchObject({ ok: false });
+    for (let i = 0; i < 3; i++)
+      expect(await send(d)).toMatchObject({ ok: true });
+    expect(await send(d)).toMatchObject({ ok: false });
+    await settle();
   });
 });
 

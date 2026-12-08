@@ -211,15 +211,23 @@ Where each Circle's Pair runs their gatherings, made for a phone (it can be adde
 to the home screen, `public/circle.webmanifest`). After signing in, a Pair sees
 their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
 
-- **Overview:** what needs them (newcomers to approve, who came last time), the
-  dates coming up, and the Circle's share link with a QR code for printed cards.
+- **Overview:** built around the next gathering: its chairs taken, newcomers
+  waiting for a yes, and where it meets (changed in one tap). Then the later
+  dates, each with its own location; **Add a date** by hand, for an extra
+  evening or a Circle without a rhythm; the share link with a QR code; and tiles
+  for everything else. HQ also sees a link to `/admin` in the header.
 - **A gathering:** where, when and how many first (choose one of the Circle's
   locations; its chairs fill in and can be changed for that date); who's coming,
   with _first time_, _returning_ and _regular_ badges and who brought them;
   approve or decline newcomers; remove someone who can't come (the chair passes
   on); the waitlist; **Seat a guest**, with a warning before adding a chair past
   capacity; recording who came, and adding anyone who came but wasn't on the
-  list; skipping the date (guests are told).
+  list; **Message guests** (below); skipping the date (guests are told).
+- **Message guests:** the Pair writes a subject and message to everyone with a
+  chair (after the evening, everyone who came), and the waitlist if they choose.
+  Each guest gets their own email in the branded layout
+  (`src/lib/server/email-layout.ts`), greeted by name and signed from the Pair,
+  with replies going to whoever sent it. Up to 3 messages a day per date.
 - **Locations:** the places the Circle meets, each with its private address,
   arrival notes and chairs, and one default for new dates. Locations change from
   one gathering to the next, so each date points to one. Changing an address
@@ -231,8 +239,8 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   missed, so badges stay true after the event.
 - **Past gatherings:** every gathering held, with how many came.
 - **Settings:** names, area and phone, the rhythm that opens dates by itself and
-  the months it skips, default chairs (when there's no default location),
-  approving newcomers, and resting (which deletes every location's address).
+  the months it skips, chairs for new dates (only when there's no usual
+  location), approving newcomers, and resting (which deletes every location).
 - **Warnings:** a date within two weeks with no location yet is flagged on the
   overview, since locations often change from one gathering to the next.
 
