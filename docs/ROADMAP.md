@@ -864,6 +864,10 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   layout, replies to the Pair; 3 a day per date); HQ sees "HQ admin" in the
   workspace; a regular is now 3 of the city's last 10 nights
   (`0005_regulars.sql`).
+- **Plan ahead** (2026-12-08): a page with the next six months of dates,
+  including those the rhythm will open later; skip one in advance, bring it
+  back, or open it early to choose where it meets. The Circle page always shows
+  the next three dates, however far off.
 
 ### 6.5 Pair workspace · `BUILD` · built
 

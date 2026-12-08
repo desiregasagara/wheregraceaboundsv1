@@ -1,0 +1,222 @@
+---
+// Planning ahead: the next six months of dates, including those the rhythm
+// hasn't opened yet. A date not yet open can be skipped in advance, or opened
+// early to choose where it meets; a skipped one can be brought back.
+import { env } from "cloudflare:workers";
+import Workspace from "../../../components/Workspace.astro";
+import { circleForViewer } from "../../../lib/server/circle-access";
+import {
+  PLAN_MONTHS,
+  openEarly,
+  planAhead,
+  skipAhead,
+  unskip,
+  type PlannedDate,
+} from "../../../lib/server/planning";
+import { formText } from "../../../lib/server/requests";
+import { listLocations } from "../../../lib/server/workspace";
+import { workspaceMessage } from "../../../lib/workspace-messages";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+const circle = await circleForViewer(
+  env.DB,
+  viewer,
+  Astro.params["slug"] ?? "",
+);
+if (!circle) return new Response("Not found", { status: 404 });
+const base = `/circle/${circle.slug}`;
+const here = `${base}/ahead`;
+let problem: string | null = null;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = formText(form, "action");
+  const now = new Date();
+  if (action === "skip") {
+    const result = await skipAhead(
+      env.DB,
+      circle,
+      formText(form, "date"),
+      now,
+      viewer.email,
+    );
+    if (result.ok) return Astro.redirect(`${here}?m=skipped_ahead`, 303);
+    problem = result.problem;
+  } else if (action === "unskip") {
+    const result = await unskip(
+      env.DB,
+      circle,
+      formText(form, "gathering"),
+      now,
+      viewer.email,
+    );
+    if (result.ok) return Astro.redirect(`${here}?m=unskipped`, 303);
+    problem = result.problem;
+  } else if (action === "open") {
+    const result = await openEarly(
+      env.DB,
+      circle,
+      formText(form, "date"),
+      formText(form, "locationId"),
+      now,
+      viewer.email,
+    );
+    if (result.ok) return Astro.redirect(`${base}/${result.id}?m=added`, 303);
+    problem = result.problem;
+  }
+}
+
+const now = new Date();
+const plan = await planAhead(env.DB, circle, now);
+const locations = await listLocations(env.DB, circle, now);
+const defaultLocation = locations.find((l) => l.isDefault);
+const dayOf = (d: PlannedDate) => d.when.split(", ")[0];
+const timeOf = (d: PlannedDate) => d.when.split(", ")[1];
+// Months, for headings: "March 2027".
+const monthOf = (d: PlannedDate) =>
+  new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: circle.timezone,
+  }).format(new Date(d.startsAt));
+const byMonth = plan.reduce<[string, PlannedDate[]][]>((months, d) => {
+  const month = monthOf(d);
+  const last = months.at(-1);
+  if (last?.[0] === month) last[1].push(d);
+  else months.push([month, [d]]);
+  return months;
+}, []);
+const rhythm =
+  circle.rhythmWeek && circle.rhythmWeekday
+    ? `the ${circle.rhythmWeek} ${circle.rhythmWeekday} of each month`
+    : null;
+---
+
+<Workspace
+  title="Plan ahead"
+  back={{ href: base, label: circle.name }}
+  message={workspaceMessage(Astro.url)}
+>
+  <h1 class="mt-8 text-3xl">Plan ahead</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    The next {PLAN_MONTHS} months.{" "}
+    {rhythm
+      ? `Dates for ${rhythm} open for guests by themselves about six weeks before. Skip any ahead of time, or open one early to choose where it meets.`
+      : "You don't have a rhythm, so only dates you've added are here. Set one in Settings, or add dates from the Circle page."}
+  </p>
+  {problem && (
+    <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
+      {problem}
+    </p>
+  )}
+
+  {plan.length === 0 ? (
+    <p class="mt-8 rounded-lg border border-dashed p-5 text-sm">
+      Nothing in the next {PLAN_MONTHS} months.{" "}
+      <a href={`${base}#add`} class="underline underline-offset-2">
+        Add a date
+      </a>
+    </p>
+  ) : (
+    byMonth.map(([month, dates]) => (
+      <section class="mt-8">
+        <h2 class="eyebrow text-primary">{month}</h2>
+        <ul class="mt-3 grid gap-3">
+          {dates.map((d) => (
+            <li
+              class:list={[
+                "rounded-lg p-4",
+                d.state === "open" && "border bg-card",
+                d.state === "planned" && "border border-dashed",
+                d.state === "skipped" && "border border-dashed opacity-70",
+              ]}
+            >
+              <div class="flex items-baseline justify-between gap-3">
+                {d.id && d.state === "open" ? (
+                  <a
+                    href={`${base}/${d.id}`}
+                    class="font-medium underline-offset-2 hover:underline"
+                  >
+                    {dayOf(d)}
+                  </a>
+                ) : (
+                  <span
+                    class:list={[
+                      "font-medium",
+                      d.state === "skipped" && "line-through",
+                    ]}
+                  >
+                    {dayOf(d)}
+                  </span>
+                )}
+                <span class="shrink-0 text-sm text-muted-foreground">
+                  {timeOf(d)}
+                </span>
+              </div>
+              <p class="text-sm text-muted-foreground">
+                {d.state === "open" &&
+                  `Open · ${d.seated} of ${d.capacity} chairs · ${d.locationLabel ?? "no location yet"}`}
+                {d.state === "planned" &&
+                  `Opens ${d.opens} · ${d.locationLabel ?? "no location yet"}`}
+                {d.state === "skipped" && "Skipped"}
+              </p>
+
+              {d.state === "planned" && (
+                <div class="mt-3 grid gap-3">
+                  {locations.length > 0 && (
+                    <form method="post" class="flex items-end gap-3">
+                      <input type="hidden" name="action" value="open" />
+                      <input type="hidden" name="date" value={d.date} />
+                      <label class="min-w-0 flex-1 text-sm">
+                        <span class="font-medium">Where</span>
+                        <select name="locationId" class="field">
+                          <option value="">
+                            {defaultLocation
+                              ? `${defaultLocation.label} (usual)`
+                              : "Decide later"}
+                          </option>
+                          {locations
+                            .filter((l) => !l.isDefault)
+                            .map((l) => (
+                              <option value={l.id}>{l.label}</option>
+                            ))}
+                        </select>
+                      </label>
+                      <button class="btn-primary !px-4 !py-2.5 !text-[0.7rem]">
+                        Open now
+                      </button>
+                    </form>
+                  )}
+                  <form method="post">
+                    <input type="hidden" name="action" value="skip" />
+                    <input type="hidden" name="date" value={d.date} />
+                    <button class="text-sm underline underline-offset-2">
+                      Skip this date
+                    </button>
+                  </form>
+                </div>
+              )}
+              {d.state === "skipped" && d.id && (
+                <form method="post" class="mt-2">
+                  <input type="hidden" name="action" value="unskip" />
+                  <input type="hidden" name="gathering" value={d.id} />
+                  <button class="text-sm underline underline-offset-2">
+                    Bring it back
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  )}
+
+  <p class="mt-10 text-sm">
+    <a href={`${base}#add`} class="underline underline-offset-2">
+      + Add a date that isn't on your rhythm
+    </a>
+  </p>
+</Workspace>

@@ -238,6 +238,12 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   can mark this Circle's as came / didn't come and add a session that was
   missed, so badges stay true after the event.
 - **Past gatherings:** every gathering held, with how many came.
+- **Plan ahead** (`src/lib/server/planning.ts`): the next six months of dates,
+  including those the rhythm hasn't opened yet (worked out from the rhythm, not
+  stored). A Pair can skip one in advance (stored as skipped under the id the
+  rhythm would give it, so the hourly job never opens it), bring it back, or
+  open it early to choose where it meets. The overview always shows at least
+  the next three dates, however far off.
 - **Settings:** names, area and phone, the rhythm that opens dates by itself and
   the months it skips, chairs for new dates (only when there's no usual
   location), approving newcomers, and resting (which deletes every location).

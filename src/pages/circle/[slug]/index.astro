@@ -28,6 +28,7 @@ import {
 } from "../../../lib/time";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 import { keepsFilling, readyToLead } from "../../../lib/server/growth";
+import { planAhead } from "../../../lib/server/planning";
 
 export const prerender = false;
 
@@ -78,6 +79,12 @@ if (Astro.request.method === "POST") {
 const now = new Date();
 const upcoming = await upcomingGatherings(env.DB, circle, now);
 const [next, ...later] = upcoming;
+// Always show at least the next three dates, however far off: those the
+// rhythm hasn't opened yet come from the plan.
+const SHOW_AT_LEAST = 3;
+const notOpenYet = (await planAhead(env.DB, circle, now))
+  .filter((d) => d.state === "planned")
+  .slice(0, Math.max(0, SHOW_AT_LEAST - upcoming.length));
 // Dates within two weeks with nowhere to send guests are picked out.
 const needsWhere = new Set(
   datesWithoutLocation(upcoming, now).map((g) => g.id),
@@ -295,7 +302,7 @@ const tiles = [
     )}
   </section>
 
-  {later.length > 0 && (
+  {later.length + notOpenYet.length > 0 && (
     <section class="mt-10" aria-labelledby="later-heading">
       <h2 id="later-heading" class="text-2xl">
         Later dates
@@ -348,9 +355,31 @@ const tiles = [
             )}
           </li>
         ))}
+        {notOpenYet.map((d) => (
+          <li class="rounded-lg border border-dashed p-4">
+            <a
+              href={`${base}/ahead`}
+              class="flex items-baseline justify-between gap-3"
+            >
+              <span class="font-medium">{d.when.split(", ")[0]}</span>
+              <span class="shrink-0 text-sm text-muted-foreground">
+                {d.when.split(", ")[1]}
+              </span>
+            </a>
+            <p class="text-sm text-muted-foreground">
+              Not open yet · opens for guests {d.opens}
+            </p>
+          </li>
+        ))}
       </ul>
     </section>
   )}
+
+  <p class="mt-4 text-sm">
+    <a href={`${base}/ahead`} class="underline underline-offset-2">
+      Plan ahead: the next six months →
+    </a>
+  </p>
 
   {circle.status === "active" && (
     <details
