@@ -4,6 +4,8 @@ import type { Email } from "../lib/server/email";
 import { sendPairDigests } from "../lib/server/pair-digest";
 import { requestPlace, type Deps } from "../lib/server/places";
 import {
+  addGathering,
+  moveToLocation,
   addPastSession,
   addWalkIn,
   circlePeople,
@@ -12,6 +14,7 @@ import {
   removeLocation,
   saveLocation,
   type LocationInput,
+  type NewGathering,
   cityNights,
   datesWithoutLocation,
   upcomingGatherings,
@@ -427,6 +430,98 @@ describe("changing a date", () => {
         ACTOR,
       ),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("moving a date to another location", () => {
+  it("keeps the date and time, takes the new place's chairs, and resends the address", async () => {
+    const { d } = deps();
+    await seatAt(d, "Ada");
+    await db
+      .prepare("UPDATE rsvps SET address_sent_at = '2026-12-09T19:00:00Z'")
+      .run();
+    expect(
+      await moveToLocation(d, await cambridge(), "cam-dec", "2", ACTOR),
+    ).toEqual({ ok: true });
+    expect(
+      await db
+        .prepare(
+          "SELECT starts_at AS s, capacity AS c, location_id AS l FROM gatherings WHERE id = 'cam-dec'",
+        )
+        .first(),
+    ).toEqual({ s: "2026-12-11T19:00:00Z", c: 10, l: 2 });
+    expect(
+      await db.prepare("SELECT address_sent_at AS a FROM rsvps").first(),
+    ).toEqual({ a: null });
+  });
+
+  it("goes back to the usual place, and refuses another Circle's date or place", async () => {
+    const { d } = deps();
+    await moveToLocation(d, await cambridge(), "cam-dec", "2", ACTOR);
+    await moveToLocation(d, await cambridge(), "cam-dec", "", ACTOR);
+    expect(
+      await db
+        .prepare(
+          "SELECT capacity AS c, location_id AS l FROM gatherings WHERE id = 'cam-dec'",
+        )
+        .first(),
+    ).toEqual({ c: 14, l: null });
+    expect(
+      await moveToLocation(d, await cambridge(), "ely-dec", "2", ACTOR),
+    ).toMatchObject({ ok: false });
+    expect(
+      await moveToLocation(d, await cambridge(), "cam-dec", "999", ACTOR),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+describe("adding a date by hand", () => {
+  const add = async (input: Partial<NewGathering> = {}) =>
+    addGathering(
+      db,
+      await cambridge(),
+      { date: "2027-01-22", time: "19:30", locationId: "", ...input },
+      WEEK_BEFORE,
+      ACTOR,
+    );
+
+  it("opens it for guests, with chairs from its location", async () => {
+    expect(await add()).toEqual({ ok: true, id: "cambridge-2027-01-22" });
+    expect(await add({ date: "2027-01-29", locationId: "2" })).toMatchObject({
+      ok: true,
+    });
+    const { results } = await db
+      .prepare(
+        "SELECT starts_at AS s, capacity AS c, status, origin FROM gatherings WHERE id LIKE 'cambridge-%' ORDER BY starts_at",
+      )
+      .all();
+    expect(results).toEqual([
+      { s: "2027-01-22T19:30:00Z", c: 14, status: "open", origin: "pair" },
+      { s: "2027-01-29T19:30:00Z", c: 10, status: "open", origin: "pair" },
+    ]);
+  });
+
+  it("brings back a skipped date rather than clashing with it", async () => {
+    const { d } = deps();
+    await skipGathering(d, await cambridge(), "cam-dec", ACTOR);
+    expect(await add({ date: "2026-12-11", time: "19:00" })).toEqual({
+      ok: true,
+      id: "cam-dec",
+    });
+  });
+
+  it("refuses the past, a second date on one day, and a resting Circle", async () => {
+    expect(await add({ date: "2026-11-01" })).toMatchObject({ ok: false });
+    expect(await add({ time: "7pm" })).toMatchObject({ ok: false });
+    expect(await add({ date: "2026-12-11", time: "15:00" })).toMatchObject({
+      ok: false,
+      problem: "You already have a gathering on that day.",
+    });
+    expect(await add({ locationId: "999" })).toMatchObject({ ok: false });
+    await db
+      .prepare("UPDATE circles SET status = 'resting' WHERE id = 'cam'")
+      .run();
+    expect(await add()).toMatchObject({ ok: false });
   });
 });
 

@@ -10,6 +10,9 @@ export const WORKSPACE_MESSAGES: Record<string, string> = {
   changed: "Saved. Guests have been told about anything that changed.",
   skipped: "That date is skipped, and everyone who'd signed up has been told.",
   saved: "Saved.",
+  added: "Date added. It's open for guests now.",
+  moved:
+    "Location changed. Anyone who already had the address gets the new one.",
   removed_location: "Removed, and its address deleted.",
   apprentice:
     "Added as an apprentice. They've been emailed an invitation to sign in.",

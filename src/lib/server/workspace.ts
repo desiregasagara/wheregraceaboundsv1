@@ -5,7 +5,13 @@
 
 import { cityKey } from "../city";
 import { MONTHS, WEEKDAYS, WEEKS } from "../schedule";
-import { dbTime, describeLocal, localToUtc } from "../time";
+import {
+  dbTime,
+  describeLocal,
+  localDate,
+  localTime,
+  localToUtc,
+} from "../time";
 import { normalizeEmail, looksLikeEmail } from "./auth";
 import {
   declinedEmail,
@@ -606,6 +612,157 @@ export async function skipGathering(
     told: results.length,
   });
   return true;
+}
+
+/** A location's chairs, or for "" the default location's, or else the Circle's. */
+async function chairsFor(
+  db: D1Database,
+  circle: Circle,
+  locationId: number | null,
+) {
+  const row = await db
+    .prepare(
+      `SELECT capacity FROM locations
+        WHERE circle_id = ? AND archived_at IS NULL
+          AND ${locationId === null ? "is_default = 1" : "id = ?"}`,
+    )
+    .bind(...(locationId === null ? [circle.id] : [circle.id, locationId]))
+    .first<{ capacity: number }>();
+  return row?.capacity ?? circle.capacity;
+}
+
+/**
+ * Moves one date to another of the Circle's locations ("" for the default),
+ * keeping its date and time. Its chairs become the new location's, as when
+ * choosing a location on the date's page.
+ */
+export async function moveToLocation(
+  deps: Deps,
+  circle: Circle,
+  gatheringId: string,
+  locationId: string,
+  actor: string,
+): Promise<{ ok: true } | Problem> {
+  const g = await gatheringOfCircle(deps.db, circle, gatheringId);
+  if (!g || g.status !== "open")
+    return problem("That date can't be changed any more.");
+  const id = locationId ? Number(locationId) : null;
+  if (id === g.locationId) return { ok: true };
+  return changeGathering(
+    deps,
+    circle,
+    gatheringId,
+    {
+      date: localDate(new Date(g.startsAt), circle.timezone),
+      time: localTime(g.startsAt, circle.timezone),
+      capacity: String(await chairsFor(deps.db, circle, id)),
+      locationId,
+    },
+    actor,
+  );
+}
+
+export type NewGathering = {
+  /** Local date, e.g. "2027-03-19". */
+  date: string;
+  /** Local time, e.g. "19:00". */
+  time: string;
+  /** A location's id, or "" for the Circle's default location. */
+  locationId: string;
+};
+
+/**
+ * Adds a date by hand, beside the ones the rhythm opens: e.g. a one-off
+ * evening, or any date for a Circle without a rhythm. Its chairs come from
+ * its location. The rhythm won't open a second date on the same day.
+ */
+export async function addGathering(
+  db: D1Database,
+  circle: Circle,
+  input: NewGathering,
+  now: Date,
+  actor: string,
+): Promise<{ ok: true; id: string } | Problem> {
+  if (circle.status !== "active") {
+    return problem(
+      circle.status === "resting"
+        ? "You're resting for a season. Turn that off in Settings to add dates."
+        : "This Circle isn't taking new dates.",
+    );
+  }
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(input.date) ||
+    !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)
+  ) {
+    return problem("Please give a date and a time.");
+  }
+  const startsAt = localToUtc(input.date, input.time, circle.timezone);
+  if (startsAt <= dbTime(now)) return problem("That's in the past.");
+  if (startsAt > dbTime(new Date(now.getTime() + 366 * 86_400_000)))
+    return problem("Dates can be added up to a year ahead.");
+
+  let locationId: number | null = null;
+  if (input.locationId) {
+    const found = await db
+      .prepare(
+        "SELECT id FROM locations WHERE id = ? AND circle_id = ? AND archived_at IS NULL",
+      )
+      .bind(Number(input.locationId), circle.id)
+      .first<{ id: number }>();
+    if (!found) return problem("Please choose one of your locations.");
+    locationId = found.id;
+  }
+
+  // One gathering a day: the local day runs from midnight to midnight.
+  const nextDay = new Date(`${input.date}T00:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  const sameDay = await db
+    .prepare(
+      `SELECT 1 FROM gatherings WHERE circle_id = ? AND status IN ('open', 'closed')
+          AND starts_at >= ? AND starts_at < ?`,
+    )
+    .bind(
+      circle.id,
+      localToUtc(input.date, "00:00", circle.timezone),
+      localToUtc(nextDay.toISOString().slice(0, 10), "00:00", circle.timezone),
+    )
+    .first();
+  if (sameDay) return problem("You already have a gathering on that day.");
+
+  // The rhythm's ids are "<slug>-<date>", so taking that id stops the rhythm
+  // opening the same day again. A skipped date keeps its id, hence the suffix.
+  const capacity = await chairsFor(db, circle, locationId);
+  // A date skipped at that very time comes back, rather than clashing with it.
+  const reopened = await db
+    .prepare(
+      `UPDATE gatherings SET status = 'open', capacity = ?, location_id = ?
+        WHERE circle_id = ? AND starts_at = ? AND status = 'cancelled'
+        RETURNING id`,
+    )
+    .bind(capacity, locationId, circle.id, startsAt)
+    .first<{ id: string }>();
+  if (reopened) {
+    await audit(db, actor, "gathering.added", circle.id, reopened.id, {
+      ...input,
+    });
+    return { ok: true, id: reopened.id };
+  }
+  for (let n = 1; n <= 5; n++) {
+    const id = `${circle.slug}-${input.date}${n === 1 ? "" : `-${n}`}`;
+    const added = await db
+      .prepare(
+        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, location_id, status, origin, created_by)
+         VALUES (?, ?, ?, ?, ?, 'open', 'pair', ?)
+         ON CONFLICT DO NOTHING`,
+      )
+      .bind(id, circle.id, startsAt, capacity, locationId, actor)
+      .run();
+    if (added.meta.changes) {
+      await audit(db, actor, "gathering.added", circle.id, id, { ...input });
+      return { ok: true, id };
+    }
+  }
+  return problem("There's already a gathering at that time.");
 }
 
 export type SettingsInput = {

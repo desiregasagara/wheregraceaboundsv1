@@ -1,0 +1,55 @@
+---
+// Choose where one date meets, from the Circle's locations: one tap and Save.
+// Posts to the Circle's overview (action "where"), which keeps the date and
+// time and takes the new location's chairs.
+import type { GatheringRow, Location } from "../lib/server/workspace";
+
+interface Props {
+  gathering: GatheringRow;
+  locations: Location[];
+  /** Where the Circle's Locations page is, to add one. */
+  locationsHref: string;
+}
+const { gathering: g, locations, locationsHref } = Astro.props;
+const defaultLocation = locations.find((l) => l.isDefault);
+const others = locations.filter((l) => !l.isDefault);
+const missing = !g.hasAddress;
+const id = `where-${g.id}`;
+---
+
+{locations.length === 0 ? (
+  <p class="text-sm">
+    <span class="font-medium">Where:</span>{" "}
+    <a href={locationsHref} class="underline underline-offset-2">
+      Add your first location
+    </a>
+    <span class="block text-xs text-muted-foreground">
+      Guests are sent its address two days before.
+    </span>
+  </p>
+) : (
+  <form method="post" class="flex items-end gap-3" data-where>
+    <input type="hidden" name="action" value="where" />
+    <input type="hidden" name="gathering" value={g.id} />
+    <label for={id} class="min-w-0 flex-1 text-sm">
+      <span class:list={["font-medium", missing && "text-primary"]}>
+        {missing ? "Where? Not chosen yet" : "Where"}
+      </span>
+      <select id={id} name="locationId" class="field">
+        <option value="" selected={g.locationId === null}>
+          {defaultLocation
+            ? `${defaultLocation.label} (usual)`
+            : "Choose a location"}
+        </option>
+        {others.map((l) => (
+          <option value={l.id} selected={g.locationId === l.id}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+    </label>
+    <button class="btn-primary !px-4 !py-2.5 !text-[0.7rem]" data-where-save>
+      Save
+    </button>
+  </form>
+)}

@@ -163,11 +163,11 @@ const badgeClass: Record<string, string> = {
   )}
 
   {changeable && (
-    <section class="mt-8 rounded-lg border bg-card p-5">
+    <section id="change" class="mt-8 scroll-mt-4 rounded-lg border bg-card p-5">
       <h2 class="text-2xl">Where, when and how many</h2>
       <p class="mt-1 text-sm text-muted-foreground">
         {g.hasAddress
-          ? `Meeting at ${g.locationLabel}${g.locationId === null ? " (your default)" : ""}.`
+          ? `Meeting at ${g.locationLabel}${g.locationId === null ? " (your usual place)" : ""}.`
           : "No location yet. Guests are sent it two days before."}
       </p>
       <form method="post" class="mt-4 grid gap-4" data-where>
@@ -181,7 +181,7 @@ const badgeClass: Record<string, string> = {
               selected={g.locationId === null}
             >
               {defaultLocation
-                ? `Default: ${defaultLocation.label}`
+                ? `${defaultLocation.label} (usual)`
                 : "None chosen"}
             </option>
             {locations
@@ -248,7 +248,7 @@ const badgeClass: Record<string, string> = {
   )}
 
   {pending.length > 0 && (
-    <section class="mt-8">
+    <section id="approve" class="mt-8 scroll-mt-4">
       <h2 class="text-2xl">Waiting for your yes</h2>
       <p class="mt-1 text-sm text-muted-foreground">
         New to the Circle, from the website. They get the location only once you

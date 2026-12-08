@@ -853,6 +853,12 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   sessions in the city; the Pair can correct came / didn't come and add a missed
   session, so "returning" and "regular" stay true. A Past gatherings page lists
   every session.
+- **Circle page around the next gathering** (2026-12-08): the next date first,
+  with its location changed in one tap, chairs taken and newcomers to say yes
+  to; later dates each with their own location; **adding a date by hand**
+  (`origin = 'pair'`) for extra evenings or a Circle without a rhythm; people,
+  past gatherings and the rest as tiles. Settings regrouped, with resting set
+  apart and warning that it deletes every location.
 
 ### 6.5 Pair workspace · `BUILD` · built
 

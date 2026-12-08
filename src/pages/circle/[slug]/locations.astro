@@ -1,7 +1,7 @@
 ---
 // A Circle's locations: the places it meets, each with its address (private:
 // emailed only to seated guests, two days before), arrival notes and chairs.
-// Each date points to one; the default is used for new dates.
+// Each date points to one; the usual place (the default) is used for new dates.
 import { env } from "cloudflare:workers";
 import Workspace from "../../../components/Workspace.astro";
 import { circleForViewer } from "../../../lib/server/circle-access";
@@ -88,7 +88,7 @@ const locations = await listLocations(env.DB, circle, new Date());
             <strong>{l.label}</strong>
             {l.isDefault === 1 && (
               <span class="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
-                default
+                usual
               </span>
             )}
             <span class="block text-sm text-muted-foreground">
@@ -143,7 +143,7 @@ const locations = await listLocations(env.DB, circle, new Date());
                 checked={l.isDefault === 1}
                 class="accent-primary"
               />
-              The default for new dates
+              Our usual place: new dates meet here
             </label>
             <p class="text-xs text-muted-foreground">
               If you change the address, guests who already have it are sent the
@@ -215,7 +215,7 @@ const locations = await listLocations(env.DB, circle, new Date());
           checked={locations.length === 0}
           class="accent-primary"
         />
-        The default for new dates
+        Our usual place: new dates meet here
       </label>
       <button class="btn-primary">Add</button>
     </form>
