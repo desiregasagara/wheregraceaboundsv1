@@ -853,6 +853,14 @@ network on one page.
   network; no free-text notes about people. Update the privacy policy (D1, Resend,
   what Pairs see, how long data is kept) and tell people added from past sheets,
   in their next email, with a way to be removed.
+- **People already in the database from past sheets (to do with the privacy
+  update).** On 2026-12-08, 45 people and their attendance at the Cambridge
+  Circle's 8 gatherings from January to November 2026 were imported from the
+  founders' session notes, which tracked invitations: everyone invited and not
+  marked as unable to come was recorded as having come. Most have no email on
+  record yet. The privacy notice must cover this record (what it holds, why, how
+  to see or remove it), and each person should be told the first time we email
+  them, or in person by the Pair until then.
 - **Safeguarding:** a short policy (thirtyone:eight is the usual UK reference), a
   Pair agreement that includes it, commissioning as vouching, the
   approve-first-timers switch, and a "raise a concern" contact in every email.

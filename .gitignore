@@ -26,3 +26,10 @@ dist-ssr
 
 # Local Cloudflare secrets for wrangler dev
 .dev.vars
+
+# Session notes hold guests' names and attendance: never commit them
+# (the repository is public). Attendance is imported with
+# `bun run import:attendance`; the sheets it reads belong outside the repo too.
+docs/session-notes/
+*.attendance.csv
+attendance-*.csv
