@@ -33,30 +33,44 @@ Edit a file and the browser updates on its own.
 
 ### All scripts
 
-| Command              | What it does                                                    |
-| -------------------- | --------------------------------------------------------------- |
-| `bun run dev`        | Dev server with hot reload on port 8080                         |
-| `bun run build`      | Build the site into `dist/`                                     |
-| `bun run preview`    | Build, then run it as Cloudflare does, at http://localhost:8787 |
-| `bun run check`      | Type-check everything, including `.astro` files                 |
-| `bun run test`       | Run the tests once (Vitest)                                     |
-| `bun run test:watch` | Re-run the tests on every change                                |
-| `bun run lint`       | Check code with ESLint                                          |
-| `bun run format`     | Auto-format every file with Prettier                            |
+| Command                                            | What it does                                                          |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `bun run dev`                                      | Dev server with hot reload on port 8080                               |
+| `bun run build`                                    | Build the site into `dist/`                                           |
+| `bun run preview`                                  | Build, then run it as Cloudflare does, at http://localhost:8787       |
+| `bun run check`                                    | Type-check everything, including `.astro` files                       |
+| `bun run test`                                     | Run the tests once (Vitest)                                           |
+| `bun run test:watch`                               | Re-run the tests on every change                                      |
+| `bun run lint`                                     | Check code with ESLint                                                |
+| `bun run format`                                   | Auto-format every file with Prettier                                  |
+| `bun run format:check`                             | Check formatting without changing files (CI runs this)                |
+| `bun run deploy:staging`                           | Build and publish the staging copy (see [Staging](#staging))          |
+| `bun run db:migrate:local`                         | Set up or update your local RSVP database                             |
+| `bun run db:migrate:remote` / `db:migrate:staging` | Update the live / staging database                                    |
+| `bun run cf-typegen`                               | Refresh `worker-configuration.d.ts` after changing `wrangler.jsonc`   |
+| `bun run import:attendance`                        | Import a past sign-in sheet (see [Past attendance](#past-attendance)) |
+
+The RSVP pages (`/circle`, `/admin`) need a local database: run
+`bun run db:migrate:local` once, and copy `.dev.vars.example` to `.dev.vars`. To
+sign in locally, go to http://localhost:8080/sign-in and enter an email that leads
+a Circle, or `hello@wheregraceabounds.com` for HQ. Without a Resend key the
+sign-in email isn't sent: run `npx astro dev logs` and open the link printed there.
 
 ---
 
 ## The tech, in plain terms
 
-| Piece                                                | Role                                                                               |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [Astro](https://astro.build)                         | Builds the site into plain HTML files. There's no server to run or maintain.       |
-| [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written in the markup. |
-| [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the built files. `wrangler` is Cloudflare's command-line tool.               |
-| [Sanity](https://www.sanity.io)                      | Where all the site's words, links and photos are edited (the "Studio").            |
-| [Kit](https://kit.com)                               | Stores every form submission and sends the mailing list emails.                    |
-| Cloudflare Web Analytics                             | Counts visits without cookies (the script at the end of `Base.astro`).             |
-| TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.         |
+| Piece                                                | Role                                                                                                |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Astro](https://astro.build)                         | Builds the site into plain HTML files, plus a few pages rendered live (RSVPs, `/circle`, `/admin`). |
+| [Tailwind CSS v4](https://tailwindcss.com)           | Styling through utility classes like `mx-auto px-6 text-lg` written in the markup.                  |
+| [Cloudflare Workers](https://workers.cloudflare.com) | Hosts the site and runs its scheduled jobs. `wrangler` is Cloudflare's command-line tool.           |
+| Cloudflare D1                                        | The RSVP database: Circles, gatherings, guests (`migrations/`).                                     |
+| [Resend](https://resend.com)                         | Sends the site's emails: sign-in links, and guests' confirmations and addresses.                    |
+| [Sanity](https://www.sanity.io)                      | Where all the site's words, links and photos are edited (the "Studio").                             |
+| [Kit](https://kit.com)                               | Stores every form submission and sends the mailing list emails.                                     |
+| Cloudflare Web Analytics                             | Counts visits without cookies (the script at the end of `Base.astro`).                              |
+| TypeScript                                           | JavaScript with types. Your editor flags mistakes before you run anything.                          |
 
 Fonts (Cormorant Garamond, Great Vibes, Plus Jakarta Sans) are downloaded from Google
 Fonts **at build time** and served from this site, so visitors' browsers never contact
@@ -93,17 +107,22 @@ Google. They're set up in `astro.config.mjs`.
 │   │   ├── schedule.ts      ← Works out the next gathering date from the schedule.
 │   │   └── kit.ts           ← Sends forms to Kit. The two form addresses go here.
 │   ├── content.config.ts    ← Loads content from Sanity and checks every field.
+│   ├── worker.ts            ← Cloudflare Worker: www redirect, live pages, scheduled jobs.
+│   ├── middleware.ts        ← Sends anyone not signed in from /circle and /admin to /sign-in.
+│   ├── lib/server/          ← Code that runs only on Cloudflare: sign-in, database, jobs.
 │   ├── styles.css           ← Colours, fonts and custom classes (btn-primary, field, eyebrow).
 │   └── test/                ← Tests.
 ├── public/                  ← Files served as-is (favicon.png, apple-touch-icon.png, robots.txt).
 ├── docs/
 │   ├── EDITING.md           ← Short version; links to the team guide (a Google Doc).
 │   ├── brand/               ← Source logo (wga-monogram.jpg); the favicons are made from it.
+│   ├── templates/           ← attendance.csv: the layout for past sign-in sheets.
 │   └── ROADMAP.md           ← Planned work, in chunks.
 ├── sanity.project.json      ← Sanity project ID, dataset and Studio address (shared).
 ├── astro.config.mjs         ← Build settings, fonts and allowed image hosts.
-├── worker/index.js          ← Cloudflare Worker: redirects to www, and the daily rebuild.
-├── wrangler.jsonc           ← Cloudflare settings, including the daily schedule.
+├── migrations/              ← The RSVP database's tables, one numbered file per change.
+├── scripts/                 ← import-attendance.ts: imports past sign-in sheets.
+├── wrangler.jsonc           ← Cloudflare settings: schedules, database, staging.
 └── tsconfig.json / eslint.config.js / vitest.config.ts / bunfig.toml
 ```
 
@@ -160,19 +179,153 @@ You need to be logged in (`npx sanity login`) and a member of the Sanity project
 
 ---
 
+## Past attendance
+
+Gatherings held before the portal still count towards who's a regular. Put each
+Circle's past sign-in sheet in a spreadsheet laid out like
+[`docs/templates/attendance.csv`](docs/templates/attendance.csv): one row per
+person (`name`, and `email` and `brought by` if known), one column per gathering
+headed by its date (`2026-09-11` or `11/09/2026`), and an `x` where they came.
+Save it as CSV (Google Sheets: **File → Download → CSV**), then:
+
+```sh
+# Try it on your own copy first; this also shows anything odd in the sheet.
+bun run import:attendance -- --file sheet.csv --circle romsey \
+  --create "Romsey Living Room" --city Cambridge --pair "Sam & Hannah"
+
+# Then the real database (add --dry-run to only preview).
+bun run import:attendance -- --file sheet.csv --circle romsey --remote --yes
+```
+
+`--create` is only needed the first time, to add the Circle. Gatherings are
+taken to have started at 19:00 London time (change with `--time`). The import can
+run again with a corrected sheet: people are matched by email, or else by name, so
+nobody is added twice; give two people with the same name an email each. At the
+end it lists the city's regulars: people who came on at least 3 of the city's last
+6 gathering nights (the rule is the `attendance` view, in
+`migrations/0003_cities.sql`).
+
+## The Pair workspace (`/circle`)
+
+Where each Circle's Pair runs their gatherings, made for a phone (it can be added
+to the home screen, `public/circle.webmanifest`). After signing in, a Pair sees
+their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
+
+- **Overview:** what needs them (newcomers to approve, who came last time), the
+  dates coming up, and the Circle's share link with a QR code for printed cards.
+- **A gathering:** where, when and how many first (choose one of the Circle's
+  locations; its chairs fill in and can be changed for that date); who's coming,
+  with _first time_, _returning_ and _regular_ badges and who brought them;
+  approve or decline newcomers; remove someone who can't come (the chair passes
+  on); the waitlist; **Seat a guest**, with a warning before adding a chair past
+  capacity; recording who came, and adding anyone who came but wasn't on the
+  list; skipping the date (guests are told).
+- **Locations:** the places the Circle meets, each with its private address,
+  arrival notes and chairs, and one default for new dates. Locations change from
+  one gathering to the next, so each date points to one. Changing an address
+  sends guests who already had it the new one; removing a location deletes its
+  address.
+- **People:** everyone who's had a place, how often they've come across the city
+  and when they last came. Each person's page shows all their sessions; the Pair
+  can mark this Circle's as came / didn't come and add a session that was
+  missed, so badges stay true after the event.
+- **Past gatherings:** every gathering held, with how many came.
+- **Settings:** names, area and phone, the rhythm that opens dates by itself and
+  the months it skips, default chairs (when there's no default location),
+  approving newcomers, and resting (which deletes every location's address).
+- **Warnings:** a date within two weeks with no location yet is flagged on the
+  overview, since locations often change from one gathering to the next.
+
+- **Growing** (`src/lib/server/growth.ts`): Pairs disciple Pairs.
+  - _Regulars who might be ready_: the city's regulars who've come to this
+    Circle, have an email and aren't leading yet, most faithful first (with how
+    many people they've brought).
+  - _Make apprentice_: they join the Circle as an apprentice and are emailed an
+    invitation to sign in. Apprentices can see and help with gatherings, but
+    can't commission or make apprentices.
+  - _Invite to host_: a short email from the Pair, replies to them.
+  - _Commission a new Pair_: once the Circle has held 3 gatherings (HQ any
+    time). Their Circle starts _pending_ in the same city with the same rhythm,
+    recording this Circle as its parent, and goes live the first time one of the
+    new Pair signs in. Commissioning is vouching: trust passes from Pair to Pair.
+  - _Circles you started_: the coaching view (generation, gatherings held, how
+    full the last one was, how many came back), never their guests' details.
+  - A prompt when the room has been full 3 times running.
+- **Guides:** written by HQ in the editor (**Guides for Pairs**), each marked for
+  Pairs, apprentices or commissioning, and shown to the people they're for.
+
+Two days before each gathering the Pair is emailed who's coming
+(`src/lib/server/pair-digest.ts`). Every change is recorded in `audit_log`.
+
+## Signing in (Pairs and HQ)
+
+Pairs (`/circle`) and HQ (`/admin`) sign in with a link sent to their email; there
+are no passwords. The link works once, for 15 minutes, and opens a page with a
+**Continue** button. A session then lasts 30 days. Who may sign in is decided by
+the database: Circle members (`circle_members`) and the emails in `HQ_EMAILS`
+(`wrangler.jsonc`). Removing someone from a Circle locks them out at once. The code
+and its reasoning are in `src/lib/server/auth.ts`.
+
 ## Forms
 
-Every form sends to [Kit](https://kit.com) (`src/lib/kit.ts`), which stores each
-person as a subscriber. There are two Kit forms:
+**"Pull up a chair"** (the homepage sign-up) asks the site for a place in the
+person's city. If their city has no Circle yet, their interest is noted for HQ.
+They get an email either way. The rules are in `src/lib/server/places.ts` and
+`seats.ts`; the wording they see is in Sanity (**Studio → RSVP wording**), with
+the standard wording in `src/lib/rsvp-wording.ts` used for any empty field.
 
-| Kit form                 | Confirmation email (double opt-in)   | Used by                                                     | Fields sent                                               |
-| ------------------------ | ------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
-| **Mailing list**         | On                                   | The sign-up at the top of the page ("Pull up a chair")      | email, `first_name`, `city`, `signup_source`              |
-| **Gatherings & hosting** | Off ("Auto-confirm new subscribers") | The hosting panel, and sign-ups that tick "open to hosting" | email, `first_name`, `phone`, `city`, `form_type`, `role` |
+### Cities with several Circles
 
-`form_type` is `Hosting interest` (the hosting panel) or `Open to hosting` (the sign-up tick box). Add a `city` custom field to the Gatherings & hosting form in Kit to keep the city of "open to hosting" leads. **Only send broadcasts to
+The community belongs to the city: guests are **shuffled between its Circles** so
+each evening feels fresh, and locations change from one gathering to the next.
+
+- **Which gathering someone gets** (`chooseGathering` in `seats.ts`): from the
+  soonest gathering with a free chair, any gathering with room in the following
+  week counts, and they get the Circle they've been to least recently (one
+  they've never been to first), then the earliest. If all are full, they join the
+  earliest one's waitlist. Someone already booked in the city is told so.
+- **Areas.** Each Circle can have a public area (e.g. "Romsey", never the
+  location), set by its Pair. Messages say "See you on Friday 12 February in
+  Romsey". When a city has two or more areas, the homepage form offers an
+  optional "Where in Cambridge?" choice (`/api/areas`), defaulting to "Anywhere in
+  Cambridge, mix it up".
+- **Friends stay together.** Share links (`/c/<slug>`) and friend links go to
+  that Circle, never shuffled. A friend link for an evening that has passed
+  offers the same Circle's next date, still crediting the friend.
+- **Regulars and badges are per city**, by gathering night (two Circles meeting
+  the same Friday count once). The Pair's roster also notes "first time with you".
+- **Country.** Circles and interest have a country (ISO code, default GB), so
+  Cambridge (GB) and Cambridge (US) are different cities. The homepage uses the
+  site's country from Site settings.
+- **City view.** Pairs see the whole city's next nights on their overview once it
+  has more than one Circle; HQ sees every city at `/admin`.
+- **Paused months.** Each Circle's rhythm can skip months (Settings), e.g.
+  January, April and September for Cambridge, so dates aren't opened by mistake.
+
+Spreading newcomers evenly between rooms is a later step: it would be a change
+to `chooseGathering`'s tie-break.
+
+The same form posts to [Kit](https://kit.com) (`src/lib/kit.ts`) only if the
+person ticks "keep me posted", to the **Mailing list** form, which sends a
+confirmation email first (double opt-in). The site no longer has a hosting form or
+hosting prompts: hosting is offered to people who've been to gatherings. Kit's
+**Gatherings & hosting** form keeps the hosting interest gathered before.
+**Only send broadcasts to
 subscribers of the Mailing list form**, using a segment of "subscribed via Mailing
-list". People in Gatherings & hosting haven't agreed to newsletters.
+list". People in Gatherings & hosting, and people who only RSVP'd, haven't agreed
+to newsletters.
+
+**Other RSVP pages**, all rendered live and kept out of search results:
+
+| Page                    | What it's for                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `/c/<slug>`             | A Circle's share link, e.g. `/c/cambridge`, for the Pair to send to people they invite   |
+| `/g/<gathering>?from=…` | The "bring a friend" link in guest emails; records who brought whom                      |
+| `/cancel?t=…`           | The cancel link in guest emails. Opening it only shows what it's for; the button cancels |
+
+Every RSVP form has Cloudflare **Turnstile**'s "not a robot" check
+(`src/components/Turnstile.astro`) and the hidden honeypot field. Locally, Turnstile
+uses Cloudflare's test keys, which always pass.
 
 **Connecting the forms:** paste each form's address into `KIT_FORMS` in
 `src/lib/kit.ts`. Find it in Kit by opening the form and clicking **Embed → HTML**:
@@ -193,18 +346,23 @@ filled in, so nobody is lost. A hidden "honeypot" field filters out most spam bo
 ## Deployment (Cloudflare)
 
 The site is a [Cloudflare Worker](https://developers.cloudflare.com/workers/) that
-serves static files. It's connected to this GitHub repository.
+serves static files and renders the RSVP pages live. It's connected to this GitHub
+repository.
 
-- **Every push to `main` builds and deploys to production.** There is no staging step,
-  so anything merged into `main` goes live within a minute or two.
+- **Every push to `main` builds and deploys to production**, so anything merged into
+  `main` goes live within a minute or two. Try visible changes on
+  [staging](#staging) first.
 - **Every Publish in the Studio also rebuilds the site.** A Sanity webhook calls a
   Cloudflare deploy hook, so content changes go live within a couple of minutes.
 - **The site also rebuilds every morning at 05:00 UTC**, so the next gathering date
   (worked out from the schedule by `src/lib/schedule.ts`) moves on by itself the day
   after each gathering. The cron trigger is in `wrangler.jsonc`, and
-  `worker/index.js` calls the deploy hook. The hook's URL is a Worker secret,
-  `DEPLOY_HOOK_URL`, set in the Cloudflare dashboard; it isn't in the repo. Check
-  the Worker's logs if the date ever stops moving on.
+  `src/worker.ts` calls the deploy hook. The hook's URL is the Worker **secret**
+  `DEPLOY_HOOK_URL` (it isn't in the repo). It must be a _secret_, not a plain-text
+  variable: every deploy removes plain-text variables added in the dashboard, which
+  is how the rebuild silently stopped from 3 November to 8 December 2026. If it's
+  missing or the hook refuses, HQ is now emailed.
+- **Every hour**, the same Worker runs the gathering jobs (`src/lib/server/jobs.ts`).
 - To work on something without publishing it, use another branch and merge it into
   `main` when it's ready.
 - Build progress, logs and rollbacks are under **Workers & Pages → (this worker) →
@@ -214,8 +372,21 @@ serves static files. It's connected to this GitHub repository.
 On each push, Cloudflare runs `bun run build`, which writes the site to `dist/`, and
 then publishes it with `npx wrangler deploy`, which reads `wrangler.jsonc`. The
 `name` in `wrangler.jsonc` must match the Worker's name in the Cloudflare dashboard.
-`wrangler` is run through `npx` (in package scripts, `npm exec --yes -- wrangler`),
-the same way Cloudflare runs it, so it isn't a project dependency.
+The build also writes the Worker's settings to `dist/server/wrangler.json`, which
+`wrangler deploy` picks up. In package scripts, wrangler is called as
+`npm exec --yes -- wrangler`.
+
+### Staging
+
+A separate copy of the site, the `wheregraceabounds-staging` Worker, with its own
+empty database and no daily rebuild. Search engines are told not to list it.
+`bun run deploy:staging` builds and publishes your current branch there (you need
+to be logged in: `npm exec --yes -- wrangler login`). Check it on staging, then
+merge into `main`.
+
+The staging settings are the `env.staging` block in `wrangler.jsonc`. Cloudflare
+chooses them while the site is built (`CLOUDFLARE_ENV=staging`), not when it's
+deployed.
 
 **Before you push:**
 
@@ -225,6 +396,17 @@ bun run test      # tests pass
 bun run preview   # the site works when run the way Cloudflare runs it
 ```
 
+### Automatic checks and updates
+
+- **CI** (`.github/workflows/ci.yml`) runs the type check, lint, formatting check,
+  tests and a full build on every pull request and every push to `main`. `main`
+  only accepts changes that pass.
+- **Dependabot** (`.github/dependabot.yml`) opens a few grouped pull requests each
+  Monday. The **dev-tools** group (tests, linting, formatting, types) merges itself
+  once CI passes. The **site** group (Astro, Tailwind, wrangler) waits for you:
+  deploy its branch to staging, check the site, then merge. Major versions are left
+  for a deliberate yearly upgrade; security fixes still come through.
+
 ---
 
 ## Tests
@@ -232,14 +414,78 @@ bun run preview   # the site works when run the way Cloudflare runs it
 Tests live in `src/test/` and use a fake network, so running them never sends real
 emails.
 
-- `forms.test.ts` checks what each form sends to Kit, error handling, and the
-  fallback email.
 - `schedule.test.ts` checks the next gathering date and its start time.
 - `portable-text.test.ts` checks how Sanity rich text becomes HTML.
+- `auth.test.ts` checks signing in: links work once and expire, sessions end,
+  and only Circle members and HQ can sign in.
+- `schema.test.ts` checks the database rules and the family tree of Circles on a
+  temporary local database.
+- `attendance-import.test.ts` checks reading sign-in sheets, importing them
+  twice without duplicates, and who counts as a regular.
+- `time.test.ts` checks converting local times to UTC across clock changes.
+- `seats.test.ts` checks the seating rules: the last chair, the waitlist,
+  approving first-timers, cancelling, and shuffling guests between a city's
+  Circles (areas, countries).
+- `places.test.ts` checks the RSVP flow and its emails, including friend links
+  staying with their Circle.
+- `workspace.test.ts` checks the Pair workspace: badges, approving, removing,
+  attendance, changing or skipping a date, settings, the city view, and the
+  Pair's email two days before.
+- `forms.test.ts` checks the homepage form: the RSVP, "keep me posted" to Kit,
+  "try again" replies and the fallback email.
+- `rsvp-wording.test.ts` checks Sanity's wording over the standard wording.
+- `links.test.ts` checks that signed links in emails can't be forged or altered.
+- `address-emails.test.ts` checks the 48-hour address email: every confirmed
+  guest gets it once, including late joiners, and failures are retried and reported.
+- `gathering-jobs.test.ts` and `jobs.test.ts` check the other hourly steps, and
+  that failures email HQ without repeating every hour.
+- `canonical.test.ts` checks the redirect to the www address.
 
 Add new tests there as `*.test.ts` files.
 
 ---
+
+## When something goes wrong
+
+Problems are reported by email to `HQ_EMAILS`, with subjects starting
+"[Where Grace Abounds]". Three places tell you most things:
+
+- **Job status:** the `job_runs` table (on `/admin` once 6.6 is built). For now:
+  `npm exec --yes -- wrangler d1 execute wga-db --remote --config wrangler.jsonc --command "SELECT * FROM job_runs"`
+- **Logs:** Cloudflare dashboard → Workers & Pages → the Worker → **Logs**.
+- **Emails:** the [Resend dashboard](https://resend.com/emails) shows every email
+  sent, and whether it was delivered or bounced.
+
+**Guests didn't get the address.** Look at `last_error` for `address-emails`.
+Usually one of:
+
+- a secret is missing: `RESEND_API_KEY` or `LINK_SECRET` (Worker → Settings →
+  Variables and Secrets);
+- the email domain isn't verified in Resend any more (Resend → Domains);
+- the gathering has no address: add the Circle's usual home, or the gathering's own.
+
+Once it's fixed, the next hourly run sends to everyone still waiting, and nobody
+gets it twice. To see who has had it:
+`… --command "SELECT p.name, r.address_sent_at FROM rsvps r JOIN people p ON p.id = r.person_id WHERE r.gathering_id = 'romsey-2026-12-11'"`
+
+**The homepage's next date hasn't moved on** (or "The daily rebuild failed").
+The 05:00 rebuild needs the `DEPLOY_HOOK_URL` secret. Check the Worker's
+**Settings → Variables and Secrets** lists it as a _Secret_. If not: **Settings →
+Builds → Deploy hooks**, copy the hook's URL (or create one for `main`), then
+`npm exec --yes -- wrangler secret put DEPLOY_HOOK_URL --config wrangler.jsonc --env=""`
+and paste it. To rebuild straight away, run the deploy hook from that page, or
+publish anything in the Studio.
+
+**"The hourly job has stopped."** Check the Worker's **Settings → Triggers** still
+lists both schedules, and its **Deployments** for a failed deploy. Roll back to the
+last good version if needed.
+
+**A Pair can't sign in.** Their email must match their `circle_members` row exactly.
+Sign-in emails can land in spam, and each address can ask for 3 links per 15
+minutes.
+
+**The site is down, or a deploy broke it.** Cloudflare → the Worker →
+**Deployments** → roll back to the previous version, then fix `main`.
 
 ## Roadmap
 

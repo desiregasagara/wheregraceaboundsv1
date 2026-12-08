@@ -4,7 +4,7 @@ Where the Where Grace Abounds site is heading, broken into chunks that can each 
 picked up and finished on their own. It's written for developers and coding agents
 coming in with no prior context.
 
-_Last updated: 2026-10-29._
+_Last updated: 2026-11-20._
 
 ---
 
@@ -22,17 +22,28 @@ _Last updated: 2026-10-29._
 
 1. **Pushing to `main` deploys to the live site.** Cloudflare runs `bun run build`,
    then `npx wrangler deploy`, on every push. Work on a branch and merge only once
-   `bun run test`, `bun run lint` and `bun run preview` all pass.
+   `bun run test`, `bun run lint` and `bun run preview` all pass. **Anything visitors,
+   guests or Pairs will see goes to staging first** (`bun run deploy:staging`, see
+   the README) and is checked there before it's merged.
 2. **Keep the design as it is.** Colours, fonts and layout are settled (see
    `src/styles.css`). Change the look only when a chunk says to.
-3. **Never handle payments, passwords or home addresses in our own code.** Those go
-   to the specialist services named below.
+3. **Never handle payments or passwords in our own code.** Those go to the
+   specialist services named below. Pairs and HQ sign in with emailed links, so
+   there are no passwords. **Home addresses**
+   are the one exception (decided 2026-11-17, Phase 6): they're kept in the D1
+   database, shown only to the gathering's Pair, emailed only to confirmed guests 48
+   hours before, and deleted once the gathering is over.
 4. **Non-technical people must be able to edit content.** All copy, links and
    images live in Sanity (`studio/schemaTypes/`), never in components. If a change
-   puts visible text into code that only developers can edit, it's wrong.
+   puts visible text into code that only developers can edit, it's wrong. Public
+   pages and guest emails follow this rule; the screens of the signed-in Pair
+   workspace (`/circle`) and HQ (`/admin`) may keep their wording in code.
 5. Use Bun (`bun install`, `bun run …`). Inside package scripts, call wrangler as
    `npm exec --yes -- wrangler`, not `npx`. Bun replaces `npx` with its own runner,
    which hangs when it tries to resolve wrangler.
+6. **Keep the moving parts few.** Adding a service, an account or a package needs
+   a decision-log entry saying why it's worth its upkeep (see
+   [Keeping it low-maintenance](#keeping-it-low-maintenance)).
 
 ---
 
@@ -49,8 +60,9 @@ A site that:
 
 ### The approach in one paragraph
 
-The website only presents things. Specialist services handle the hard parts: **Luma**
-for gatherings and RSVPs, **Kit** for the mailing list and form submissions, **Sanity** for content
+The website presents things and, since Phase 6, runs Circles: gatherings, RSVPs and
+the automatic address email. Specialist services handle the rest: **Kit** for the
+mailing list, **Resend** for sending email, **Sanity** for content
 editing, a **donation platform** for giving, and **Fourthwall or Shopify** for merch.
 Each one has its own dashboard that a non-technical person can use. The site itself
 moves from a server-rendered app (TanStack Start) to a static **Astro** site on
@@ -59,41 +71,51 @@ needing attention.
 
 ### Target architecture
 
-| Need                                | Service                                 | Managed in     |
-| ----------------------------------- | --------------------------------------- | -------------- |
-| Website                             | Astro (static), hosted on Cloudflare    | This repo      |
-| Copy, images, pages, resources      | Sanity                                  | Sanity Studio  |
-| Mailing list                        | Kit                                     | Kit dashboard  |
-| Gatherings, RSVPs, seats, waitlists | Luma                                    | Luma dashboard |
-| Form submissions (until Luma)       | Kit                                     | Kit dashboard  |
-| Donations                           | Stripe Payment Links, or Fourthwall     | That service   |
-| Merch                               | Fourthwall (print on demand) or Shopify | That service   |
+| Need                                | Service                                 | Managed in          |
+| ----------------------------------- | --------------------------------------- | ------------------- |
+| Website                             | Astro (static), hosted on Cloudflare    | This repo           |
+| Copy, images, pages, resources      | Sanity                                  | Sanity Studio       |
+| Mailing list                        | Kit                                     | Kit dashboard       |
+| Gatherings, RSVPs, seats, waitlists | This site: Cloudflare D1 (Phase 6)      | `/circle`, `/admin` |
+| All site emails (address, sign-in)  | Resend                                  | Resend dashboard    |
+| Sign-in for Pairs and HQ            | Emailed sign-in links (this site)       | `/admin`            |
+| Donations                           | Stripe Payment Links, or Fourthwall     | That service        |
+| Merch                               | Fourthwall (print on demand) or Shopify | That service        |
 
 ---
 
 ## Status
 
-| ID  | Chunk                                      | Type  | Status                                |
-| --- | ------------------------------------------ | ----- | ------------------------------------- |
-| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit              |
-| 1.1 | Set up Kit                                 | HUMAN | Done (forms 10115999, 10116218)       |
-| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval |
-| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Live; needs one real test per form    |
-| 2.1 | Port the site to Astro (content in files)  | BUILD | Done                                  |
-| 2.2 | Set up Sanity and the content model        | HUMAN | Done (project `raurlt47`)             |
-| 2.3 | Read content from Sanity                   | BUILD | Done: live 2026-10-29                 |
-| 2.4 | Rebuild the site when content is published | BUILD | Done: publish → live in ~1 min        |
-| 2.5 | Switch production to the Astro site        | BUILD | Done: live 2026-10-29                 |
-| 2.6 | Editor guide for the non-technical editor  | BUILD | Done (rewritten for Sanity)           |
-| 3.1 | Set up Luma                                | HUMAN | Not started                           |
-| 3.2 | "Find a Gathering" page                    | BUILD | Not started                           |
-| 3.3 | Host onboarding guide                      | HUMAN | Not started                           |
-| 4.1 | Resources section                          | BUILD | Not started                           |
-| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                           |
-| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                           |
-| 5.1 | Choose donation and merch providers        | HUMAN | Not started                           |
-| 5.2 | Support page                               | BUILD | Not started                           |
-| X.1 | Privacy-friendly analytics                 | BUILD | Done: Cloudflare Web Analytics        |
+| ID  | Chunk                                      | Type  | Status                                      |
+| --- | ------------------------------------------ | ----- | ------------------------------------------- |
+| 0.1 | ~~Activate FormSubmit~~                    | —     | Retired: replaced by Kit                    |
+| 1.1 | Set up Kit                                 | HUMAN | Done (forms 10115999, 10116218)             |
+| 1.2 | Privacy policy page                        | BUILD | Built; wording needs founder approval       |
+| 1.3 | Mailing list sign-up and CTA refresh       | BUILD | Live; needs one real test per form          |
+| 2.1 | Port the site to Astro (content in files)  | BUILD | Done                                        |
+| 2.2 | Set up Sanity and the content model        | HUMAN | Done (project `raurlt47`)                   |
+| 2.3 | Read content from Sanity                   | BUILD | Done: live 2026-10-29                       |
+| 2.4 | Rebuild the site when content is published | BUILD | Done: publish → live in ~1 min              |
+| 2.5 | Switch production to the Astro site        | BUILD | Done: live 2026-10-29                       |
+| 2.6 | Editor guide for the non-technical editor  | BUILD | Done (rewritten for Sanity)                 |
+| 3.1 | ~~Set up Luma~~                            | —     | Retired: replaced by Phase 6                |
+| 3.2 | ~~"Find a Gathering" page~~                | —     | Retired: replaced by Phase 6                |
+| 3.3 | Host onboarding guide                      | HUMAN | Not started                                 |
+| 4.1 | Resources section                          | BUILD | Not started                                 |
+| 4.2 | Write the Gathering Playbook               | HUMAN | Not started                                 |
+| 4.3 | Playbook as a mailing-list sign-up reward  | BUILD | Not started                                 |
+| 5.1 | Choose donation and merch providers        | HUMAN | Not started                                 |
+| 5.2 | Support page                               | BUILD | Not started                                 |
+| X.1 | Privacy-friendly analytics                 | BUILD | Done: Cloudflare Web Analytics              |
+| 6.0 | Circles: accounts and settings             | HUMAN | Not started                                 |
+| 6.1 | Circles: foundation, sign-in, staging      | BUILD | Built on `rsvp-portal`; needs 6.0           |
+| 6.2 | Circles: people, attendance, past sheets   | BUILD | Built on `rsvp-portal`                      |
+| 6.3 | Circles: guests and invitations            | BUILD | Built; to try on staging                    |
+| 6.4 | Circles: hourly jobs                       | BUILD | Built, except the Pair's email (with 6.5)   |
+| 6.5 | Circles: Pair workspace                    | BUILD | Built; to try on staging                    |
+| 6.6 | Circles: HQ and movement health            | BUILD | Not started                                 |
+| 6.7 | Circles: privacy, safeguarding, guides     | BUILD | Not started                                 |
+| 6.8 | Circles: safety nets (CI, updates, alerts) | BUILD | Built; GitHub and Cloudflare settings to do |
 
 **Order:** Phase 0 → 1 → 2. After that, Phases 3, 4 and 5 can run in any order or in
 parallel, each starting when its trigger is met.
@@ -461,6 +483,9 @@ troubleshooting. `docs/EDITING.md` is a short version that links to it.
 
 ## Phase 3: Find a gathering near you
 
+> **Retired 2026-11-17.** Gatherings and RSVPs are now built into the site
+> instead of Luma: see [Phase 6](#phase-6-rsvp-portal-circles). Kept for history.
+
 **Trigger:** 3 or more gatherings running, or hosts in more than one city.
 
 ### 3.1 Set up Luma · `HUMAN`
@@ -597,6 +622,310 @@ change its copy in Sanity.
 
 ---
 
+## Phase 6: Circles (RSVP portal and multiplication)
+
+### The vision this serves
+
+Pair-facilitated living rooms where people slow down, connect and worship
+together. As Jesus discipled, **Pairs instruct and disciple other Pairs** in their
+region, from central materials and the discipleship they themselves received.
+The software's job is to make it as simple as possible for a Pair to run their
+gatherings and bring people in, and to help the movement multiply without HQ
+becoming a bottleneck.
+
+### Principles
+
+1. **The Pair is the centre, not HQ.** Oversight runs down the family tree: HQ
+   starts the first Circles; each Pair commissions and coaches the Circles that
+   come from theirs. HQ watches the health of the whole.
+2. **Relationships first, website second.** Most people will come because someone
+   invited them. Invitation tools (the Circle's share link and QR code, "bring a
+   friend", "Seat a guest") come before the homepage form.
+3. **Nothing a Pair must remember.** Dates open themselves from the Circle's
+   rhythm; the address goes out by itself 48 hours before; the Pair gets one email
+   before each gathering with who's coming.
+4. **Attendance is the data that matters.** Who came, who's a regular, who brought
+   whom: it shows who might be ready to lead, informs future pairings, and shows
+   whether the movement is healthy. Kept minimal and private (see 6.7).
+5. **Full rooms are a call to multiply**, not a waitlist problem.
+6. **Content over code.** Training and run sheets live in Sanity, so HQ changes
+   them without a developer. No chat, forum, learning platform or app: WhatsApp
+   groups for Pairs, and a home-screen icon for `/circle`, are enough.
+7. **Lean.** Build only what's listed here; add only what's missed in practice.
+
+### How it fits together
+
+One Cloudflare Worker (`src/worker.ts`) serves the site, renders the few live
+pages, and runs an hourly job. Data lives in Cloudflare **D1**
+(`migrations/0001_initial.sql`):
+
+| Table / view                | Holds                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `circles`                   | Each Circle: its Pair, rhythm, usual home, capacity, and the Circle that commissioned it                 |
+| `circle_members`            | Who leads it (role `pair` or `apprentice`); decides who can sign in to what                              |
+| `people`                    | Everyone who's come or asked to, once each, across gatherings and Circles                                |
+| `gatherings`                | Each date: opened from the rhythm, by hand, or imported from the past                                    |
+| `rsvps`                     | A person's place at a gathering: how they joined, who brought them, whether they came                    |
+| `interest`                  | People in cities with no Circle yet                                                                      |
+| `attendance` (view)         | Times each person came to gatherings in each city; **regular = 3 of the city's last 6 gathering nights** |
+| `circle_generations` (view) | Each Circle's generation: 1 for HQ's, 2 for those their Pairs commissioned, ...                          |
+
+Pairs and HQ **sign in with a link sent by email** (`src/lib/server/auth.ts`); no
+passwords, free at any size. **Resend** sends every email, with replies to guests
+going to the Pair. **Kit** keeps the newsletter: the "keep me posted" box posts to
+the existing Kit form from the browser, as today. **Sanity** holds the wording of
+public pages and emails, the default rhythm, and the Pair materials.
+
+### Rules the code must keep
+
+- **Seats.** A guest from the homepage picks a city (and optionally one of its
+  areas) and is shuffled between its Circles: from the soonest gathering with a
+  free chair, any with room in the following week counts, and they get the Circle
+  they've been to least recently. If all are full, they join the earliest one's
+  waitlist; with no Circle in their city they're recorded as interest. Share links
+  and friend links go to that Circle, never shuffled; a friend link for a past
+  evening offers the same Circle's next date. Each gathering has one
+  `capacity`; a seat is given in a single database statement, so two people can't
+  take the last chair. A Pair may seat someone past capacity, after a warning. No
+  seat counts are shown publicly.
+- **Approve first-timers (optional, per Circle).** When on, a newcomer from the
+  website is `pending` until the Pair taps yes; invited guests and people who've
+  come before aren't held.
+- **The address email, the priority.** Every confirmed guest within 48 hours of
+  their gathering who hasn't had it gets it on the next hourly run, however and
+  whenever they joined. Failed sends retry the next hour; HQ is emailed if a job
+  fails; `/admin` can resend to one guest. The address is the gathering's, or else
+  the Circle's usual home.
+- **Cancelling.** The link in every email opens a confirmation page; only its
+  button cancels. The first person on the waitlist is then seated, and gets the
+  address straight away if it's within 48 hours. The Pair is told.
+- **Attendance.** When a gathering is completed, confirmed guests the Pair hasn't
+  marked are taken to have come; the Pair can untick no-shows. Past gatherings are
+  imported from sign-in sheets (6.2).
+- **Rhythm.** A Circle's rhythm (e.g. second Friday, 19:00) opens each next date
+  by itself, about six weeks ahead, copying the usual home and capacity. The Pair
+  can skip a date or change it. New Circles start with Sanity's second-Friday
+  schedule as their rhythm; the homepage keeps that schedule for now.
+- **Commissioning.** A Pair who has hosted at least three gatherings can commission
+  a new Pair (names, emails, city). The new Circle is `pending` until one of the
+  new Pair signs in; it records its parent, so the family tree builds itself.
+  Commissioning is vouching: it's how trust passes from Pair to Pair.
+- **Coaching view.** A Pair sees a health summary of the Circles they
+  commissioned (gatherings held, how full, regulars, generation), never those
+  Circles' guest details.
+- **Email wording** for guests comes from Sanity at build time. Four guest emails:
+  confirmation (seated, waitlisted or pending), "a chair opened up", the address,
+  and "bring a friend" inside each. Pairs get one email two days before each
+  gathering, and notices when someone cancels or needs approving.
+
+**Left out on purpose** (add only if missed): held chairs, syncing RSVPs to Kit's
+API, chat or forums, a learning platform, maps, an app, donations in the portal,
+Cloudflare Access.
+
+### Keeping it low-maintenance
+
+Until Phase 6 the site was static files that could hardly break. Phase 6 adds code
+that has to keep working, above all the address email. Once built, expect about
+**2–4 developer-hours a month**, plus a little support around each gathering.
+These measures keep it there; most are built in 6.8.
+
+1. **Failures are never silent.**
+   - Every scheduled job records its last success in `job_runs`, shown on `/admin`.
+   - A job that fails emails HQ with what went wrong.
+   - The two schedules check each other: the 05:00 daily run emails HQ if the
+     hourly job hasn't succeeded for 3 hours. This catches the hourly job
+     stopping altogether, when it can't report itself.
+   - A failed address email is retried every hour until it's sent; `/admin` can
+     resend one by hand.
+   - If email itself is what's broken (Resend down, key revoked), those alerts
+     can't send. As a second channel, Cloudflare's own notifications for Worker
+     errors email HQ too (set up once, 6.8).
+2. **Automatic safety nets for dependencies.**
+   - A GitHub Action runs `check`, `lint`, `test` and `build` on every pull
+     request and push to `main`, and `main` only accepts changes that pass.
+   - Dependabot opens one grouped pull request a week for package updates, and
+     raises security alerts.
+   - Updates to development tools (tests, linting, types) merge themselves once
+     the checks pass. Updates to what the site runs on (Astro, the Cloudflare
+     adapter, Tailwind, wrangler) wait for a person to try them on staging,
+     because merging into `main` deploys.
+   - Major upgrades (e.g. Astro 8) happen once a year, on purpose, on a branch
+     via staging, not the week they come out.
+   - Bun's 24-hour guard against brand-new package versions (`bunfig.toml`) stays.
+3. **Data that tidies itself.** Addresses are deleted after each gathering;
+   expired sign-in links and sessions are cleared by the hourly job; how long
+   email and change logs are kept is decided in 6.7 and enforced by the same job.
+4. **Day-to-day fixes without a developer.** `/admin` covers the usual requests:
+   resend an address, edit a Circle's members, sign someone out everywhere, pause
+   a Circle. A developer is needed only when code breaks.
+5. **A runbook.** A short README section for the likely problems ("the address
+   emails didn't go out", "a Pair can't sign in", "the site is down"): where to
+   look (`/admin` job status, Cloudflare logs, the Resend dashboard) and what to do
+   (roll back a deploy, run a job again, resend).
+6. **One source of dates, later.** Once Circles run on their own rhythms, the
+   homepage's "next gathering" line reads from the database, and the Sanity
+   schedule, the daily rebuild and its deploy hook are retired. Revisit when
+   there are two Circles.
+7. **Few moving parts.** The "left out on purpose" list above, and ground rule 6.
+
+### 6.0 Accounts and settings · `HUMAN`
+
+1. Create the databases: `npm exec --yes -- wrangler d1 create wga-db` and
+   `… d1 create wga-db-staging`. Paste each id into `wrangler.jsonc`, then run
+   `bun run db:migrate:remote` and `bun run db:migrate:staging`.
+2. Resend: create an account, verify `wheregraceabounds.com` for sending (it adds
+   DNS records in Cloudflare), and add the `RESEND_API_KEY` secret to both Workers.
+3. Turnstile (Cloudflare → Turnstile): create a widget for the RSVP form, add the
+   `TURNSTILE_SECRET_KEY` secret, and send the site key to the developer.
+4. Turn on 2-step verification for the `hello@` mailbox: whoever can read it can
+   sign in as HQ.
+5. Add a `LINK_SECRET` secret to both Workers: a long random value that signs the
+   links in guest emails, made with `openssl rand -base64 32`. Different for
+   production and staging; changing it later breaks links already sent.
+6. Deploy staging (`bun run deploy:staging`), put its address in `SITE_URL` under
+   `env.staging` in `wrangler.jsonc`, and sign in at `/sign-in` with
+   `hello@wheregraceabounds.com`.
+7. Fill in past attendance in `docs/templates/attendance.csv`'s layout (see 6.2).
+
+**Done when:** a sign-in link arrives and opens `/admin` on staging.
+
+### 6.1 Foundation, sign-in and staging · `BUILD` · built
+
+Astro's Cloudflare adapter; D1; the Worker entry (www redirect, daily rebuild,
+hourly job runner that records each run); email sign-in links and sessions;
+`/sign-in`, `/sign-out`; placeholder `/circle` and `/admin`; staging.
+
+### 6.2 People, attendance and the past · `BUILD` · built
+
+The schema above (people, roles, rhythm, lineage, the `attendance` and
+`circle_generations` views) and **importing past sign-in sheets**:
+`bun run import:attendance -- --file sheet.csv --circle romsey` (see the README).
+It creates past gatherings, matches people by email or name, records who brought
+whom, can run again safely, and lists the regulars at the end.
+
+### 6.3 Guests and invitations · `BUILD` · built
+
+**Built:** the seating rules (`src/lib/server/seats.ts`) and the RSVP flow with its
+emails (`places.ts`); signed cancel and friend links (`links.ts`); `POST /api/rsvp`
+and the homepage form (seat by city, "keep me posted" to Kit); `/c/<slug>` share
+links; `/g/<gathering>?from=…` friend links; `/cancel`; Turnstile and the honeypot
+on every form; the wording guests see on these pages in Sanity (**RSVP wording**).
+**Moved:** the share link's printable QR code goes with the workspace that shows the
+link (6.5). **Left:** email wording in Sanity (it's in
+`src/lib/server/guest-emails.ts`; the hourly job's address email can't read Sanity
+content while running, so this needs the wording built into the site, if editors
+ask for it). **Done when:** tested on staging, including two people taking the last
+chair at once and a cancellation that seats the next person.
+
+### 6.4 The hourly jobs · `BUILD`
+
+Open dates from each rhythm; the Pair's email two days before; **the address
+email**; close RSVPs at the start; complete gatherings the next day (unmarked
+guests counted as came) and remove the address; clear expired sign-in links and
+sessions; HQ emailed if a job fails; the daily run's check that the hourly job is
+still succeeding. **Done when:** a gathering run on a fake clock passes every
+step, including a guest who joins after the address went out, and a failing job
+emails HQ. **Built** (`src/lib/server/jobs.ts`, `address-emails.ts`,
+`gathering-jobs.ts`), except the Pair's email two days before, which comes with
+the workspace it links to (6.5).
+
+### Cities with several Circles · `BUILD` · built (for February)
+
+A second Cambridge Circle starts in **February 2027**. Built ahead of it
+(migration `0003_cities.sql`): shuffling between a city's Circles, public areas
+with an optional homepage choice, country, paused months on each rhythm,
+city-wide regulars and badges ("first time with you" for the Pair), the city view
+(Pair overview and `/admin`), friend links that stay with their Circle, and an
+early warning for dates without a location. **Before February:** set Cambridge's
+paused months (January, April, September) and area in Settings, and commission
+the second Pair (6.5 part 2), or have HQ add the Circle.
+
+### Locations and people · `BUILD` · built (from the founders' site notes, 2026-12-08)
+
+- **Chairs per session:** each date's chairs come from where it meets and can be
+  changed for that date; "where, when and how many" is the first thing on a
+  date's page.
+- **Locations:** each Circle keeps a list of its places (private label, address,
+  arrival notes, chairs, one default), managed on its Locations page; each date
+  points to one (migration `0004_locations.sql` replaced the single "usual
+  location").
+- **People and history:** a People page and a page per person with all their
+  sessions in the city; the Pair can correct came / didn't come and add a missed
+  session, so "returning" and "regular" stay true. A Past gatherings page lists
+  every session.
+
+### 6.5 Pair workspace · `BUILD` · built
+
+**Running a gathering (part 1):** `/circle`, made for a phone, with a home-screen
+icon: overview, each gathering's page, settings, the Pair's email two days before
+(see the README). **Growing (part 2):** regulars who might be ready, making
+apprentices, inviting someone to host, commissioning a new Pair (after 3
+gatherings; HQ any time), the coaching view of Circles a Pair started, the "room
+keeps filling" prompt, and guides from Sanity (**Guides for Pairs**: run sheet,
+host checklist, apprentice and commissioning guides; see Phase 4, which writes
+them). **Done when:** a Cambridge Pair runs a staging gathering from a phone,
+and commissions the February Pair.
+
+### 6.6 HQ and movement health · `BUILD`
+
+`/admin`: start a Circle; pause one; edit members; sign someone out everywhere;
+resend an address; when each job last ran; the change log. **Health:** the family
+tree with generations; active Circles; gatherings held; how many guests come back;
+regulars and apprentices per Circle; city demand, and hosting interest in cities
+without a Circle, passed to the nearest Pair. **Done when:** HQ can see the whole
+network on one page.
+
+### 6.7 Privacy, safeguarding and guides · `BUILD` (founder approves)
+
+- **Attendance at a Christian gathering can reveal religious belief**, which UK
+  GDPR treats as special category data. Keep only what's listed here; Pairs see
+  only their own Circle's guests; nothing about guests is shared outside the
+  network; no free-text notes about people. Update the privacy policy (D1, Resend,
+  what Pairs see, how long data is kept) and tell people added from past sheets,
+  in their next email, with a way to be removed.
+- **Saved locations:** a Circle's locations keep their addresses until the Pair
+  removes them (which deletes the address) or the Circle rests (which deletes
+  them all). The privacy policy should say so; hosts agree to their address being
+  kept.
+- **Third parties on RSVP pages:** the robot check loads a script from Cloudflare
+  (Turnstile); the privacy policy should say so, alongside Cloudflare Web
+  Analytics.
+- **People already in the database from past sheets (to do with the privacy
+  update).** On 2026-12-08, 45 people and their attendance at the Cambridge
+  Circle's 8 gatherings from January to November 2026 were imported from the
+  founders' session notes, which tracked invitations: everyone invited and not
+  marked as unable to come was recorded as having come. Most have no email on
+  record yet. The privacy notice must cover this record (what it holds, why, how
+  to see or remove it), and each person should be told the first time we email
+  them, or in person by the Pair until then.
+- **Safeguarding:** a short policy (thirtyone:eight is the usual UK reference), a
+  Pair agreement that includes it, commissioning as vouching, the
+  approve-first-timers switch, and a "raise a concern" contact in every email.
+- README, editor guide, and a one-page Pair guide.
+
+---
+
+### 6.8 Safety nets · `BUILD` (with `HUMAN` steps)
+
+Do the first part now, so every later chunk is checked automatically; the rest
+lands with 6.4, before launch.
+
+1. **Built:** a GitHub Action (`.github/workflows/ci.yml`) running `check`, `lint`,
+   `test` and `build`; Dependabot (`.github/dependabot.yml`) with weekly grouped
+   updates; a small workflow that auto-merges development-tool updates once the
+   checks pass.
+2. **`HUMAN`, in GitHub → Settings:** allow auto-merge; protect `main` so it needs
+   the CI check to pass; turn on Dependabot security alerts.
+3. **Built with 6.4:** failure emails, the daily cross-check, cleanup of expired
+   links and sessions, the runbook in the README.
+4. **`HUMAN`, in Cloudflare → Notifications:** email HQ on Worker errors, for both
+   Workers.
+
+**Done when:** a pull request with a failing test can't be merged; a simulated job
+failure emails HQ; a stopped hourly job is reported by the next daily run.
+
+---
+
 ## Optional
 
 ### X.1 Privacy-friendly analytics · `BUILD`
@@ -611,40 +940,83 @@ page.
 
 Decisions already made, and why. Add new ones at the bottom.
 
-| Date       | Decision                                                                                                                                                                                 | Why                                                                                                                                   |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-10-29 | Removed Lovable; the founder maintains the code directly                                                                                                                                 | Full ownership                                                                                                                        |
-| 2026-10-29 | Host on Cloudflare; pushing to `main` deploys to production                                                                                                                              | Existing setup                                                                                                                        |
-| 2026-10-29 | ~~Forms are emailed via FormSubmit~~ (superseded below)                                                                                                                                  | —                                                                                                                                     |
-| 2026-10-29 | Removed the unused shadcn/ui component kit                                                                                                                                               | Nothing used it                                                                                                                       |
-| 2026-10-29 | Move to static Astro instead of TanStack Start                                                                                                                                           | Fewer moving parts; content-first; no server to maintain                                                                              |
-| 2026-10-29 | Sanity for content, rather than a Git-based CMS                                                                                                                                          | The non-technical editor needs no GitHub account; better for long articles and files                                                  |
-| 2026-10-29 | Luma for gatherings and RSVPs; don't build our own                                                                                                                                       | Seats, waitlists, reminders and address privacy are solved problems                                                                   |
-| 2026-10-29 | ~~MailerLite for the mailing list~~ (superseded below)                                                                                                                                   | —                                                                                                                                     |
-| 2026-10-29 | Main CTA is the mailing list: "There's a seat for you" / "Pull up a chair". Don't use "invite" wording                                                                                   | "Get an invite" clashes with "Come as you are"                                                                                        |
-| 2026-10-29 | Payments only through third-party embeds                                                                                                                                                 | No card data or payment code in our code                                                                                              |
-| 2026-10-29 | Contact email is wgaworshipnights@gmail.com (replaces hello@wheregraceabounds.org)                                                                                                       | The address that's actually monitored                                                                                                 |
-| 2026-10-29 | Contact email changed to hello@wheregraceabounds.com                                                                                                                                     | The new address for the site                                                                                                          |
-| 2026-10-29 | Not a registered charity; donations via Stripe Payment Links or Fourthwall                                                                                                               | Nonprofit-only tools don't apply; no tax receipts                                                                                     |
-| 2026-10-29 | The Gathering Playbook is email-only                                                                                                                                                     | Grows the mailing list                                                                                                                |
-| 2026-10-29 | The founder's partner gets admin access to Sanity and Luma                                                                                                                               | Two people can run the site day to day                                                                                                |
-| 2026-10-29 | Astro can go live before Sanity; content lives in YAML files until then                                                                                                                  | The site is complete without a CMS; Sanity becomes an independent later step                                                          |
-| 2026-10-29 | Self-host fonts with Astro's fonts feature                                                                                                                                               | No visitor data sent to Google; supports the privacy page's "no tracking" claim                                                       |
-| 2026-10-29 | ~~Until the mailing list tool exists, mailing list sign-ups are emailed to the inbox~~ (superseded below)                                                                                | —                                                                                                                                     |
-| 2026-10-29 | ~~All forms go to MailerLite~~ (superseded below)                                                                                                                                        | —                                                                                                                                     |
-| 2026-10-29 | RSVP and host forms require email; WhatsApp or phone is optional                                                                                                                         | The mailing list tool stores people by email address                                                                                  |
-| 2026-10-29 | A failed submission offers a pre-filled email to the inbox                                                                                                                               | No submission is ever silently lost                                                                                                   |
-| 2026-10-29 | **All forms go to Kit** (one tool): Mailing list form with confirmation email, plus a Gatherings & hosting form that auto-confirms                                                       | Chosen by the founder over MailerLite; free plan allows 10,000 subscribers (MailerLite: 250), though only one login                   |
-| 2026-10-29 | Sanity Studio is hosted by Sanity (`wheregraceabounds.sanity.studio`), not built into the site                                                                                           | Keeps React and Sanity out of the website; free hosting                                                                               |
-| 2026-10-29 | The site fetches Sanity content at build time with plain `fetch`, no Sanity client package                                                                                               | Fewer dependencies; visitors never contact Sanity                                                                                     |
-| 2026-10-29 | The hero photo is downloaded from Sanity at build time and self-hosted                                                                                                                   | Keeps the "no third-party requests" privacy promise                                                                                   |
-| 2026-10-29 | Both editors are Sanity Administrators (free plan)                                                                                                                                       | The free plan has only Administrator and Viewer roles                                                                                 |
-| 2026-10-29 | Gathering dates are worked out from a repeating schedule (second Friday; no gathering in January, April or September), with per-date seats and cancellations                             | Nobody has to remember to update the date                                                                                             |
-| 2026-10-29 | A Cloudflare Worker cron rebuilds the site daily at 05:00 UTC, rather than a GitHub Actions schedule                                                                                     | GitHub pauses scheduled workflows in public repos after 60 days without commits, and content edits happen in Sanity, not git          |
-| 2026-10-29 | Page redesign: one main action ("Pull up a chair": first name, email, city) and one secondary ("Open your home"). The RSVP section, seat counts, waitlist and Playbook link were removed | Fewer competing choices; seat counts and one room's RSVP don't fit a global movement. People are invited to a room near them by email |
-| 2026-10-29 | Sign-up has an "open to hosting" tick box that also sends the person to the Gatherings & hosting Kit form                                                                                | Finds potential hosts, and where they are, with no extra effort for visitors                                                          |
-| 2026-10-29 | Footer links: Instagram and Email (WhatsApp to add); no Facebook or YouTube                                                                                                              | Those accounts don't exist                                                                                                            |
-| 2026-10-29 | The hero photo is also the link-preview image (1200×630)                                                                                                                                 | Links shared on WhatsApp and Instagram showed no picture                                                                              |
+| Date       | Decision                                                                                                                                                                                                     | Why                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-10-29 | Removed Lovable; the founder maintains the code directly                                                                                                                                                     | Full ownership                                                                                                                        |
+| 2026-10-29 | Host on Cloudflare; pushing to `main` deploys to production                                                                                                                                                  | Existing setup                                                                                                                        |
+| 2026-10-29 | ~~Forms are emailed via FormSubmit~~ (superseded below)                                                                                                                                                      | —                                                                                                                                     |
+| 2026-10-29 | Removed the unused shadcn/ui component kit                                                                                                                                                                   | Nothing used it                                                                                                                       |
+| 2026-10-29 | Move to static Astro instead of TanStack Start                                                                                                                                                               | Fewer moving parts; content-first; no server to maintain                                                                              |
+| 2026-10-29 | Sanity for content, rather than a Git-based CMS                                                                                                                                                              | The non-technical editor needs no GitHub account; better for long articles and files                                                  |
+| 2026-10-29 | Luma for gatherings and RSVPs; don't build our own                                                                                                                                                           | Seats, waitlists, reminders and address privacy are solved problems                                                                   |
+| 2026-10-29 | ~~MailerLite for the mailing list~~ (superseded below)                                                                                                                                                       | —                                                                                                                                     |
+| 2026-10-29 | Main CTA is the mailing list: "There's a seat for you" / "Pull up a chair". Don't use "invite" wording                                                                                                       | "Get an invite" clashes with "Come as you are"                                                                                        |
+| 2026-10-29 | Payments only through third-party embeds                                                                                                                                                                     | No card data or payment code in our code                                                                                              |
+| 2026-10-29 | Contact email is wgaworshipnights@gmail.com (replaces hello@wheregraceabounds.org)                                                                                                                           | The address that's actually monitored                                                                                                 |
+| 2026-10-29 | Contact email changed to hello@wheregraceabounds.com                                                                                                                                                         | The new address for the site                                                                                                          |
+| 2026-10-29 | Not a registered charity; donations via Stripe Payment Links or Fourthwall                                                                                                                                   | Nonprofit-only tools don't apply; no tax receipts                                                                                     |
+| 2026-10-29 | The Gathering Playbook is email-only                                                                                                                                                                         | Grows the mailing list                                                                                                                |
+| 2026-10-29 | The founder's partner gets admin access to Sanity and Luma                                                                                                                                                   | Two people can run the site day to day                                                                                                |
+| 2026-10-29 | Astro can go live before Sanity; content lives in YAML files until then                                                                                                                                      | The site is complete without a CMS; Sanity becomes an independent later step                                                          |
+| 2026-10-29 | Self-host fonts with Astro's fonts feature                                                                                                                                                                   | No visitor data sent to Google; supports the privacy page's "no tracking" claim                                                       |
+| 2026-10-29 | ~~Until the mailing list tool exists, mailing list sign-ups are emailed to the inbox~~ (superseded below)                                                                                                    | —                                                                                                                                     |
+| 2026-10-29 | ~~All forms go to MailerLite~~ (superseded below)                                                                                                                                                            | —                                                                                                                                     |
+| 2026-10-29 | RSVP and host forms require email; WhatsApp or phone is optional                                                                                                                                             | The mailing list tool stores people by email address                                                                                  |
+| 2026-10-29 | A failed submission offers a pre-filled email to the inbox                                                                                                                                                   | No submission is ever silently lost                                                                                                   |
+| 2026-10-29 | **All forms go to Kit** (one tool): Mailing list form with confirmation email, plus a Gatherings & hosting form that auto-confirms                                                                           | Chosen by the founder over MailerLite; free plan allows 10,000 subscribers (MailerLite: 250), though only one login                   |
+| 2026-10-29 | Sanity Studio is hosted by Sanity (`wheregraceabounds.sanity.studio`), not built into the site                                                                                                               | Keeps React and Sanity out of the website; free hosting                                                                               |
+| 2026-10-29 | The site fetches Sanity content at build time with plain `fetch`, no Sanity client package                                                                                                                   | Fewer dependencies; visitors never contact Sanity                                                                                     |
+| 2026-10-29 | The hero photo is downloaded from Sanity at build time and self-hosted                                                                                                                                       | Keeps the "no third-party requests" privacy promise                                                                                   |
+| 2026-10-29 | Both editors are Sanity Administrators (free plan)                                                                                                                                                           | The free plan has only Administrator and Viewer roles                                                                                 |
+| 2026-10-29 | Gathering dates are worked out from a repeating schedule (second Friday; no gathering in January, April or September), with per-date seats and cancellations                                                 | Nobody has to remember to update the date                                                                                             |
+| 2026-10-29 | A Cloudflare Worker cron rebuilds the site daily at 05:00 UTC, rather than a GitHub Actions schedule                                                                                                         | GitHub pauses scheduled workflows in public repos after 60 days without commits, and content edits happen in Sanity, not git          |
+| 2026-10-29 | Page redesign: one main action ("Pull up a chair": first name, email, city) and one secondary ("Open your home"). The RSVP section, seat counts, waitlist and Playbook link were removed                     | Fewer competing choices; seat counts and one room's RSVP don't fit a global movement. People are invited to a room near them by email |
+| 2026-10-29 | Sign-up has an "open to hosting" tick box that also sends the person to the Gatherings & hosting Kit form                                                                                                    | Finds potential hosts, and where they are, with no extra effort for visitors                                                          |
+| 2026-10-29 | Footer links: Instagram and Email (WhatsApp to add); no Facebook or YouTube                                                                                                                                  | Those accounts don't exist                                                                                                            |
+| 2026-10-29 | The hero photo is also the link-preview image (1200×630)                                                                                                                                                     | Links shared on WhatsApp and Instagram showed no picture                                                                              |
+| 2026-11-17 | The site becomes the RSVP portal (Phase 6) instead of Luma                                                                                                                                                   | Circles of Pairs run their own rooms; the flow needs held chairs, address timing and multiplication that Luma doesn't offer           |
+| 2026-11-17 | Home addresses are kept in D1 (exception to ground rule 3), deleted after each gathering                                                                                                                     | The 48-hour address email must work with nobody logged in                                                                             |
+| 2026-11-17 | Guest emails go through Resend; Kit only gets people who tick "keep me posted"                                                                                                                               | Addresses never sit on newsletter profiles; RSVPs aren't added to the newsletter without consent                                      |
+| 2026-11-17 | ~~Sign-in by Cloudflare Access~~ (superseded 2026-11-20)                                                                                                                                                     | —                                                                                                                                     |
+| 2026-11-17 | Guests are given a seat by the city they choose; no seat counts on the page                                                                                                                                  | Simplest choice for guests; matches the earlier "no seat counts" decision                                                             |
+| 2026-11-17 | Keep the second-Friday schedule from Sanity on the homepage for now                                                                                                                                          | Familiar rhythm while Circles start                                                                                                   |
+| 2026-11-17 | Pairs may seat a guest past capacity, after a warning                                                                                                                                                        | Living rooms can stretch                                                                                                              |
+| 2026-11-17 | HQ is hello@wheregraceabounds.com (`HQ_EMAILS`)                                                                                                                                                              | The shared inbox                                                                                                                      |
+| 2026-11-17 | Visible changes go to a staging Worker (`wheregraceabounds-staging`, own database) before `main`                                                                                                             | Founder's request                                                                                                                     |
+| 2026-11-17 | One Worker with Astro's Cloudflare adapter, not a separate cron Worker                                                                                                                                       | The site was already a Worker with a cron; one deploy, one set of settings                                                            |
+| 2026-11-20 | Lean scope for Phase 6: one capacity number (no held chairs), no Kit API sync, HQ adds Circles until there's a second Pair, four guest emails                                                                | Less to maintain; the automatic 48-hour address email is the priority                                                                 |
+| 2026-11-20 | Sign-in with emailed links (our own code, sessions in D1) instead of Cloudflare Access                                                                                                                       | Access charges per person past 50 users; email links are just as secure (both prove you own the email) and free at any size           |
+| 2026-11-20 | "Continue with Google" may be added later on top of email links; no Apple sign-in                                                                                                                            | Convenience only; Apple costs $99/year and its hidden-email addresses wouldn't match invitations                                      |
+| 2026-11-20 | A Circle becomes active the first time one of its Pair signs in                                                                                                                                              | Proves the email works, with no extra step                                                                                            |
+| 2026-11-20 | Phase 6 is shaped around multiplication: oversight runs down the family tree of Circles; Pairs commission Pairs (after three gatherings) and see a health summary of the Circles they started                | The vision is Pairs discipling Pairs; HQ mustn't be the bottleneck                                                                    |
+| 2026-11-20 | Invitation tools (share link, QR code, "bring a friend", "Seat a guest") come before the homepage form                                                                                                       | Most people come because someone invited them                                                                                         |
+| 2026-11-20 | A `people` table, so attendance builds up per person; "regular" = came to 3 of the Circle's last 6 gatherings (one rule, in the `attendance` view)                                                           | Regulars weren't known; attendance informs future pairings and movement health                                                        |
+| 2026-11-20 | Past gatherings are imported from sign-in sheets (`bun run import:attendance`)                                                                                                                               | A few sessions have already happened                                                                                                  |
+| 2026-11-20 | When a gathering is completed, unmarked confirmed guests count as having come; the Pair can untick no-shows                                                                                                  | Attendance data with no effort from Pairs                                                                                             |
+| 2026-11-20 | Each Circle has a rhythm that opens its dates, and a usual home kept with the Pair's consent (removed when it rests)                                                                                         | Nothing for Pairs to remember or retype; Sanity's schedule becomes the default rhythm                                                 |
+| 2026-11-20 | Optional "approve first-timers" per Circle                                                                                                                                                                   | Safeguarding: a home address shouldn't go to an unknown stranger if the Pair would rather check                                       |
+| 2026-11-20 | Attendance is treated as special category data (religious belief): minimal fields, no notes about people, Pairs see only their own guests                                                                    | UK GDPR, and trust                                                                                                                    |
+| 2026-11-20 | Failures are never silent: job status on `/admin`, failure emails to HQ, the daily and hourly schedules checking each other, Cloudflare notifications as a second channel                                    | A missed address email is the worst failure, and nobody watches logs                                                                  |
+| 2026-11-20 | CI on every pull request; Dependabot weekly; development-tool updates merge themselves, updates to what the site runs on wait for a person and staging; majors yearly                                        | Updates stay small and safe; merging into `main` deploys                                                                              |
+| 2026-11-20 | Ground rule 6: a new service, account or package needs a decision-log entry                                                                                                                                  | Each one is upkeep forever                                                                                                            |
+| 2026-11-20 | Links in guest emails are signed with `LINK_SECRET` (an id plus a signature), not stored random tokens                                                                                                       | The hourly job must rebuild each guest's cancel link for the address email; a link version kills old links when someone rebooks       |
+| 2026-12-08 | The wording guests see on RSVP pages is in Sanity (RSVP wording), every field optional with the standard wording in code                                                                                     | Editors can change it; a blank field never breaks the site                                                                            |
+| 2026-12-08 | Email wording stays in code (`guest-emails.ts`) for now                                                                                                                                                      | The hourly job can't read Sanity while it runs; move it only if editors ask                                                           |
+| 2026-12-08 | Someone with a place at an upcoming gathering in their city is told "already on the list", not seated again at a later date                                                                                  | Found testing: a full room otherwise gave a second place                                                                              |
+| 2026-12-08 | No hosting prompts on the public site (the "Open your home" section, its panel, the header link, the welcome page button and the sign-up tick box are gone)                                                  | Hosting is for people who've been to gatherings: it's offered to regulars in the Pair workspace (6.5)                                 |
+| 2026-12-08 | Guests are told about a secret location, never "someone's home"; the Circle's Pair are named as the hosts of the evening                                                                                     | Gatherings aren't always in a home, and the secret adds to the allure                                                                 |
+| 2026-12-08 | QR codes for share links with `uqr` (MIT, no dependencies, from the unjs project)                                                                                                                            | Pairs print cards with their share link; drawing QR codes by hand isn't worth maintaining                                             |
+| 2026-12-08 | When a gathering's location changes, anyone who already had it is sent the new one; a moved date emails everyone signed up                                                                                   | Nothing for Pairs to remember                                                                                                         |
+| 2026-12-08 | The community belongs to the city: homepage guests are shuffled between its Circles (least recently visited first) so each evening feels fresh; regulars and badges are per city, counted by gathering night | Locations change each time and people should meet different Pairs; supersedes "regular = 3 of the Circle's last 6"                    |
+| 2026-12-08 | Friend and share links keep people at the same Circle; a friend link for a past evening offers that Circle's next date                                                                                       | Friends come together; the invitation stays relational                                                                                |
+| 2026-12-08 | Circles have a public area (optional homepage choice when a city has two or more), a country (default GB), and paused months on their rhythm                                                                 | A second Cambridge Circle starts in February; without paused months the rhythm would open January                                     |
+| 2026-12-08 | Spreading newcomers evenly between rooms is deferred                                                                                                                                                         | Shuffling covers it for now; it's a one-line tie-break change later                                                                   |
+| 2026-12-08 | Each Circle keeps a list of locations (address, arrival notes, chairs, one default); each date points to one, and its chairs can be changed per date                                                         | Locations shift between sessions, and a hall seats more than a living room                                                            |
+| 2026-12-08 | Pairs can see each person's sessions and correct them afterwards (came / didn't come, add a missed one)                                                                                                      | Badges and regulars come from attendance, so the record must be easy to fix                                                           |
+| 2026-12-08 | Only a Circle's Pair (and HQ) can commission a new Pair or make apprentices; apprentices can see and help with gatherings                                                                                    | Commissioning is vouching, so it rests with those who carry the Circle                                                                |
+| 2026-12-08 | A commissioned Circle copies its parent's city and rhythm and goes live when its Pair first signs in; the parent's Pair sees a coaching view of numbers only                                                 | Little to set up; guests' details stay with their Circle                                                                              |
+| 2026-12-08 | Guides for Pairs live in Sanity, marked by who they're for                                                                                                                                                   | HQ edits the materials without a developer (content over code)                                                                        |
+| 2026-12-08 | The daily rebuild emails HQ when it can't run, and `DEPLOY_HOOK_URL` must be a secret                                                                                                                        | From 3 November it silently skipped: the hook's URL had been a plain-text variable, which every deploy removes                        |
 
 ## Open questions
 

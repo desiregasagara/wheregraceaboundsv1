@@ -2,6 +2,7 @@
   "name": "where-grace-abounds",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.3.14",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
@@ -10,15 +11,26 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "cf-typegen": "npm exec --yes -- wrangler types --strict-vars=false",
+    "db:migrate:local": "npm exec --yes -- wrangler d1 migrations apply wga-db --local --config wrangler.jsonc",
+    "db:migrate:remote": "npm exec --yes -- wrangler d1 migrations apply wga-db --remote --config wrangler.jsonc",
+    "build:staging": "CLOUDFLARE_ENV=staging astro build",
+    "deploy:staging": "CLOUDFLARE_ENV=staging astro build && npm exec --yes -- wrangler deploy",
+    "db:migrate:staging": "npm exec --yes -- wrangler d1 migrations apply wga-db-staging --remote --env staging --config wrangler.jsonc",
+    "import:attendance": "bun scripts/import-attendance.ts",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^14.4.8",
     "@tailwindcss/vite": "^4.2.1",
     "astro": "^7.4.3",
-    "tailwindcss": "^4.2.1"
+    "tailwindcss": "^4.2.1",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@cloudflare/workers-types": "^5.20261117.1",
     "@eslint/js": "^9.32.0",
     "@types/node": "^22.16.5",
     "eslint": "^9.32.0",
@@ -29,6 +41,7 @@
     "prettier-plugin-astro": "^1.1.2",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "wrangler": "^4.164.0"
   }
 }

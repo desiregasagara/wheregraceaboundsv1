@@ -42,18 +42,12 @@ export type Schedule = {
 export type Gathering = {
   /** YYYY-MM-DD */
   isoDate: string;
-  /** e.g. "Friday, November 13th" */
+  /** e.g. "Friday 13 November", the British way, as in emails */
   date: string;
   time: string;
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-function ordinal(n: number) {
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
-  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
-}
 
 /** The scheduled day in a given month (dates are handled in UTC throughout). */
 function dayInMonth(year: number, month: number, schedule: Schedule): Date {
@@ -68,6 +62,31 @@ function dayInMonth(year: number, month: number, schedule: Schedule): Date {
   return new Date(
     Date.UTC(year, month, 1 + offset + 7 * WEEKS.indexOf(schedule.week)),
   );
+}
+
+/**
+ * Every date (YYYY-MM-DD) from `from` to `to`, inclusive, that falls on a
+ * rhythm such as "the second Friday". Used to open a Circle's gatherings.
+ */
+export function rhythmDates(
+  rhythm: Pick<Schedule, "week" | "weekday">,
+  from: string,
+  to: string,
+): string[] {
+  const start = new Date(`${from}T00:00:00Z`);
+  const dates: string[] = [];
+  for (let i = 0; i < 24; i++) {
+    const day = iso(
+      dayInMonth(
+        start.getUTCFullYear(),
+        start.getUTCMonth() + i,
+        rhythm as Schedule,
+      ),
+    );
+    if (day > to) break;
+    if (day >= from) dates.push(day);
+  }
+  return dates;
 }
 
 /**
@@ -91,7 +110,7 @@ export function nextGathering(schedule: Schedule, today: Date): Gathering {
 
     return {
       isoDate: dayIso,
-      date: `${WEEKDAYS[day.getUTCDay()]}, ${MONTHS[day.getUTCMonth()]} ${ordinal(day.getUTCDate())}`,
+      date: `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`,
       time: schedule.time,
     };
   }

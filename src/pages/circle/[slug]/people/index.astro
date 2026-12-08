@@ -1,0 +1,56 @@
+---
+// Everyone who's had a place at the Circle: how often they've come (across the
+// city, since guests move between its Circles) and when they last came.
+import { env } from "cloudflare:workers";
+import Workspace from "../../../../components/Workspace.astro";
+import { circleForViewer } from "../../../../lib/server/circle-access";
+import { circlePeople } from "../../../../lib/server/workspace";
+import { describeLocalDate } from "../../../../lib/time";
+
+export const prerender = false;
+
+const circle = await circleForViewer(
+  env.DB,
+  Astro.locals.viewer!,
+  Astro.params["slug"] ?? "",
+);
+if (!circle) return new Response("Not found", { status: 404 });
+const base = `/circle/${circle.slug}`;
+const people = await circlePeople(env.DB, circle);
+---
+
+<Workspace title="People" back={{ href: base, label: circle.name }}>
+  <h1 class="mt-8 text-3xl">People</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    Everyone who's had a place at {circle.name}. Counts are for all of{" "}
+    {circle.city}, since guests move between its Circles. Open someone to see or
+    correct their sessions.
+  </p>
+  <ul class="mt-6 grid gap-2">
+    {people.map((p) => (
+      <li>
+        <a
+          href={`${base}/people/${p.id}`}
+          class="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 hover:border-primary"
+        >
+          <span>
+            <strong>{p.name}</strong>
+            {p.isRegular === 1 && (
+              <span class="ml-2 rounded-full bg-ink px-2 py-0.5 text-xs text-ink-foreground">
+                regular
+              </span>
+            )}
+            <span class="block text-sm text-muted-foreground">
+              {p.timesInCity === 0
+                ? "Not been yet"
+                : `Came ${p.timesInCity} ${p.timesInCity === 1 ? "time" : "times"}${p.timesHere !== p.timesInCity ? ` (${p.timesHere} with you)` : ""}`}
+              {p.lastCame &&
+                ` · last ${describeLocalDate(p.lastCame, circle.timezone)}`}
+            </span>
+          </span>
+          <span aria-hidden="true">›</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</Workspace>

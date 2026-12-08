@@ -1,0 +1,267 @@
+---
+// A Circle's home in the workspace: what needs the Pair, the dates to come,
+// the share link (with a QR code for printed cards), and recent gatherings.
+import { env } from "cloudflare:workers";
+import { renderSVG } from "uqr";
+import Workspace from "../../../components/Workspace.astro";
+import { circleForViewer } from "../../../lib/server/circle-access";
+import {
+  cityNights,
+  datesWithoutLocation,
+  recentGatherings,
+  upcomingGatherings,
+} from "../../../lib/server/workspace";
+import { cityKey } from "../../../lib/city";
+import { describeLocalDate, localToUtc } from "../../../lib/time";
+import { workspaceMessage } from "../../../lib/workspace-messages";
+import { keepsFilling, readyToLead } from "../../../lib/server/growth";
+
+export const prerender = false;
+
+const circle = await circleForViewer(
+  env.DB,
+  Astro.locals.viewer!,
+  Astro.params["slug"] ?? "",
+);
+if (!circle) return new Response("Not found", { status: 404 });
+
+const now = new Date();
+const upcoming = await upcomingGatherings(env.DB, circle, now);
+const recent = await recentGatherings(env.DB, circle, now);
+const toApprove = upcoming.reduce((n, g) => n + g.pending, 0);
+const filling = await keepsFilling(env.DB, circle);
+const readyCount = (await readyToLead(env.DB, circle)).length;
+const noLocation = datesWithoutLocation(upcoming, now);
+const city = await cityNights(
+  env.DB,
+  circle.country,
+  cityKey(circle.city),
+  now,
+);
+const nightLabel = (night: string) =>
+  describeLocalDate(
+    localToUtc(night, "12:00", circle.timezone),
+    circle.timezone,
+  );
+const toRecord = recent.find((g) => g.unmarked > 0 && g.status !== "open");
+const shareUrl = `${env.SITE_URL.replace(/\/$/, "")}/c/${circle.slug}`;
+const qr = renderSVG(shareUrl, { border: 2 });
+const base = `/circle/${circle.slug}`;
+---
+
+<Workspace title={circle.name} message={workspaceMessage(Astro.url)}>
+  <header class="mt-8">
+    <h1 class="text-4xl">{circle.name}</h1>
+    <p class="mt-1 text-sm text-muted-foreground">
+      {[
+        circle.pairNames,
+        circle.city,
+        circle.status !== "active" ? circle.status : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+    <nav class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <a href={`${base}/people`} class="underline underline-offset-2">
+        People
+      </a>
+      <a href={`${base}/past`} class="underline underline-offset-2">
+        Past gatherings
+      </a>
+      <a href={`${base}/locations`} class="underline underline-offset-2">
+        Locations
+      </a>
+      <a href={`${base}/grow`} class="underline underline-offset-2">
+        Growing
+      </a>
+      <a href={`${base}/guides`} class="underline underline-offset-2">
+        Guides
+      </a>
+      <a href={`${base}/settings`} class="underline underline-offset-2">
+        Settings
+      </a>
+    </nav>
+  </header>
+
+  {(toApprove > 0 ||
+    toRecord ||
+    noLocation.length > 0 ||
+    filling ||
+    readyCount > 0) && (
+    <section class="mt-8 grid gap-3" aria-label="Needs you">
+      {(filling || readyCount > 0) && (
+        <a
+          href={`${base}/grow`}
+          class="block rounded-lg border-2 border-primary bg-card p-4"
+        >
+          <strong>
+            {filling
+              ? "Your room keeps filling. Time to commission a new Pair?"
+              : `${readyCount} ${readyCount === 1 ? "regular might be" : "regulars might be"} ready to grow`}
+          </strong>
+          <span class="block text-sm text-muted-foreground">
+            See who, on the Growing page.
+          </span>
+        </a>
+      )}
+      {noLocation.map((g) => (
+        <a
+          href={`${base}/${g.id}`}
+          class="block rounded-lg border-2 border-primary bg-card p-4"
+        >
+          <strong>Where are you meeting on {g.when.split(",")[0]}?</strong>
+          <span class="block text-sm text-muted-foreground">
+            Guests are sent the location two days before. Add it under “Change
+            or skip this date”.
+          </span>
+        </a>
+      ))}
+      {toApprove > 0 && (
+        <a
+          href={`${base}/${upcoming.find((g) => g.pending > 0)!.id}`}
+          class="block rounded-lg border-2 border-primary bg-card p-4"
+        >
+          <strong>
+            {toApprove} {toApprove === 1 ? "newcomer is" : "newcomers are"}{" "}
+            waiting for your yes
+          </strong>
+        </a>
+      )}
+      {toRecord && (
+        <a
+          href={`${base}/${toRecord.id}`}
+          class="block rounded-lg border-2 border-primary bg-card p-4"
+        >
+          <strong>Who came on {toRecord.when.split(",")[0]}?</strong>
+          <span class="block text-sm text-muted-foreground">
+            Everyone seated counts as having come unless you untick them.
+          </span>
+        </a>
+      )}
+    </section>
+  )}
+
+  <section class="mt-10">
+    <h2 class="text-2xl">Coming up</h2>
+    {upcoming.length === 0 ? (
+      <p class="mt-3 text-sm text-muted-foreground">
+        No dates open.
+        {circle.rhythmWeek ? (
+          " They open by themselves about six weeks ahead."
+        ) : (
+          <>
+            {" "}
+            Set your Circle's rhythm in{" "}
+            <a href={`${base}/settings`} class="underline">
+              Settings
+            </a>{" "}
+            and dates open by themselves.
+          </>
+        )}
+      </p>
+    ) : (
+      <ul class="mt-4 grid gap-3">
+        {upcoming.map((g) => (
+          <li>
+            <a
+              href={`${base}/${g.id}`}
+              class="block rounded-lg border bg-card p-4 hover:border-primary"
+            >
+              <span class="block font-medium">{g.when}</span>
+              <span class="block text-sm text-muted-foreground">
+                {g.seated} of {g.capacity} chairs
+                {g.locationLabel
+                  ? ` · ${g.locationLabel}`
+                  : " · no location yet"}
+                {g.waitlist > 0 && ` · ${g.waitlist} waiting`}
+                {g.pending > 0 && ` · ${g.pending} to approve`}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+
+  {city.some((n) => n.circles > 1) && (
+    <section class="mt-10">
+      <h2 class="text-2xl">Across {circle.city}</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        Guests are shuffled between the city's Circles, so each evening feels
+        fresh.
+      </p>
+      <ul class="mt-3 grid gap-2 text-sm">
+        {city.map((n) => (
+          <li>
+            <strong>{nightLabel(n.night)}:</strong> {n.circles}{" "}
+            {n.circles === 1 ? "Circle" : "Circles"} · {n.chairs} chairs ·{" "}
+            {n.seated} seated
+            {n.waiting > 0 && ` · ${n.waiting} waiting`}
+            {n.newFaces > 0 &&
+              ` · ${n.newFaces} new ${n.newFaces === 1 ? "face" : "faces"}`}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="mt-10 rounded-lg border bg-card p-5">
+    <h2 class="text-2xl">Your share link</h2>
+    <p class="mt-2 text-sm text-muted-foreground">
+      Send it to people you invite. It offers a chair at your next gathering;
+      the location goes out by email two days before.
+    </p>
+    <div class="mt-4 flex items-center gap-2">
+      <input
+        readonly
+        value={shareUrl}
+        class="field min-w-0 flex-1 text-sm"
+        aria-label="Share link"
+        data-share-link
+      />
+      <button
+        type="button"
+        class="btn-primary !px-4 !py-2.5 !text-[0.7rem]"
+        data-copy
+      >
+        Copy
+      </button>
+    </div>
+    <figure class="mx-auto mt-6 w-48">
+      <div set:html={qr} />
+      <figcaption class="mt-2 text-center text-xs text-muted-foreground">
+        For printed cards: long-press or right-click to save.
+      </figcaption>
+    </figure>
+  </section>
+
+  {recent.length > 0 && (
+    <section class="mt-10">
+      <h2 class="text-2xl">Recent gatherings</h2>
+      <ul class="mt-4 grid gap-2 text-sm">
+        {recent.map((g) => (
+          <li>
+            <a href={`${base}/${g.id}`} class="underline underline-offset-2">
+              {g.when.split(",")[0]}
+            </a>
+            <span class="text-muted-foreground"> · {g.seated} came</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</Workspace>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>("[data-copy]");
+  const input = document.querySelector<HTMLInputElement>("[data-share-link]");
+  button?.addEventListener("click", async () => {
+    if (!input) return;
+    try {
+      await navigator.clipboard.writeText(input.value);
+      button.textContent = "Copied";
+    } catch {
+      input.select();
+    }
+  });
+</script>

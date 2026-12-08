@@ -1,0 +1,53 @@
+---
+// The Pair workspace's front door. A Pair with one Circle goes straight to it.
+import Workspace from "../../components/Workspace.astro";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+if (viewer.circles.length === 1 && !viewer.isHq) {
+  return Astro.redirect(`/circle/${viewer.circles[0]!.slug}`, 302);
+}
+const statusLabel: Record<string, string> = {
+  pending: "Waiting for its Pair to sign in",
+  active: "Active",
+  resting: "Resting",
+  paused: "Paused by HQ",
+};
+---
+
+<Workspace title="Your Circles">
+  <h1 class="mt-8 text-4xl">Welcome</h1>
+  <p class="mt-2 text-sm text-muted-foreground">Signed in as {viewer.email}</p>
+
+  {viewer.circles.length > 0 ? (
+    <ul class="mt-8 grid gap-4">
+      {viewer.circles.map((circle) => (
+        <li>
+          <a
+            href={`/circle/${circle.slug}`}
+            class="block rounded-lg border bg-card p-5 hover:border-primary"
+          >
+            <h2 class="text-2xl">{circle.name}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">
+              {circle.city} · {statusLabel[circle.status] ?? circle.status}
+            </p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class="mt-8 rounded-lg border bg-card p-5">
+      This email isn't linked to a Circle yet. If you've been asked to lead one,
+      check it's the address the invitation was sent to.
+    </p>
+  )}
+
+  {viewer.isHq && (
+    <p class="mt-8 text-sm">
+      <a href="/admin" class="font-medium underline underline-offset-2">
+        Go to HQ
+      </a>
+    </p>
+  )}
+</Workspace>

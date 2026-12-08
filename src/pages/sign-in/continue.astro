@@ -1,0 +1,67 @@
+---
+// Step 2 of signing in: the emailed link lands here. The link alone does
+// nothing, since email scanners open links; pressing "Continue" uses it up and
+// starts the session (src/lib/server/auth.ts).
+import { env } from "cloudflare:workers";
+import Base from "../../layouts/Base.astro";
+import {
+  createSession,
+  redeemLoginToken,
+  sessionCookieName,
+  sessionCookieOptions,
+} from "../../lib/server/auth";
+import { hqEmails, isSecure, safeNext } from "../../lib/server/viewer";
+
+export const prerender = false;
+
+let token = Astro.url.searchParams.get("token") ?? "";
+let next = Astro.url.searchParams.get("next");
+let failed = false;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  token = String(form.get("token") ?? "");
+  next = String(form.get("next") ?? "");
+  const email = await redeemLoginToken(env.DB, token);
+  if (email) {
+    const secure = isSecure(Astro.url);
+    Astro.cookies.set(
+      sessionCookieName(secure),
+      await createSession(env.DB, email),
+      sessionCookieOptions(secure),
+    );
+    // HQ with no Circle of their own starts at /admin.
+    const home = hqEmails().includes(email) ? "/admin" : "/circle";
+    return Astro.redirect(safeNext(next, home), 303);
+  }
+  failed = true;
+}
+---
+
+<Base title="Sign in — Where Grace Abounds" indexable={false}>
+  <main class="mx-auto min-h-screen max-w-md px-4 py-16 sm:py-24">
+    <p class="eyebrow text-primary">Circles</p>
+    {failed || !token ? (
+      <>
+        <h1 class="mt-3 text-4xl">This link has expired</h1>
+        <p class="mt-4 text-sm text-muted-foreground">
+          Sign-in links work once, for a short time.
+        </p>
+        <a href="/sign-in" class="btn-primary mt-6 inline-block">
+          Get a new link
+        </a>
+      </>
+    ) : (
+      <>
+        <h1 class="mt-3 text-4xl">Welcome back</h1>
+        <form method="post" class="mt-6">
+          <input type="hidden" name="token" value={token} />
+          <input type="hidden" name="next" value={next ?? ""} />
+          <button type="submit" class="btn-primary">
+            Continue
+          </button>
+        </form>
+      </>
+    )}
+  </main>
+</Base>

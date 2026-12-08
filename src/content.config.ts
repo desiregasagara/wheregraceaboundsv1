@@ -5,6 +5,7 @@
 import { defineCollection } from "astro:content";
 import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
+import { RSVP_WORDING } from "./lib/rsvp-wording";
 import { MONTHS, WEEKDAYS, WEEKS } from "./lib/schedule";
 import { sanityQuery } from "./lib/sanity";
 
@@ -24,6 +25,24 @@ const sanityDocument = (id: string, projection = "..."): Loader => ({
     }
     store.clear();
     store.set({ id: "main", data: await parseData({ id: "main", data: doc }) });
+  },
+});
+
+/**
+ * Like sanityDocument, for a document that may not have been published yet:
+ * the entry is then empty, and the site uses its standard wording.
+ */
+const optionalSanityDocument = (id: string): Loader => ({
+  name: `sanity-${id}`,
+  load: async ({ store, parseData }) => {
+    const doc = await sanityQuery<Record<string, unknown> | null>(
+      `*[_id == "${id}"][0]`,
+    );
+    store.clear();
+    store.set({
+      id: "main",
+      data: await parseData({ id: "main", data: doc ?? {} }),
+    });
   },
 });
 
@@ -58,7 +77,6 @@ const homeProjection = `...,
     url, "width": metadata.dimensions.width, "height": metadata.dimensions.height
   }},
   ${photoProjection("pillarsPhoto")},
-  host{..., ${photoProjection("photo")}},
   closing{..., ${photoProjection("photo")}}`;
 
 const photo = z.object({
@@ -112,7 +130,7 @@ const home = defineCollection({
       pausedMonths: z.array(z.enum(MONTHS)).nullish(),
       cancelledDates: z.array(z.iso.date()).nullish(),
     }),
-    header: z.object({ hostLink: text, button: text }),
+    header: z.object({ button: text }),
     hero: z.object({
       image: z.object({
         url: z.url(),
@@ -125,7 +143,6 @@ const home = defineCollection({
       intro: text,
       nextGatheringLabel: text,
       signupButton: text,
-      signupNote: text,
     }),
     pillars: z.array(z.object({ title: text, text })).min(1),
     pillarsPhoto: photo,
@@ -134,40 +151,17 @@ const home = defineCollection({
       heading: text,
       steps: z.array(z.object({ title: text, duration: text, text })).min(1),
     }),
-    host: z.object({
-      photo,
-      eyebrow: text,
-      heading: text,
-      headingEmphasis: text,
-      intro: text,
-      roles: z.array(z.object({ title: text, shortName: text, text })).min(1),
-      button: text,
-    }),
-    hostPanel: z.object({
-      eyebrow: text,
-      heading: text,
-      namePlaceholder: text,
-      emailPlaceholder: text,
-      phonePlaceholder: text,
-      roleQuestion: text,
-      button: text,
-      doneHeading: text,
-      doneText: text,
-    }),
     closing: z.object({ photo, heading: text, text, button: text }),
     forms: z.object({
       firstNamePlaceholder: text,
       emailPlaceholder: text,
       cityPlaceholder: text,
-      openToHostingLabel: text,
       sending: text,
       signupDoneHeading: text,
       signupDone: text,
       signupConfirm: z.string().trim().nullish(),
       error: text,
       errorFallback: text,
-      privacyNote: text,
-      privacyLink: text,
     }),
   }),
 });
@@ -178,8 +172,6 @@ const welcome = defineCollection({
     heading: text,
     headingEmphasis: text,
     text,
-    hostPrompt: text,
-    hostButton: text,
     followLink: text,
   }),
 });
@@ -195,4 +187,46 @@ const pages = defineCollection({
   }),
 });
 
-export const collections = { site, home, welcome, pages };
+/** Guides for Pairs (Studio → Guides for Pairs), shown in the workspace. */
+const sanityGuides: Loader = {
+  name: "sanity-guides",
+  load: async ({ store, parseData }) => {
+    const guides = await sanityQuery<
+      Array<Record<string, unknown> & { slug: string }>
+    >(
+      `*[_type == "guide" && defined(slug.current)] | order(order asc, title asc){title, "slug": slug.current, audience, order, summary, body}`,
+    );
+    store.clear();
+    for (const guide of guides) {
+      store.set({
+        id: guide.slug,
+        data: await parseData({ id: guide.slug, data: guide }),
+      });
+    }
+  },
+};
+
+const guides = defineCollection({
+  loader: sanityGuides,
+  schema: z.object({
+    title: text,
+    slug: text,
+    audience: z.array(z.enum(["pair", "apprentice", "commissioning"])).min(1),
+    order: z.number().nullish(),
+    summary: z.string().nullish(),
+    body: z.array(z.looseObject({ _type: z.string() })).nullish(),
+  }),
+});
+
+// RSVP wording (Studio → RSVP wording). Every field may be empty: the site then
+// uses the standard wording in src/lib/rsvp-wording.ts.
+const rsvp = defineCollection({
+  loader: optionalSanityDocument("rsvpWording"),
+  schema: z.object(
+    Object.fromEntries(
+      Object.keys(RSVP_WORDING).map((key) => [key, z.string().nullish()]),
+    ),
+  ),
+});
+
+export const collections = { site, home, welcome, pages, rsvp, guides };

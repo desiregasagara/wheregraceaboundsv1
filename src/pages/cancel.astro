@@ -1,0 +1,56 @@
+---
+// The "can't come any more?" link in guest emails: /cancel?t=<signed token>.
+// Opening the link only shows what it's for: email scanners open links, so
+// only pressing the button cancels.
+import RsvpDone from "../components/RsvpDone.astro";
+import SmallPage from "../components/SmallPage.astro";
+import { loadRsvpWording } from "../lib/rsvp-content";
+import { fill } from "../lib/rsvp-wording";
+import { cancelPlace, placeForToken } from "../lib/server/places";
+import { formText, placeDeps } from "../lib/server/requests";
+
+export const prerender = false;
+
+const wording = await loadRsvpWording();
+const deps = placeDeps(Astro.locals);
+let token = Astro.url.searchParams.get("t") ?? "";
+let done = false;
+
+if (Astro.request.method === "POST") {
+  token = formText(await Astro.request.formData(), "t");
+  done = (await cancelPlace(deps, token)).cancelled;
+}
+const place = done
+  ? null
+  : await placeForToken(deps.db, deps.linkSecret, token);
+---
+
+<SmallPage title="Cancel your place">
+  {done ? (
+    <RsvpDone
+      result={{
+        outcome: "closed",
+        heading: wording.cancelDoneHeading,
+        text: wording.cancelDoneText,
+      }}
+    />
+  ) : place ? (
+    <>
+      <h1 class="text-4xl">{wording.cancelHeading}</h1>
+      <p class="mt-4">
+        {fill(wording.cancelText, {
+          circle: place.gathering.circleName,
+          when: place.gathering.when,
+        })}
+      </p>
+      <form method="post" class="mt-8">
+        <input type="hidden" name="t" value={token} />
+        <button type="submit" class="btn-primary">
+          {wording.cancelButton}
+        </button>
+      </form>
+    </>
+  ) : (
+    <p>{wording.cancelExpired}</p>
+  )}
+</SmallPage>

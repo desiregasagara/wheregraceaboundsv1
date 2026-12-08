@@ -1,0 +1,89 @@
+---
+// A Circle's share link, e.g. /c/cambridge: the Pair sends it to people they
+// invite. It offers a place at the Circle's next gathering (no address: that
+// comes by email 48 hours before).
+import { env } from "cloudflare:workers";
+import RsvpDone from "../../components/RsvpDone.astro";
+import RsvpForm from "../../components/RsvpForm.astro";
+import SmallPage from "../../components/SmallPage.astro";
+import { loadRsvpWording } from "../../lib/rsvp-content";
+import { rsvpResult, type RsvpResult } from "../../lib/rsvp-result";
+import { fill } from "../../lib/rsvp-wording";
+import { gatheringDetails, requestPlace } from "../../lib/server/places";
+import { formText, isPerson, placeDeps } from "../../lib/server/requests";
+import { nextGatheringOfCircle } from "../../lib/server/seats";
+
+export const prerender = false;
+
+const slug = Astro.params["slug"] ?? "";
+const circle = await env.DB.prepare(
+  "SELECT name, pair_names AS pairNames FROM circles WHERE slug = ? AND status IN ('active', 'resting')",
+)
+  .bind(slug)
+  .first<{ name: string; pairNames: string }>();
+// An unknown or paused Circle: a plain "not found" (the built 404 page can't be
+// shown from a page rendered live).
+if (!circle) Astro.response.status = 404;
+
+const wording = await loadRsvpWording();
+let result: RsvpResult | null = null;
+let problem: string | undefined;
+let offerEmail = false;
+let name = "";
+let email = "";
+
+if (circle && Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  name = formText(form, "first_name");
+  email = formText(form, "email");
+  if (!(await isPerson(form, Astro.request))) {
+    problem = wording.checkFailedText;
+    offerEmail = true;
+  } else {
+    const outcome = await requestPlace(placeDeps(Astro.locals), {
+      name,
+      email,
+      via: { kind: "circle", slug },
+    });
+    if (outcome.outcome === "invalid") problem = wording.checkDetailsText;
+    else result = rsvpResult(outcome, wording, name);
+  }
+}
+
+const nextId = circle ? await nextGatheringOfCircle(env.DB, slug) : null;
+const next = nextId ? await gatheringDetails(env.DB, nextId) : null;
+const heading = circle
+  ? fill(wording.shareHeading, { circle: circle.name })
+  : "";
+const intro = !circle
+  ? ""
+  : next
+    ? fill(wording.shareIntro, {
+        pairNames: circle.pairNames,
+        when: next.when,
+        circle: circle.name,
+      })
+    : wording.shareNoDate;
+---
+
+<SmallPage title={circle?.name ?? "Not found"}>
+  {!circle ? (
+    <p>{wording.invalidLinkText}</p>
+  ) : (
+    <h1 class="text-4xl">{heading}</h1>
+  )}
+  {!circle ? null : result ? (
+    <RsvpDone result={result} />
+  ) : (
+    <>
+      <p class="mt-4">{intro}</p>
+      <RsvpForm
+        button={wording.formButton}
+        problem={problem}
+        offerEmail={offerEmail}
+        name={name}
+        email={email}
+      />
+    </>
+  )}
+</SmallPage>

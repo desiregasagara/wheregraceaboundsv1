@@ -1,0 +1,44 @@
+---
+// One guide, for someone whose role in the Circle it's meant for.
+import { getEntry } from "astro:content";
+import { env } from "cloudflare:workers";
+import Workspace from "../../../../components/Workspace.astro";
+import { portableTextToHtml, type Block } from "../../../../lib/portable-text";
+import {
+  circleForViewer,
+  guideAudiences,
+} from "../../../../lib/server/circle-access";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+const circle = await circleForViewer(
+  env.DB,
+  viewer,
+  Astro.params["slug"] ?? "",
+);
+const guide = await getEntry("guides", Astro.params["guide"] ?? "");
+const audiences = circle ? guideAudiences(viewer, circle.slug) : [];
+if (
+  !circle ||
+  !guide ||
+  !guide.data.audience.some((a) => audiences.includes(a))
+) {
+  return new Response("Not found", { status: 404 });
+}
+---
+
+<Workspace
+  title={guide.data.title}
+  back={{ href: `/circle/${circle.slug}/guides`, label: "Guides" }}
+>
+  <h1 class="mt-8 text-3xl">{guide.data.title}</h1>
+  {guide.data.summary && (
+    <p class="mt-2 text-muted-foreground">{guide.data.summary}</p>
+  )}
+  <div class="prose mt-6 grid gap-4">
+    <Fragment
+      set:html={portableTextToHtml((guide.data.body ?? []) as Block[])}
+    />
+  </div>
+</Workspace>

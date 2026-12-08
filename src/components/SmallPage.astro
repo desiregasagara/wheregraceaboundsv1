@@ -1,0 +1,20 @@
+---
+// A quiet page for one task: a share link, a friend's link, cancelling,
+// signing in. Kept out of search results.
+import Base from "../layouts/Base.astro";
+import Logo from "./Logo.astro";
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+
+<Base title={`${title} — Where Grace Abounds`} indexable={false}>
+  <main class="mx-auto flex min-h-screen max-w-md flex-col px-4 py-10 sm:py-16">
+    <div class="mb-10 text-center">
+      <Logo href="/" />
+    </div>
+    <slot />
+  </main>
+</Base>

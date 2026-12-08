@@ -6,8 +6,6 @@ import Evening from "../components/Evening.astro";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import Hero from "../components/Hero.astro";
-import Host from "../components/Host.astro";
-import HostPanel from "../components/HostPanel.astro";
 import Pillars from "../components/Pillars.astro";
 import Base from "../layouts/Base.astro";
 import { describeGathering, nextGathering, startsAt } from "../lib/schedule";
@@ -88,15 +86,9 @@ const structuredData = {
       <Hero hero={home.hero} intro={intro} nextGathering={nextLabel} />
       <Pillars pillars={home.pillars} photo={home.pillarsPhoto} />
       <Evening evening={home.evening} />
-      <Host host={home.host} />
       <Closing closing={home.closing} />
     </main>
     <Footer home />
-    <HostPanel
-      panel={home.hostPanel}
-      roles={home.host.roles}
-      forms={home.forms}
-    />
   </div>
 </Base>
 

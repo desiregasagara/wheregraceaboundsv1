@@ -2,10 +2,9 @@
 // Where people land after confirming their email in Kit (the Mailing list
 // form's confirmation redirect). Deliberately short: it continues the
 // confirmation email ("your chair is saved"), says what happens next, and
-// offers one next step, hosting. Kept out of search results and the sitemap.
+// offers a way to follow along. Kept out of search results and the sitemap.
 import { getEntry } from "astro:content";
 import Footer from "../components/Footer.astro";
-import HostPanel from "../components/HostPanel.astro";
 import Logo from "../components/Logo.astro";
 import Base from "../layouts/Base.astro";
 import { describeGathering, nextGathering } from "../lib/schedule";
@@ -41,11 +40,7 @@ const instagram = site.socials.find((social) => social.icon === "instagram");
       </p>
       <p class="eyebrow mt-6 text-primary">{nextLabel}</p>
       <div class="mx-auto mt-16 h-px w-16 bg-border" aria-hidden="true"></div>
-      <p class="mt-16 font-serif text-3xl italic">{welcome.hostPrompt}</p>
       <div class="mt-8 flex flex-col items-center justify-center gap-6 sm:flex-row">
-        <button type="button" data-open-host class="btn-primary">
-          {welcome.hostButton}
-        </button>
         {instagram && (
           <a
             href={instagram.url}
@@ -60,11 +55,6 @@ const instagram = site.socials.find((social) => social.icon === "instagram");
     </div>
   </main>
   <Footer />
-  <HostPanel
-    panel={home.hostPanel}
-    roles={home.host.roles}
-    forms={home.forms}
-  />
 </Base>
 
 <script>

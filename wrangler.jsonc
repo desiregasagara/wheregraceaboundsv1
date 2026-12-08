@@ -1,19 +1,74 @@
 // Cloudflare configuration, read by `npx wrangler deploy` (production) and
 // `bun run preview` (local).
 {
+  "$schema": "node_modules/wrangler/config-schema.json",
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "wheregraceaboundsv1",
   "compatibility_date": "2026-10-28",
-  // The site is plain static files built into dist/. The script runs first on
-  // every request, to redirect to the www address, then serves the file; it
-  // also runs the daily rebuild. See worker/index.js.
-  "main": "worker/index.js",
+  "compatibility_flags": ["nodejs_compat"],
+  // Runs first on every request: redirects to the www address, then serves the
+  // page (a built file, or one Astro renders live). Also runs the scheduled jobs.
+  // See src/worker.ts.
+  "main": "./src/worker.ts",
   "assets": {
-    "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "run_worker_first": true,
   },
-  // 05:00 UTC every day: the morning after a gathering, the next date appears.
-  "triggers": { "crons": ["0 5 * * *"] },
+  // The RSVP database. Local copy: `bun run db:migrate:local`. Production:
+  // create it once with `npm exec --yes -- wrangler d1 create wga-db`, paste
+  // the id below, then `bun run db:migrate:remote`.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wga-db",
+      "database_id": "537a81ad-19e8-4e8f-aa9e-68236707473c",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "vars": {
+    // Who emails come from. The domain must be verified in Resend.
+    "EMAIL_FROM": "Where Grace Abounds <hello@wheregraceabounds.com>",
+    // Emails with HQ access to /admin, comma-separated.
+    "HQ_EMAILS": "hello@wheregraceabounds.com",
+    "SITE_ENV": "production",
+    // The site's address, for links in emails sent by the hourly job.
+    "SITE_URL": "https://www.wheregraceabounds.com",
+  },
+  "triggers": {
+    "crons": [
+      // 05:00 UTC every day: rebuild, so the homepage's next date moves on.
+      "0 5 * * *",
+      // Every hour: the gathering jobs (chair release, address reveal, ...).
+      "0 * * * *",
+    ],
+  },
+  // Staging: a separate Worker with its own database, for trying changes before
+  // they reach the live site. Build and deploy it with `bun run deploy:staging`
+  // (Cloudflare picks the environment when the site is built, through
+  // CLOUDFLARE_ENV). Settings below aren't inherited from production.
+  "env": {
+    "staging": {
+      "name": "wheregraceabounds-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "wga-db-staging",
+          "database_id": "5c75726f-8d83-45d5-9b1f-42071e8421c0",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "vars": {
+        "EMAIL_FROM": "Where Grace Abounds (staging) <hello@wheregraceabounds.com>",
+        "HQ_EMAILS": "hello@wheregraceabounds.com",
+        "SITE_ENV": "staging",
+        // The staging Worker's address.
+        "SITE_URL": "https://wheregraceabounds-staging.desiregasagara.workers.dev",
+      },
+      // No daily rebuild: staging is rebuilt when it's deployed.
+      "triggers": {
+        "crons": ["0 * * * *"],
+      },
+    },
+  },
 }

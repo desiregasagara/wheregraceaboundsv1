@@ -1,5 +1,5 @@
-import { defineArrayMember, defineField, defineType } from "sanity";
-import { line, paragraph } from "./fields";
+import { defineField, defineType } from "sanity";
+import { line, paragraph, richText } from "./fields";
 
 // Simple text pages such as the privacy policy. The rich text is limited to
 // what the site's page layout can show: paragraphs, headings, bullet lists,
@@ -28,46 +28,7 @@ export const page = defineType({
       options: { dateFormat: "D MMMM YYYY" },
       validation: (rule) => rule.required(),
     }),
-    defineField({
-      name: "body",
-      title: "Text",
-      type: "array",
-      of: [
-        defineArrayMember({
-          type: "block",
-          styles: [
-            { title: "Normal", value: "normal" },
-            { title: "Heading", value: "h2" },
-          ],
-          lists: [{ title: "Bullet list", value: "bullet" }],
-          marks: {
-            decorators: [
-              { title: "Bold", value: "strong" },
-              { title: "Italic", value: "em" },
-            ],
-            annotations: [
-              defineArrayMember({
-                name: "link",
-                type: "object",
-                title: "Link",
-                fields: [
-                  defineField({
-                    name: "href",
-                    title: "Link",
-                    type: "url",
-                    validation: (rule) =>
-                      rule
-                        .required()
-                        .uri({ scheme: ["http", "https", "mailto"] }),
-                  }),
-                ],
-              }),
-            ],
-          },
-        }),
-      ],
-      validation: (rule) => rule.required(),
-    }),
+    richText("body", "Text"),
   ],
   preview: { select: { title: "title", subtitle: "slug.current" } },
 });

@@ -1,0 +1,14 @@
+# Copy to .dev.vars (never committed) for local development.
+#
+# Links in emails point at your own computer.
+SITE_URL=http://localhost:8080
+#
+# Without a Resend key, emails (such as sign-in links) are printed by
+# `npx astro dev logs` instead of being sent. Add a key to send real ones.
+# RESEND_API_KEY=re_...
+#
+# LINK_SECRET isn't needed locally: a fixed development secret is used.
+#
+# Cloudflare's official Turnstile test secret: the "not a robot" check always
+# passes locally.
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA

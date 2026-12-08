@@ -16,7 +16,7 @@ describe("nextGathering", () => {
   it("finds the second Friday of the month", () => {
     expect(nextGathering(schedule, on("2026-10-29"))).toEqual({
       isoDate: "2026-11-13",
-      date: "Friday, November 13th",
+      date: "Friday 13 November",
       time: "7:30 PM",
     });
   });
@@ -50,22 +50,6 @@ describe("nextGathering", () => {
     expect(
       next("2027-02-01", { ...schedule, week: "last", weekday: "Saturday" }),
     ).toBe("2027-02-27");
-  });
-
-  it("writes 1st, 2nd, 3rd and 11th–13th correctly", () => {
-    const first = { ...schedule, week: "first" as const, pausedMonths: [] };
-    expect(nextGathering(first, on("2027-01-01")).date).toBe(
-      "Friday, January 1st",
-    );
-    expect(
-      nextGathering({ ...first, weekday: "Saturday" }, on("2027-01-01")).date,
-    ).toBe("Saturday, January 2nd");
-    expect(
-      nextGathering({ ...first, weekday: "Sunday" }, on("2027-01-01")).date,
-    ).toBe("Sunday, January 3rd");
-    expect(nextGathering(schedule, on("2027-06-01")).date).toBe(
-      "Friday, June 11th",
-    );
   });
 
   it("explains the problem if every month is paused", () => {
