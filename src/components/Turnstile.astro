@@ -1,6 +1,7 @@
 ---
-// Cloudflare Turnstile's "not a robot" check, inside a form. Most people see a
-// tick and nothing else. It adds a `cf-turnstile-response` field, checked on
+// Cloudflare Turnstile's "not a robot" check, inside a form. Hidden unless
+// Cloudflare needs the visitor to do something ("interaction-only"), so most
+// people never see it; when it does, a small box appears where it sits. It adds a `cf-turnstile-response` field, checked on
 // the server (src/lib/server/turnstile.ts).
 import { TURNSTILE_SITE_KEY } from "../lib/turnstile-site-key";
 
@@ -15,6 +16,7 @@ const { class: className } = Astro.props;
   data-sitekey={TURNSTILE_SITE_KEY}
   data-theme="light"
   data-size="flexible"
+  data-appearance="interaction-only"
 ></div>
 <script
   is:inline
