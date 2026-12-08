@@ -834,7 +834,7 @@ describe("people and their history", () => {
     ).toBe(true);
     const after = (await personHistory(db, await cambridge(), 1, now))!;
     expect(after.person.timesInCity).toBe(3);
-    // 3 of the last 6 nights: a regular now.
+    // 3 of the last 10 nights: a regular now.
     expect(after.person.isRegular).toBe(1);
   });
 

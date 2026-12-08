@@ -4,6 +4,7 @@
 // this one started are doing. Logic in src/lib/server/growth.ts.
 import { getCollection } from "astro:content";
 import { env } from "cloudflare:workers";
+import { REGULARS } from "../../../lib/regulars";
 import Workspace from "../../../components/Workspace.astro";
 import {
   circleForViewer,
@@ -117,7 +118,8 @@ const guides = (await getCollection("guides")).filter((g) =>
     </p>
     {ready.length === 0 ? (
       <p class="mt-3 text-sm text-muted-foreground">
-        Nobody yet. Regulars come to at least 3 of the city's last 6 gatherings.
+        Nobody yet. Regulars come to at least {REGULARS.times} of the city's
+        last {REGULARS.ofLast} gatherings.
       </p>
     ) : (
       <ul class="mt-4 grid gap-3">
@@ -130,7 +132,8 @@ const guides = (await getCollection("guides")).filter((g) =>
               {r.name}
             </a>
             <span class="block text-sm text-muted-foreground">
-              {r.ofLast6} of the last 6 · {r.timesInCity} in all
+              {r.ofRecent} of the last {REGULARS.ofLast} · {r.timesInCity} in
+              all
               {r.brought > 0 &&
                 ` · brought ${r.brought} ${r.brought === 1 ? "person" : "people"}`}
             </span>

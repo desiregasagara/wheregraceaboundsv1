@@ -202,8 +202,8 @@ taken to have started at 19:00 London time (change with `--time`). The import ca
 run again with a corrected sheet: people are matched by email, or else by name, so
 nobody is added twice; give two people with the same name an email each. At the
 end it lists the city's regulars: people who came on at least 3 of the city's last
-6 gathering nights (the rule is the `attendance` view, in
-`migrations/0003_cities.sql`).
+10 gathering nights (the rule is the `attendance` view, in
+`migrations/0005_regulars.sql`).
 
 ## The Pair workspace (`/circle`)
 

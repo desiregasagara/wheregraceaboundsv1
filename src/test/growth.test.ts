@@ -88,7 +88,7 @@ describe("regulars who might be ready", () => {
   it("are the city's regulars at this Circle with an email, not already leading", async () => {
     const ready = await readyToLead(db, await cambridge());
     // Cy is a regular too, but has no email to invite.
-    expect(ready.map((r) => [r.name, r.ofLast6, r.brought])).toEqual([
+    expect(ready.map((r) => [r.name, r.ofRecent, r.brought])).toEqual([
       ["Ada Lovelace", 3, 1],
     ]);
     await db

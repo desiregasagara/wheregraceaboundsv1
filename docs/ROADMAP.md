@@ -659,16 +659,16 @@ One Cloudflare Worker (`src/worker.ts`) serves the site, renders the few live
 pages, and runs an hourly job. Data lives in Cloudflare **D1**
 (`migrations/0001_initial.sql`):
 
-| Table / view                | Holds                                                                                                    |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `circles`                   | Each Circle: its Pair, rhythm, usual home, capacity, and the Circle that commissioned it                 |
-| `circle_members`            | Who leads it (role `pair` or `apprentice`); decides who can sign in to what                              |
-| `people`                    | Everyone who's come or asked to, once each, across gatherings and Circles                                |
-| `gatherings`                | Each date: opened from the rhythm, by hand, or imported from the past                                    |
-| `rsvps`                     | A person's place at a gathering: how they joined, who brought them, whether they came                    |
-| `interest`                  | People in cities with no Circle yet                                                                      |
-| `attendance` (view)         | Times each person came to gatherings in each city; **regular = 3 of the city's last 6 gathering nights** |
-| `circle_generations` (view) | Each Circle's generation: 1 for HQ's, 2 for those their Pairs commissioned, ...                          |
+| Table / view                | Holds                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `circles`                   | Each Circle: its Pair, rhythm, usual home, capacity, and the Circle that commissioned it                  |
+| `circle_members`            | Who leads it (role `pair` or `apprentice`); decides who can sign in to what                               |
+| `people`                    | Everyone who's come or asked to, once each, across gatherings and Circles                                 |
+| `gatherings`                | Each date: opened from the rhythm, by hand, or imported from the past                                     |
+| `rsvps`                     | A person's place at a gathering: how they joined, who brought them, whether they came                     |
+| `interest`                  | People in cities with no Circle yet                                                                       |
+| `attendance` (view)         | Times each person came to gatherings in each city; **regular = 3 of the city's last 10 gathering nights** |
+| `circle_generations` (view) | Each Circle's generation: 1 for HQ's, 2 for those their Pairs commissioned, ...                           |
 
 Pairs and HQ **sign in with a link sent by email** (`src/lib/server/auth.ts`); no
 passwords, free at any size. **Resend** sends every email, with replies to guests

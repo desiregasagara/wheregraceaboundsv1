@@ -11,6 +11,8 @@ interface Props {
   message?: string | null | undefined;
 }
 const { title, back, message } = Astro.props;
+// HQ can manage every Circle, so give them a way through to /admin.
+const isHq = Astro.locals.viewer?.isHq ?? false;
 ---
 
 <Base title={`${title} — Where Grace Abounds`} indexable={false}>
@@ -27,11 +29,18 @@ const { title, back, message } = Astro.props;
       ) : (
         <span class="eyebrow text-primary">Your Circle</span>
       )}
-      <form method="post" action="/sign-out">
-        <button type="submit" class="underline underline-offset-2">
-          Sign out
-        </button>
-      </form>
+      <div class="flex items-center gap-4">
+        {isHq && (
+          <a href="/admin" class="underline underline-offset-2">
+            HQ admin
+          </a>
+        )}
+        <form method="post" action="/sign-out">
+          <button type="submit" class="underline underline-offset-2">
+            Sign out
+          </button>
+        </form>
+      </div>
     </nav>
     {message && (
       <p

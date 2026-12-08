@@ -136,22 +136,22 @@ if (!values.create) {
 wrangler("--file", file, "--yes");
 
 // 4. Show who the data says are regulars.
-const regulars = query<{ name: string; times: number; of_last_6: number }>(
-  `SELECT p.name, a.times_attended AS times, a.of_last_6
+const regulars = query<{ name: string; times: number; of_recent: number }>(
+  `SELECT p.name, a.times_attended AS times, a.of_recent
      FROM attendance a
      JOIN people p ON p.id = a.person_id
      JOIN circles c ON c.country = a.country AND c.city_key = a.city_key
     WHERE c.slug = '${values.circle!.replace(/'/g, "''")}' AND a.is_regular
-    ORDER BY a.of_last_6 DESC, a.times_attended DESC, p.name`,
+    ORDER BY a.of_recent DESC, a.times_attended DESC, p.name`,
 );
 console.log(`\nImported into the ${target} database.`);
 console.log(
   regulars.length
-    ? `\nRegulars in this city (came on at least 3 of its last 6 gathering nights):\n${regulars
+    ? `\nRegulars in this city (came on at least 3 of its last 10 gathering nights):\n${regulars
         .map(
           (r) =>
-            `  - ${r.name}: ${r.of_last_6} of the last 6, ${r.times} in all`,
+            `  - ${r.name}: ${r.of_recent} of the last 10, ${r.times} in all`,
         )
         .join("\n")}\n`
-    : "\nNo regulars yet (at least 3 of the city's last 6 gathering nights).\n",
+    : "\nNo regulars yet (at least 3 of the city's last 10 gathering nights).\n",
 );

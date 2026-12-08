@@ -48,7 +48,8 @@ export type Candidate = {
   name: string;
   email: string;
   timesInCity: number;
-  ofLast6: number;
+  /** Nights they came, of the city's latest (REGULARS.ofLast). */
+  ofRecent: number;
   /** People they've brought, across the city. */
   brought: number;
 };
@@ -66,14 +67,14 @@ export async function readyToLead(
   const { results } = await db
     .prepare(
       `SELECT p.id AS personId, p.name, p.email, a.times_attended AS timesInCity,
-              a.of_last_6 AS ofLast6,
+              a.of_recent AS ofRecent,
               (SELECT COUNT(DISTINCT r.person_id) FROM rsvps r
                 WHERE r.invited_by_person_id = p.id) AS brought
          FROM attendance a JOIN people p ON p.id = a.person_id
         WHERE a.country = ? AND a.city_key = ? AND a.is_regular
           AND p.email IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM circle_members m WHERE m.email = p.email)
-        ORDER BY a.of_last_6 DESC, a.times_attended DESC, brought DESC, p.name`,
+        ORDER BY a.of_recent DESC, a.times_attended DESC, brought DESC, p.name`,
     )
     .bind(circle.country, cityKey(circle.city))
     .all<Candidate>();

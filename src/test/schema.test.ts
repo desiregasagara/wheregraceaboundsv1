@@ -151,3 +151,54 @@ describe("loadViewer", () => {
     });
   });
 });
+
+describe("regulars", () => {
+  it("came on at least 3 of the city's last 10 gathering nights", async () => {
+    // Eleven completed nights in Ely; night 1 is the oldest, 11 the latest.
+    const nights = Array.from({ length: 11 }, (_, i) => i + 1);
+    await db.batch([
+      db.prepare(
+        `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by)
+         VALUES ('ely', 'ely', 'Ely', 'Ely', 'ely', 'Lee & Kim', 'active', 'hq')`,
+      ),
+      ...nights.map((n) =>
+        db
+          .prepare(
+            `INSERT INTO gatherings (id, circle_id, starts_at, status, created_by)
+             VALUES (?, 'ely', ?, 'completed', 'hq')`,
+          )
+          .bind(`ely-${n}`, `2026-01-${String(n).padStart(2, "0")}T19:00:00Z`),
+      ),
+      db.prepare(
+        "INSERT INTO people (name, email) VALUES ('Rae', 'rae@example.com'), ('Old', 'old@example.com')",
+      ),
+    ]);
+    const came = (email: string, n: number) =>
+      db
+        .prepare(
+          `INSERT INTO rsvps (gathering_id, person_id, source, status, attended)
+           VALUES (?, (SELECT id FROM people WHERE email = ?), 'backfill', 'confirmed', 1)`,
+        )
+        .bind(`ely-${n}`, email);
+    await db.batch([
+      // Nights 2, 3 and 4: the 8th to 10th latest, so within the last 10.
+      came("rae@example.com", 2),
+      came("rae@example.com", 3),
+      came("rae@example.com", 4),
+      // Night 1 is the 11th latest, so only two of these count.
+      came("old@example.com", 1),
+      came("old@example.com", 2),
+      came("old@example.com", 3),
+    ]);
+    const { results } = await db
+      .prepare(
+        `SELECT p.name, a.of_recent, a.is_regular FROM attendance a
+           JOIN people p ON p.id = a.person_id WHERE a.city_key = 'ely' ORDER BY p.name`,
+      )
+      .all();
+    expect(results).toEqual([
+      { name: "Old", of_recent: 2, is_regular: 0 },
+      { name: "Rae", of_recent: 3, is_regular: 1 },
+    ]);
+  });
+});

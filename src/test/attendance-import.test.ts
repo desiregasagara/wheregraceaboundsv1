@@ -165,19 +165,19 @@ describe("importing into the database", () => {
     expect(jo).toEqual({ n: 1, email: "jo@example.com" });
   });
 
-  it("works out the regulars: at least 3 of the Circle's last 6", async () => {
+  it("works out the regulars: at least 3 of the city's last 10", async () => {
     const { results } = await db
       .prepare(
-        `SELECT p.name, a.times_attended, a.of_last_6, a.is_regular
+        `SELECT p.name, a.times_attended, a.of_recent, a.is_regular
            FROM attendance a JOIN people p ON p.id = a.person_id
           ORDER BY p.name`,
       )
       .all();
     expect(results).toEqual([
-      { name: "Hannah Taylor", times_attended: 3, of_last_6: 3, is_regular: 1 },
-      { name: "Jo Okafor", times_attended: 3, of_last_6: 3, is_regular: 1 },
-      { name: "Priya Shah", times_attended: 2, of_last_6: 2, is_regular: 0 },
-      { name: "Sam Taylor", times_attended: 3, of_last_6: 3, is_regular: 1 },
+      { name: "Hannah Taylor", times_attended: 3, of_recent: 3, is_regular: 1 },
+      { name: "Jo Okafor", times_attended: 3, of_recent: 3, is_regular: 1 },
+      { name: "Priya Shah", times_attended: 2, of_recent: 2, is_regular: 0 },
+      { name: "Sam Taylor", times_attended: 3, of_recent: 3, is_regular: 1 },
     ]);
   });
 
