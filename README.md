@@ -357,9 +357,11 @@ repository.
 - **The site also rebuilds every morning at 05:00 UTC**, so the next gathering date
   (worked out from the schedule by `src/lib/schedule.ts`) moves on by itself the day
   after each gathering. The cron trigger is in `wrangler.jsonc`, and
-  `src/worker.ts` calls the deploy hook. The hook's URL is a Worker secret,
-  `DEPLOY_HOOK_URL`, set in the Cloudflare dashboard; it isn't in the repo. Check
-  the Worker's logs if the date ever stops moving on.
+  `src/worker.ts` calls the deploy hook. The hook's URL is the Worker **secret**
+  `DEPLOY_HOOK_URL` (it isn't in the repo). It must be a _secret_, not a plain-text
+  variable: every deploy removes plain-text variables added in the dashboard, which
+  is how the rebuild silently stopped from 3 November to 8 December 2026. If it's
+  missing or the hook refuses, HQ is now emailed.
 - **Every hour**, the same Worker runs the gathering jobs (`src/lib/server/jobs.ts`).
 - To work on something without publishing it, use another branch and merge it into
   `main` when it's ready.
@@ -465,6 +467,14 @@ Usually one of:
 Once it's fixed, the next hourly run sends to everyone still waiting, and nobody
 gets it twice. To see who has had it:
 `… --command "SELECT p.name, r.address_sent_at FROM rsvps r JOIN people p ON p.id = r.person_id WHERE r.gathering_id = 'romsey-2026-12-11'"`
+
+**The homepage's next date hasn't moved on** (or "The daily rebuild failed").
+The 05:00 rebuild needs the `DEPLOY_HOOK_URL` secret. Check the Worker's
+**Settings → Variables and Secrets** lists it as a _Secret_. If not: **Settings →
+Builds → Deploy hooks**, copy the hook's URL (or create one for `main`), then
+`npm exec --yes -- wrangler secret put DEPLOY_HOOK_URL --config wrangler.jsonc --env=""`
+and paste it. To rebuild straight away, run the deploy hook from that page, or
+publish anything in the Studio.
 
 **"The hourly job has stopped."** Check the Worker's **Settings → Triggers** still
 lists both schedules, and its **Deployments** for a failed deploy. Roll back to the

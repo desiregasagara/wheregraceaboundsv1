@@ -140,6 +140,47 @@ export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
 }
 
 /**
+ * Run daily at 05:00: rebuilds the site through Cloudflare's deploy hook, so
+ * the homepage's "next gathering" date moves on the morning after each one.
+ * The hook's URL must be the DEPLOY_HOOK_URL *secret*: a plain-text variable
+ * added in the dashboard is removed by every deploy (which is how the
+ * rebuild silently stopped in November 2026). If it's missing or refused, HQ
+ * is emailed, and /admin shows when the last rebuild worked.
+ */
+export async function runDailyRebuild(env: Env, now: Date): Promise<void> {
+  let problem: string | null = null;
+  if (!env.DEPLOY_HOOK_URL) {
+    problem =
+      "The DEPLOY_HOOK_URL secret isn't set, so the site can't rebuild and the homepage's next gathering date won't move on.";
+  } else {
+    try {
+      const res = await fetch(env.DEPLOY_HOOK_URL, { method: "POST" });
+      if (!res.ok)
+        problem = `Cloudflare's deploy hook refused the rebuild (status ${res.status}).`;
+      else console.log(`Daily rebuild requested: ${res.status}`);
+    } catch (err) {
+      problem = `The deploy hook couldn't be reached: ${String(err)}`;
+    }
+  }
+  try {
+    if (!problem) {
+      await record(env.DB, "daily-rebuild", now);
+      return;
+    }
+    console.error(`Daily rebuild failed: ${problem}`);
+    if (await record(env.DB, "daily-rebuild", now, problem)) {
+      await emailHq(
+        env,
+        "The daily rebuild failed",
+        `${problem}\n\nTo fix it: Cloudflare → Workers & Pages → the Worker → Settings → Builds → Deploy hooks: copy the hook's URL (or create one for the main branch), then add it as a secret named DEPLOY_HOOK_URL (Settings → Variables and Secrets → Add → type Secret), or run: npm exec --yes -- wrangler secret put DEPLOY_HOOK_URL --config wrangler.jsonc --env=""`,
+      );
+    }
+  } catch (err) {
+    console.error("Couldn't record or report the daily rebuild", err);
+  }
+}
+
+/**
  * Run daily: emails HQ if the hourly job hasn't succeeded recently, which
  * catches it stopping altogether (when it can't report itself).
  */

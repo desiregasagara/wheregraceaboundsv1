@@ -1016,6 +1016,7 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-12-08 | Only a Circle's Pair (and HQ) can commission a new Pair or make apprentices; apprentices can see and help with gatherings                                                                                    | Commissioning is vouching, so it rests with those who carry the Circle                                                                |
 | 2026-12-08 | A commissioned Circle copies its parent's city and rhythm and goes live when its Pair first signs in; the parent's Pair sees a coaching view of numbers only                                                 | Little to set up; guests' details stay with their Circle                                                                              |
 | 2026-12-08 | Guides for Pairs live in Sanity, marked by who they're for                                                                                                                                                   | HQ edits the materials without a developer (content over code)                                                                        |
+| 2026-12-08 | The daily rebuild emails HQ when it can't run, and `DEPLOY_HOOK_URL` must be a secret                                                                                                                        | From 3 November it silently skipped: the hook's URL had been a plain-text variable, which every deploy removes                        |
 
 ## Open questions
 

@@ -11,23 +11,16 @@
 // and later TURNSTILE_SECRET_KEY.
 import { handle } from "@astrojs/cloudflare/handler";
 import { canonicalRedirect } from "./lib/server/canonical";
-import { checkHourlyJobs, runHourlyJobs } from "./lib/server/jobs";
+import {
+  checkHourlyJobs,
+  runDailyRebuild,
+  runHourlyJobs,
+} from "./lib/server/jobs";
 
 // Only the default export may be exported from this file: Cloudflare treats
 // every named export as another entry point.
 const DAILY_REBUILD_CRON = "0 5 * * *";
 const HOURLY_CRON = "0 * * * *";
-
-async function requestRebuild(env: Env) {
-  if (!env.DEPLOY_HOOK_URL) {
-    console.error(
-      "Daily rebuild skipped: the DEPLOY_HOOK_URL secret isn't set.",
-    );
-    return;
-  }
-  const res = await fetch(env.DEPLOY_HOOK_URL, { method: "POST" });
-  console.log(`Daily rebuild requested: ${res.status} ${await res.text()}`);
-}
 
 export default {
   async fetch(request, env, ctx) {
@@ -45,7 +38,7 @@ export default {
   async scheduled(controller, env, ctx) {
     const now = new Date(controller.scheduledTime);
     if (controller.cron === DAILY_REBUILD_CRON) {
-      ctx.waitUntil(requestRebuild(env));
+      ctx.waitUntil(runDailyRebuild(env, now));
       ctx.waitUntil(checkHourlyJobs(env, now));
     } else if (controller.cron === HOURLY_CRON) {
       ctx.waitUntil(runHourlyJobs(env, now));

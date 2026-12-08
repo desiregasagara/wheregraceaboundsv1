@@ -8,7 +8,11 @@ import {
   vi,
 } from "vitest";
 
-import { checkHourlyJobs, runHourlyJobs } from "../lib/server/jobs";
+import {
+  checkHourlyJobs,
+  runDailyRebuild,
+  runHourlyJobs,
+} from "../lib/server/jobs";
 import { testDatabase } from "./helpers/d1";
 
 let db: D1Database;
@@ -110,5 +114,60 @@ describe("the daily check", () => {
     expect(alerts()).toEqual([
       "[Where Grace Abounds] The hourly job has stopped",
     ]);
+  });
+});
+
+describe("the daily rebuild", () => {
+  const hook =
+    "https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/test";
+
+  it("emails HQ when the deploy hook's URL is missing, instead of skipping quietly", async () => {
+    const alerts = stubResend();
+    await runDailyRebuild(
+      { ...env, DEPLOY_HOOK_URL: undefined } as unknown as Env,
+      at("2026-12-12T05:00:00Z"),
+    );
+    expect(alerts()).toEqual([
+      "[Where Grace Abounds] The daily rebuild failed",
+    ]);
+    const run = await db
+      .prepare("SELECT last_error FROM job_runs WHERE job = 'daily-rebuild'")
+      .first<{ last_error: string }>();
+    expect(run!.last_error).toMatch(/DEPLOY_HOOK_URL secret isn't set/);
+  });
+
+  it("emails HQ when Cloudflare refuses the rebuild", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(String(url));
+        if (String(url) === hook) return new Response("nope", { status: 404 });
+        return Response.json({ id: "re_1", body: init?.body });
+      }),
+    );
+    await runDailyRebuild(
+      { ...env, DEPLOY_HOOK_URL: hook } as Env,
+      at("2026-12-13T05:00:00Z"),
+    );
+    expect(calls).toEqual([hook, "https://api.resend.com/emails"]);
+  });
+
+  it("records a rebuild that worked", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ success: true })),
+    );
+    await runDailyRebuild(
+      { ...env, DEPLOY_HOOK_URL: hook } as Env,
+      at("2026-12-14T05:00:00Z"),
+    );
+    expect(
+      await db
+        .prepare(
+          "SELECT last_success_at FROM job_runs WHERE job = 'daily-rebuild'",
+        )
+        .first(),
+    ).toEqual({ last_success_at: "2026-12-14T05:00:00Z" });
   });
 });
