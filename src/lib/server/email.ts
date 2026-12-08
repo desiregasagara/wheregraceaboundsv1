@@ -9,6 +9,8 @@ export type Email = {
   to: string;
   subject: string;
   text: string;
+  /** The branded version (email-layout.ts); text is always sent too. */
+  html?: string;
   /** Where replies go, e.g. the Pair's email. */
   replyTo?: string;
 };
@@ -49,6 +51,7 @@ export async function sendEmail(
       to: [email.to],
       subject: email.subject,
       text: email.text,
+      ...(email.html && { html: email.html }),
       ...(email.replyTo && { reply_to: email.replyTo }),
     }),
   });

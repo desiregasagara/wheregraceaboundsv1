@@ -8,6 +8,7 @@
 import { cityKey } from "../city";
 import { describeLocal } from "../time";
 import { looksLikeEmail, normalizeEmail } from "./auth";
+import { render, type Block } from "./email-layout";
 import { deliver, type Deps } from "./places";
 import { circlePeople, type Circle } from "./workspace";
 
@@ -38,11 +39,9 @@ async function audit(
     .run();
 }
 
-const signOff = (circle: Circle) => [
-  "",
-  circle.pairNames,
-  `${circle.name}, Where Grace Abounds`,
-];
+const signOff = (circle: Circle): Block => ({
+  p: `${circle.pairNames}\n${circle.name}, Where Grace Abounds`,
+});
 
 export type Candidate = {
   personId: number;
@@ -138,17 +137,22 @@ export async function makeApprentice(
       {
         to: person.email,
         replyTo: actor,
-        subject: `Would you journey with us at ${circle.name}?`,
-        text: [
-          `Hi ${person.name.split(/\s+/)[0]},`,
-          "",
-          `We'd love you to be an apprentice with ${circle.name}: to help us host our gatherings, and learn what it takes to lead one yourself, one day.`,
-          "",
-          `You can see what's coming up, and help, at ${deps.siteUrl}/circle. Sign in with this email address.`,
-          "",
-          "Reply to this email if you'd like to talk it over first.",
-          ...signOff(circle),
-        ].join("\n"),
+        ...render({
+          subject: `Would you journey with us at ${circle.name}?`,
+          heading: "Would you journey with us?",
+          blocks: [
+            { p: `Hi ${person.name.split(/\s+/)[0]},` },
+            {
+              p: `We'd love you to be an apprentice with ${circle.name}: to help us host our gatherings, and learn what it takes to lead one yourself, one day.`,
+            },
+            {
+              p: "You can see what's coming up, and help, in your Circle's workspace. Sign in with this email address.",
+            },
+            { button: "Open the workspace", url: `${deps.siteUrl}/circle` },
+            { p: "Reply to this email if you'd like to talk it over first." },
+            signOff(circle),
+          ],
+        }),
       },
       null,
     ),
@@ -179,15 +183,18 @@ export async function inviteToHost(
       {
         to: person.email,
         replyTo: actor,
-        subject: "Would you host a gathering?",
-        text: [
-          `Hi ${person.name.split(/\s+/)[0]},`,
-          "",
-          `It's been such a joy having you at ${circle.name}. Would you consider hosting one of our gatherings? We'd look after the evening; you'd offer the space.`,
-          "",
-          "Just reply to this email, and we'll talk it through.",
-          ...signOff(circle),
-        ].join("\n"),
+        ...render({
+          subject: "Would you host a gathering?",
+          heading: "Would you host a gathering?",
+          blocks: [
+            { p: `Hi ${person.name.split(/\s+/)[0]},` },
+            {
+              p: `It's been such a joy having you at ${circle.name}. Would you consider hosting one of our gatherings? We'd look after the evening; you'd offer the space.`,
+            },
+            { p: "Just reply to this email, and we'll talk it through." },
+            signOff(circle),
+          ],
+        }),
       },
       null,
     ),
@@ -323,18 +330,24 @@ export async function commission(
         {
           to,
           replyTo: actor,
-          subject: `You're commissioned: ${name}`,
-          text: [
-            `Dear ${pairNames},`,
-            "",
-            `${circle.pairNames} have commissioned you to lead a new Circle, ${name}, in ${circle.city}. We're so glad.`,
-            "",
-            `Your workspace is at ${deps.siteUrl}/circle. Sign in with this email address; your Circle goes live the first time you do. From there you can set your rhythm, add your locations and share your link.`,
-            "",
-            `${circle.pairNames} will walk with you through your first gatherings. Reply to this email to reach them.`,
-            "",
-            "Where Grace Abounds",
-          ].join("\n"),
+          ...render({
+            subject: `You're commissioned: ${name}`,
+            heading: "You're commissioned",
+            blocks: [
+              { p: `Dear ${pairNames},` },
+              {
+                p: `${circle.pairNames} have commissioned you to lead a new Circle, ${name}, in ${circle.city}. We're so glad.`,
+              },
+              {
+                p: "Sign in to your workspace with this email address; your Circle goes live the first time you do. From there you can set your rhythm, add your locations and share your link.",
+              },
+              { button: "Open your workspace", url: `${deps.siteUrl}/circle` },
+              {
+                p: `${circle.pairNames} will walk with you through your first gatherings. Reply to this email to reach them.`,
+              },
+              { p: "Where Grace Abounds" },
+            ],
+          }),
         },
         null,
       ),

@@ -12,6 +12,7 @@ import {
   normalizeEmail,
 } from "../../lib/server/auth";
 import { sendEmail } from "../../lib/server/email";
+import { render } from "../../lib/server/email-layout";
 import { hqEmails, safeNext } from "../../lib/server/viewer";
 
 export const prerender = false;
@@ -40,15 +41,18 @@ if (Astro.request.method === "POST") {
         await sendEmail(
           {
             to: email,
-            subject: "Your sign-in link for Where Grace Abounds",
-            text: [
-              "Here's your link to sign in to Where Grace Abounds:",
-              "",
-              link.href,
-              "",
-              `It works once, for the next ${LOGIN_LINK_MINUTES} minutes.`,
-              "If you didn't ask for it, you can ignore this email.",
-            ].join("\n"),
+            ...render({
+              subject: "Your sign-in link for Where Grace Abounds",
+              preheader: `It works once, for ${LOGIN_LINK_MINUTES} minutes.`,
+              heading: "Sign in",
+              blocks: [
+                { p: "Here's your link to sign in to Where Grace Abounds." },
+                { button: "Sign in", url: link.href },
+                {
+                  small: `It works once, for the next ${LOGIN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+                },
+              ],
+            }),
           },
           {
             apiKey: env.RESEND_API_KEY,
