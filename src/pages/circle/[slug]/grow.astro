@@ -1,0 +1,275 @@
+---
+// Growing: Pairs disciple Pairs. Regulars who might be ready (to apprentice or
+// to host), who leads the Circle, commissioning a new Pair, and how the Circles
+// this one started are doing. Logic in src/lib/server/growth.ts.
+import { getCollection } from "astro:content";
+import { env } from "cloudflare:workers";
+import Workspace from "../../../components/Workspace.astro";
+import {
+  circleForViewer,
+  leadsCircle,
+} from "../../../lib/server/circle-access";
+import {
+  childrenOf,
+  commission,
+  COMMISSION_AFTER_GATHERINGS,
+  FULL_STREAK,
+  inviteToHost,
+  keepsFilling,
+  makeApprentice,
+  mayCommission,
+  members,
+  readyToLead,
+} from "../../../lib/server/growth";
+import { formText, placeDeps } from "../../../lib/server/requests";
+import { workspaceMessage } from "../../../lib/workspace-messages";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+const circle = await circleForViewer(
+  env.DB,
+  viewer,
+  Astro.params["slug"] ?? "",
+);
+if (!circle) return new Response("Not found", { status: 404 });
+const base = `/circle/${circle.slug}`;
+const here = `${base}/grow`;
+const leads = leadsCircle(viewer, circle.slug);
+let problem: string | null = null;
+
+if (Astro.request.method === "POST" && leads) {
+  const form = await Astro.request.formData();
+  const action = formText(form, "action");
+  const deps = placeDeps(Astro.locals);
+  const person = Number(formText(form, "person"));
+  if (
+    action === "apprentice" &&
+    (await makeApprentice(deps, circle, person, viewer.email))
+  ) {
+    return Astro.redirect(`${here}?m=apprentice`, 303);
+  } else if (
+    action === "host" &&
+    (await inviteToHost(deps, circle, person, viewer.email))
+  ) {
+    return Astro.redirect(`${here}?m=host_invited`, 303);
+  } else if (action === "commission") {
+    const result = await commission(
+      deps,
+      circle,
+      {
+        name: formText(form, "name"),
+        area: formText(form, "area"),
+        pairNames: formText(form, "pairNames"),
+        email1: formText(form, "email1"),
+        email2: formText(form, "email2"),
+      },
+      viewer.email,
+      viewer.isHq,
+    );
+    if (result.ok) return Astro.redirect(`${here}?m=commissioned`, 303);
+    problem = result.problem;
+  }
+}
+
+const [ready, team, children, filling, canCommission] = await Promise.all([
+  readyToLead(env.DB, circle),
+  members(env.DB, circle),
+  childrenOf(env.DB, circle),
+  keepsFilling(env.DB, circle),
+  mayCommission(env.DB, circle, viewer.isHq),
+]);
+const guides = (await getCollection("guides")).filter((g) =>
+  g.data.audience.includes("commissioning"),
+);
+---
+
+<Workspace
+  title="Growing"
+  back={{ href: base, label: circle.name }}
+  message={workspaceMessage(Astro.url)}
+>
+  <h1 class="mt-8 text-3xl">Growing</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    As you were discipled, disciple others: walk with apprentices, and when the
+    time comes, commission a new Pair.
+  </p>
+  {problem && (
+    <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
+      {problem}
+    </p>
+  )}
+
+  {filling && (
+    <p class="mt-6 rounded-lg border-2 border-primary bg-card p-4">
+      <strong>Your room has been full {FULL_STREAK} times running.</strong>
+      <span class="block text-sm text-muted-foreground">
+        Is it time to commission your apprentices as a new Pair?
+      </span>
+    </p>
+  )}
+
+  <section class="mt-8">
+    <h2 class="text-2xl">Regulars who might be ready</h2>
+    <p class="mt-1 text-sm text-muted-foreground">
+      Regulars in {circle.city} who've come to you and aren't leading yet. Pray
+      about who to invite.
+    </p>
+    {ready.length === 0 ? (
+      <p class="mt-3 text-sm text-muted-foreground">
+        Nobody yet. Regulars come to at least 3 of the city's last 6 gatherings.
+      </p>
+    ) : (
+      <ul class="mt-4 grid gap-3">
+        {ready.map((r) => (
+          <li class="rounded-lg border bg-card p-4">
+            <a
+              href={`${base}/people/${r.personId}`}
+              class="font-medium underline-offset-2 hover:underline"
+            >
+              {r.name}
+            </a>
+            <span class="block text-sm text-muted-foreground">
+              {r.ofLast6} of the last 6 · {r.timesInCity} in all
+              {r.brought > 0 &&
+                ` · brought ${r.brought} ${r.brought === 1 ? "person" : "people"}`}
+            </span>
+            {leads && (
+              <div class="mt-3 flex flex-wrap gap-4 text-sm">
+                <form method="post">
+                  <input type="hidden" name="action" value="apprentice" />
+                  <input type="hidden" name="person" value={r.personId} />
+                  <button class="btn-primary !px-4 !py-2.5 !text-[0.7rem]">
+                    Make apprentice
+                  </button>
+                </form>
+                <form method="post">
+                  <input type="hidden" name="action" value="host" />
+                  <input type="hidden" name="person" value={r.personId} />
+                  <button class="self-center underline underline-offset-2">
+                    Invite to host
+                  </button>
+                </form>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+
+  <section class="mt-10">
+    <h2 class="text-2xl">Who leads {circle.name}</h2>
+    <ul class="mt-3 grid gap-1 text-sm">
+      {team.map((m) => (
+        <li>
+          {m.name ?? m.email} · {m.role}
+          {!m.acceptedAt && (
+            <span class="text-muted-foreground"> (hasn't signed in yet)</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  {children.length > 0 && (
+    <section class="mt-10">
+      <h2 class="text-2xl">Circles you started</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        How they're doing, so you can walk with their Pairs. Their guests stay
+        theirs.
+      </p>
+      <ul class="mt-4 grid gap-3">
+        {children.map((c) => (
+          <li class="rounded-lg border bg-card p-4 text-sm">
+            <strong class="text-base">{c.name}</strong>
+            <span class="text-muted-foreground">
+              {" "}
+              · {c.pairNames} · generation {c.generation}
+            </span>
+            <span class="block">
+              {c.status === "pending"
+                ? "Waiting for its Pair to sign in"
+                : `${c.held} ${c.held === 1 ? "gathering" : "gatherings"} held`}
+              {c.lastWhen &&
+                ` · last ${c.lastWhen}: ${c.lastCame} of ${c.lastChairs} chairs`}
+              {c.cameBack > 0 && ` · ${c.cameBack} came back`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {leads && (
+    <section class="mt-10 rounded-lg border bg-card p-5">
+      <h2 class="text-2xl">Commission a new Pair</h2>
+      {canCommission ? (
+        <>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Their Circle starts in {circle.city} with your rhythm, and goes live
+            when they first sign in. You vouch for them: you'll walk with them
+            through their first gatherings.
+          </p>
+          <form method="post" class="mt-4 grid gap-4">
+            <input type="hidden" name="action" value="commission" />
+            <label class="text-sm">
+              Their Circle's name
+              <input
+                required
+                name="name"
+                class="field"
+                placeholder="e.g. Mill Road"
+              />
+            </label>
+            <label class="text-sm">
+              Area (optional)
+              <input name="area" class="field" placeholder="e.g. Mill Road" />
+            </label>
+            <label class="text-sm">
+              Their names
+              <input
+                required
+                name="pairNames"
+                class="field"
+                placeholder="e.g. Ade & Jo"
+              />
+            </label>
+            <label class="text-sm">
+              One of them's email
+              <input required type="email" name="email1" class="field" />
+            </label>
+            <label class="text-sm">
+              The other's email (optional)
+              <input type="email" name="email2" class="field" />
+            </label>
+            <button class="btn-primary">Commission them</button>
+          </form>
+        </>
+      ) : (
+        <p class="mt-1 text-sm text-muted-foreground">
+          Once {circle.name} has held {COMMISSION_AFTER_GATHERINGS} gatherings,
+          you can commission a new Pair here.
+        </p>
+      )}
+    </section>
+  )}
+
+  {guides.length > 0 && (
+    <section class="mt-10">
+      <h2 class="text-2xl">Guides</h2>
+      <ul class="mt-3 grid gap-2 text-sm">
+        {guides.map((g) => (
+          <li>
+            <a
+              href={`${base}/guides/${g.id}`}
+              class="underline underline-offset-2"
+            >
+              {g.data.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</Workspace>

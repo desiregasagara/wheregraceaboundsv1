@@ -112,7 +112,7 @@ needing attention.
 | 6.2 | Circles: people, attendance, past sheets   | BUILD | Built on `rsvp-portal`                      |
 | 6.3 | Circles: guests and invitations            | BUILD | Built; to try on staging                    |
 | 6.4 | Circles: hourly jobs                       | BUILD | Built, except the Pair's email (with 6.5)   |
-| 6.5 | Circles: Pair workspace                    | BUILD | Part 1 built; part 2 (growing) next         |
+| 6.5 | Circles: Pair workspace                    | BUILD | Built; to try on staging                    |
 | 6.6 | Circles: HQ and movement health            | BUILD | Not started                                 |
 | 6.7 | Circles: privacy, safeguarding, guides     | BUILD | Not started                                 |
 | 6.8 | Circles: safety nets (CI, updates, alerts) | BUILD | Built; GitHub and Cloudflare settings to do |
@@ -854,20 +854,17 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   session, so "returning" and "regular" stay true. A Past gatherings page lists
   every session.
 
-### 6.5 Pair workspace · `BUILD` · part 1 built
+### 6.5 Pair workspace · `BUILD` · built
 
-**Built (running a gathering):** `/circle`, made for a phone, with a home-screen
-icon: overview (newcomers to approve, recording who came, dates coming up, share
-link with a QR code); a gathering's page (badges, who brought whom, approve or
-decline, remove, waitlist, "Seat a guest" with the over-capacity warning, who
-came, walk-ins, change or skip the date); settings (names, phone, rhythm, usual
-location, chairs, approve first-timers, resting); the Pair's email two days
-before. **Part 2 (growing):** "Regulars who might be ready", marking apprentices,
-commissioning a Pair, the coaching view of Circles they started, a prompt when the
-room has been full three times, inviting regulars to host, and the materials for
-their stage from Sanity (night-of run sheet, host checklist, apprentice and
-commissioning guides; see Phase 4). **Done when:** a Cambridge Pair runs a staging
-gathering from a phone.
+**Running a gathering (part 1):** `/circle`, made for a phone, with a home-screen
+icon: overview, each gathering's page, settings, the Pair's email two days before
+(see the README). **Growing (part 2):** regulars who might be ready, making
+apprentices, inviting someone to host, commissioning a new Pair (after 3
+gatherings; HQ any time), the coaching view of Circles a Pair started, the "room
+keeps filling" prompt, and guides from Sanity (**Guides for Pairs**: run sheet,
+host checklist, apprentice and commissioning guides; see Phase 4, which writes
+them). **Done when:** a Cambridge Pair runs a staging gathering from a phone,
+and commissions the February Pair.
 
 ### 6.6 HQ and movement health · `BUILD`
 
@@ -1016,6 +1013,9 @@ Decisions already made, and why. Add new ones at the bottom.
 | 2026-12-08 | Spreading newcomers evenly between rooms is deferred                                                                                                                                                         | Shuffling covers it for now; it's a one-line tie-break change later                                                                   |
 | 2026-12-08 | Each Circle keeps a list of locations (address, arrival notes, chairs, one default); each date points to one, and its chairs can be changed per date                                                         | Locations shift between sessions, and a hall seats more than a living room                                                            |
 | 2026-12-08 | Pairs can see each person's sessions and correct them afterwards (came / didn't come, add a missed one)                                                                                                      | Badges and regulars come from attendance, so the record must be easy to fix                                                           |
+| 2026-12-08 | Only a Circle's Pair (and HQ) can commission a new Pair or make apprentices; apprentices can see and help with gatherings                                                                                    | Commissioning is vouching, so it rests with those who carry the Circle                                                                |
+| 2026-12-08 | A commissioned Circle copies its parent's city and rhythm and goes live when its Pair first signs in; the parent's Pair sees a coaching view of numbers only                                                 | Little to set up; guests' details stay with their Circle                                                                              |
+| 2026-12-08 | Guides for Pairs live in Sanity, marked by who they're for                                                                                                                                                   | HQ edits the materials without a developer (content over code)                                                                        |
 
 ## Open questions
 

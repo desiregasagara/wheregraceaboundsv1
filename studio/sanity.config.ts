@@ -46,6 +46,7 @@ export default defineConfig({
               ),
             S.divider(),
             S.documentTypeListItem("page").title("Text pages"),
+            S.documentTypeListItem("guide").title("Guides for Pairs"),
           ]),
     }),
   ],

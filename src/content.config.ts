@@ -187,6 +187,37 @@ const pages = defineCollection({
   }),
 });
 
+/** Guides for Pairs (Studio → Guides for Pairs), shown in the workspace. */
+const sanityGuides: Loader = {
+  name: "sanity-guides",
+  load: async ({ store, parseData }) => {
+    const guides = await sanityQuery<
+      Array<Record<string, unknown> & { slug: string }>
+    >(
+      `*[_type == "guide" && defined(slug.current)] | order(order asc, title asc){title, "slug": slug.current, audience, order, summary, body}`,
+    );
+    store.clear();
+    for (const guide of guides) {
+      store.set({
+        id: guide.slug,
+        data: await parseData({ id: guide.slug, data: guide }),
+      });
+    }
+  },
+};
+
+const guides = defineCollection({
+  loader: sanityGuides,
+  schema: z.object({
+    title: text,
+    slug: text,
+    audience: z.array(z.enum(["pair", "apprentice", "commissioning"])).min(1),
+    order: z.number().nullish(),
+    summary: z.string().nullish(),
+    body: z.array(z.looseObject({ _type: z.string() })).nullish(),
+  }),
+});
+
 // RSVP wording (Studio → RSVP wording). Every field may be empty: the site then
 // uses the standard wording in src/lib/rsvp-wording.ts.
 const rsvp = defineCollection({
@@ -198,4 +229,4 @@ const rsvp = defineCollection({
   ),
 });
 
-export const collections = { site, home, welcome, pages, rsvp };
+export const collections = { site, home, welcome, pages, rsvp, guides };

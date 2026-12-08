@@ -236,6 +236,24 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
 - **Warnings:** a date within two weeks with no location yet is flagged on the
   overview, since locations often change from one gathering to the next.
 
+- **Growing** (`src/lib/server/growth.ts`): Pairs disciple Pairs.
+  - _Regulars who might be ready_: the city's regulars who've come to this
+    Circle, have an email and aren't leading yet, most faithful first (with how
+    many people they've brought).
+  - _Make apprentice_: they join the Circle as an apprentice and are emailed an
+    invitation to sign in. Apprentices can see and help with gatherings, but
+    can't commission or make apprentices.
+  - _Invite to host_: a short email from the Pair, replies to them.
+  - _Commission a new Pair_: once the Circle has held 3 gatherings (HQ any
+    time). Their Circle starts _pending_ in the same city with the same rhythm,
+    recording this Circle as its parent, and goes live the first time one of the
+    new Pair signs in. Commissioning is vouching: trust passes from Pair to Pair.
+  - _Circles you started_: the coaching view (generation, gatherings held, how
+    full the last one was, how many came back), never their guests' details.
+  - A prompt when the room has been full 3 times running.
+- **Guides:** written by HQ in the editor (**Guides for Pairs**), each marked for
+  Pairs, apprentices or commissioning, and shown to the people they're for.
+
 Two days before each gathering the Pair is emailed who's coming
 (`src/lib/server/pair-digest.ts`). Every change is recorded in `audit_log`.
 

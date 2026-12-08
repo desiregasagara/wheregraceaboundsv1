@@ -14,6 +14,7 @@ import {
 import { cityKey } from "../../../lib/city";
 import { describeLocalDate, localToUtc } from "../../../lib/time";
 import { workspaceMessage } from "../../../lib/workspace-messages";
+import { keepsFilling, readyToLead } from "../../../lib/server/growth";
 
 export const prerender = false;
 
@@ -28,6 +29,8 @@ const now = new Date();
 const upcoming = await upcomingGatherings(env.DB, circle, now);
 const recent = await recentGatherings(env.DB, circle, now);
 const toApprove = upcoming.reduce((n, g) => n + g.pending, 0);
+const filling = await keepsFilling(env.DB, circle);
+const readyCount = (await readyToLead(env.DB, circle)).length;
 const noLocation = datesWithoutLocation(upcoming, now);
 const city = await cityNights(
   env.DB,
@@ -68,14 +71,39 @@ const base = `/circle/${circle.slug}`;
       <a href={`${base}/locations`} class="underline underline-offset-2">
         Locations
       </a>
+      <a href={`${base}/grow`} class="underline underline-offset-2">
+        Growing
+      </a>
+      <a href={`${base}/guides`} class="underline underline-offset-2">
+        Guides
+      </a>
       <a href={`${base}/settings`} class="underline underline-offset-2">
         Settings
       </a>
     </nav>
   </header>
 
-  {(toApprove > 0 || toRecord || noLocation.length > 0) && (
+  {(toApprove > 0 ||
+    toRecord ||
+    noLocation.length > 0 ||
+    filling ||
+    readyCount > 0) && (
     <section class="mt-8 grid gap-3" aria-label="Needs you">
+      {(filling || readyCount > 0) && (
+        <a
+          href={`${base}/grow`}
+          class="block rounded-lg border-2 border-primary bg-card p-4"
+        >
+          <strong>
+            {filling
+              ? "Your room keeps filling. Time to commission a new Pair?"
+              : `${readyCount} ${readyCount === 1 ? "regular might be" : "regulars might be"} ready to grow`}
+          </strong>
+          <span class="block text-sm text-muted-foreground">
+            See who, on the Growing page.
+          </span>
+        </a>
+      )}
       {noLocation.map((g) => (
         <a
           href={`${base}/${g.id}`}

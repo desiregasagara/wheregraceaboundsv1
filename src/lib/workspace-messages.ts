@@ -11,6 +11,11 @@ export const WORKSPACE_MESSAGES: Record<string, string> = {
   skipped: "That date is skipped, and everyone who'd signed up has been told.",
   saved: "Saved.",
   removed_location: "Removed, and its address deleted.",
+  apprentice:
+    "Added as an apprentice. They've been emailed an invitation to sign in.",
+  host_invited: "Invitation sent, from you. Replies come to your email.",
+  commissioned:
+    "Commissioned. They've been emailed; their Circle goes live when they first sign in.",
 };
 
 export const workspaceMessage = (url: URL) =>

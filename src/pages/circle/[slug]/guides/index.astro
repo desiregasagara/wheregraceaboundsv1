@@ -1,0 +1,53 @@
+---
+// Guides for the people running this Circle, written by HQ in Sanity (Guides
+// for Pairs): each person sees the ones for their role.
+import { getCollection } from "astro:content";
+import { env } from "cloudflare:workers";
+import Workspace from "../../../../components/Workspace.astro";
+import {
+  circleForViewer,
+  guideAudiences,
+} from "../../../../lib/server/circle-access";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+const circle = await circleForViewer(
+  env.DB,
+  viewer,
+  Astro.params["slug"] ?? "",
+);
+if (!circle) return new Response("Not found", { status: 404 });
+const base = `/circle/${circle.slug}`;
+const audiences = guideAudiences(viewer, circle.slug);
+const guides = (await getCollection("guides")).filter((g) =>
+  g.data.audience.some((a) => audiences.includes(a)),
+);
+---
+
+<Workspace title="Guides" back={{ href: base, label: circle.name }}>
+  <h1 class="mt-8 text-3xl">Guides</h1>
+  {guides.length === 0 ? (
+    <p class="mt-4 text-sm text-muted-foreground">
+      None yet. HQ adds them in the editor, under "Guides for Pairs".
+    </p>
+  ) : (
+    <ul class="mt-6 grid gap-3">
+      {guides.map((g) => (
+        <li>
+          <a
+            href={`${base}/guides/${g.id}`}
+            class="block rounded-lg border bg-card p-4 hover:border-primary"
+          >
+            <strong>{g.data.title}</strong>
+            {g.data.summary && (
+              <span class="block text-sm text-muted-foreground">
+                {g.data.summary}
+              </span>
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )}
+</Workspace>

@@ -1,3 +1,4 @@
+import { guide } from "./guide";
 import { homePage } from "./homePage";
 import { page } from "./page";
 import { rsvpWording } from "./rsvpWording";
@@ -10,6 +11,7 @@ export const schemaTypes = [
   rsvpWording,
   siteSettings,
   page,
+  guide,
 ];
 
 /** Document types that exist exactly once and can't be created or deleted. */
