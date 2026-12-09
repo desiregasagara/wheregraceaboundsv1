@@ -67,6 +67,7 @@ const locations = await listLocations(env.DB, circle, new Date());
   title="Locations"
   back={{ href: base, label: circle.name }}
   message={workspaceMessage(Astro.url)}
+  problem={problem}
 >
   <h1 class="mt-8 text-3xl">Locations</h1>
   <p class="mt-2 text-sm text-muted-foreground">
@@ -74,11 +75,6 @@ const locations = await listLocations(env.DB, circle, new Date());
     choose where on the date's page. Addresses are secret: only seated guests
     get them, by email, two days before.
   </p>
-  {problem && (
-    <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
-      {problem}
-    </p>
-  )}
 
   <ul class="mt-6 grid gap-4">
     {locations.map((l) => (

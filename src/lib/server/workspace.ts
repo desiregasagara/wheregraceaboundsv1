@@ -33,8 +33,6 @@ import { approvePending, cancelForCircle, fillFromWaitlist } from "./seats";
 import { audit, problem, type Problem } from "./audit";
 import { forgetLocations } from "./locations";
 
-export type { Problem };
-
 export type Circle = {
   id: string;
   slug: string;

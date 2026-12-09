@@ -9,8 +9,10 @@ interface Props {
   back?: { href: string; label: string };
   /** A short confirmation after an action, e.g. "Saved." */
   message?: string | null | undefined;
+  /** Why the last action couldn't be done, e.g. "That's in the past." */
+  problem?: string | null | undefined;
 }
-const { title, back, message } = Astro.props;
+const { title, back, message, problem } = Astro.props;
 // HQ can manage every Circle, so give them a way through to /admin.
 const isHq = Astro.locals.viewer?.isHq ?? false;
 ---
@@ -48,6 +50,14 @@ const isHq = Astro.locals.viewer?.isHq ?? false;
         class="mt-4 rounded-lg bg-primary px-4 py-3 text-sm text-primary-foreground"
       >
         {message}
+      </p>
+    )}
+    {problem && (
+      <p
+        role="alert"
+        class="mt-4 rounded-lg border-2 border-primary bg-card px-4 py-3 text-sm"
+      >
+        {problem}
       </p>
     )}
     <slot />

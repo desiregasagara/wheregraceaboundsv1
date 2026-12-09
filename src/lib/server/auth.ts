@@ -175,11 +175,6 @@ export async function endSession(db: D1Database, token: string | undefined) {
     .run();
 }
 
-/** Signs an email out everywhere (used from /admin). */
-export async function endAllSessions(db: D1Database, email: string) {
-  await db.prepare("DELETE FROM sessions WHERE email = ?").bind(email).run();
-}
-
 /**
  * The session cookie's name. The __Host- prefix makes browsers refuse it unless
  * it's secure and for this exact site; local development is plain http.

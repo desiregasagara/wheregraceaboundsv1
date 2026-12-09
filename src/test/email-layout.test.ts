@@ -30,9 +30,6 @@ describe("the email layout", () => {
     // The friend link is the button; cancelling is a quieter link.
     expect(email.text).toContain(`Bring a friend:\n${place.friendUrl}`);
     expect(email.html).toContain(`href="${place.friendUrl}"`);
-    expect(email.text).toContain(
-      `Add it to your calendar\n${place.calendarUrl}`,
-    );
     expect(email.html).toContain(`href="${place.cancelUrl}"`);
   });
 

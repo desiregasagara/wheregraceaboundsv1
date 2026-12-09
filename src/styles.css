@@ -96,6 +96,12 @@
   }
 }
 
+/* The smaller green button, beside a field or in a list: "Save", "Copy". */
+@utility btn-small {
+  padding: 0.625rem 1rem;
+  font-size: 0.7rem;
+}
+
 /* An opening heading that slowly comes into focus, like a breath out, with the
    rest following once it settles. A gentle start and no direction, so it feels
    like an invitation rather than an instruction. Used by the homepage and the

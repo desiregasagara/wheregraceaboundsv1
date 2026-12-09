@@ -37,7 +37,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
       kind: "city",
       city: formText(form, "city"),
       country,
-      area: formText(form, "area"),
       night: formText(form, "night"),
     },
   });

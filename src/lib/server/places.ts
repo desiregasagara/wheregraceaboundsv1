@@ -52,14 +52,13 @@ export type Deps = {
 
 export type Via =
   /**
-   * The homepage: anywhere in their city (shuffled between its Circles), or one
-   * area of it. Country is an ISO code; it defaults to the site's (GB).
+   * The homepage: anywhere in their city (shuffled between its Circles).
+   * Country is an ISO code; it defaults to the site's (GB).
    */
   | {
       kind: "city";
       city: string;
       country?: string;
-      area?: string;
       /** The evening they chose (e.g. "2027-01-08"); empty for the soonest. */
       night?: string;
     }
@@ -315,7 +314,7 @@ export async function requestPlace(
     }
     gatheringId = await gatheringForPerson(
       db,
-      { city, country, area: via.area, night, personId },
+      { city, country, night, personId },
       now,
     );
   } else if (via.kind === "circle") {

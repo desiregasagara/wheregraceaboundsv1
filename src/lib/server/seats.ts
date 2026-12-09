@@ -98,13 +98,11 @@ export function chooseGathering(candidates: Candidate[]): string | null {
   return choices[0]!.id;
 }
 
-/** Where someone from the homepage asks to go: their city, maybe an area. */
+/** Where someone from the homepage asks to go: their city, maybe an evening. */
 export type Wanted = {
   city: string;
   /** ISO 3166 code, e.g. "GB". */
   country: string;
-  /** Only Circles in this area (e.g. "Romsey"); empty for anywhere in the city. */
-  area?: string | null | undefined;
   /** Only gatherings on this night (a date, e.g. "2027-01-08"); empty for the soonest. */
   night?: string | null | undefined;
   personId: number;
@@ -112,14 +110,13 @@ export type Wanted = {
 
 /**
  * The gathering someone from the homepage gets (see chooseGathering), or null
- * if their city (or area) has no Circle gathering yet.
+ * if their city has no Circle gathering yet.
  */
 export async function gatheringForPerson(
   db: D1Database,
   wanted: Wanted,
   now: Date = new Date(),
 ): Promise<string | null> {
-  const area = wanted.area?.trim() || null;
   const night = wanted.night?.trim() || null;
   const { results } = await db
     .prepare(
@@ -131,8 +128,7 @@ export async function gatheringForPerson(
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
         WHERE c.country = ?1 AND c.city_key = ?2 AND c.status = 'active'
           AND g.status = 'open' AND g.starts_at > ?3
-          AND (?5 IS NULL OR lower(trim(c.area)) = lower(?5))
-          AND (?6 IS NULL OR substr(g.starts_at, 1, 10) = ?6)
+          AND (?5 IS NULL OR substr(g.starts_at, 1, 10) = ?5)
         ORDER BY g.starts_at`,
     )
     .bind(
@@ -140,29 +136,10 @@ export async function gatheringForPerson(
       cityKey(wanted.city),
       dbTime(now),
       wanted.personId,
-      area,
       night,
     )
     .all<Candidate>();
   return chooseGathering(results);
-}
-
-/** A city's areas with a Circle, for the homepage's optional area choice. */
-export async function areasOfCity(
-  db: D1Database,
-  city: string,
-  country: string,
-): Promise<string[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT DISTINCT trim(area) AS area FROM circles
-        WHERE country = ? AND city_key = ? AND status = 'active'
-          AND area IS NOT NULL AND trim(area) != ''
-        ORDER BY area`,
-    )
-    .bind(country.toUpperCase(), cityKey(city))
-    .all<{ area: string }>();
-  return results.map((r) => r.area);
 }
 
 /** A Circle's next open gathering, for its share link. */
@@ -210,7 +187,7 @@ export type NightChoice = {
 };
 
 /**
- * The next evenings in a city (or one area of it) for the homepage form to
+ * The next evenings in a city for the homepage form to
  * offer. Each night adds up its Circles, since guests are shuffled between
  * them: it's full only when they all are.
  */
@@ -218,7 +195,6 @@ export async function nightsOfCity(
   db: D1Database,
   city: string,
   country: string,
-  area: string | null,
   now: Date = new Date(),
 ): Promise<NightChoice[]> {
   const { results } = await db
@@ -230,10 +206,9 @@ export async function nightsOfCity(
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
         WHERE c.country = ?1 AND c.city_key = ?2 AND c.status = 'active'
           AND g.status = 'open' AND g.starts_at > ?3
-          AND (?4 IS NULL OR lower(trim(c.area)) = lower(?4))
-        GROUP BY night ORDER BY night LIMIT ?5`,
+        GROUP BY night ORDER BY night LIMIT ?4`,
     )
-    .bind(country.toUpperCase(), cityKey(city), dbTime(now), area, CHOICES)
+    .bind(country.toUpperCase(), cityKey(city), dbTime(now), CHOICES)
     .all<{
       night: string;
       startsAt: string;

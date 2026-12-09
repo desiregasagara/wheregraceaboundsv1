@@ -97,6 +97,7 @@ const rhythm =
   title="Plan ahead"
   back={{ href: base, label: circle.name }}
   message={workspaceMessage(Astro.url)}
+  problem={problem}
 >
   <h1 class="mt-8 text-3xl">Plan ahead</h1>
   <p class="mt-2 text-sm text-muted-foreground">
@@ -105,11 +106,6 @@ const rhythm =
       ? `Dates for ${rhythm} open for guests by themselves about three months before. Skip any ahead of time, or open one early to choose where it meets.`
       : "You don't have a rhythm, so only dates you've added are here. Set one in Settings, or add dates from the Circle page."}
   </p>
-  {problem && (
-    <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
-      {problem}
-    </p>
-  )}
 
   {plan.length === 0 ? (
     <p class="mt-8 rounded-lg border border-dashed p-5 text-sm">
@@ -183,9 +179,7 @@ const rhythm =
                             ))}
                         </select>
                       </label>
-                      <button class="btn-primary !px-4 !py-2.5 !text-[0.7rem]">
-                        Open now
-                      </button>
+                      <button class="btn-primary btn-small">Open now</button>
                     </form>
                   )}
                   <form method="post">

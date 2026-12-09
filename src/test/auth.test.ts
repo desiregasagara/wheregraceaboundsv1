@@ -4,7 +4,6 @@ import {
   LOGIN_LINKS_PER_WINDOW,
   createLoginToken,
   createSession,
-  endAllSessions,
   endSession,
   looksLikeEmail,
   maySignIn,
@@ -142,14 +141,12 @@ describe("sessions", () => {
     expect(await sessionEmail(db, token, later(30 * 24 * 60 + 1))).toBeNull();
   });
 
-  it("signs out one browser, or everywhere", async () => {
+  it("signs out one browser, not the others", async () => {
     const phone = await createSession(db, "sam@example.com", NOW);
     const laptop = await createSession(db, "sam@example.com", NOW);
     await endSession(db, phone);
     expect(await sessionEmail(db, phone, NOW)).toBeNull();
     expect(await sessionEmail(db, laptop, NOW)).toBe("sam@example.com");
-    await endAllSessions(db, "sam@example.com");
-    expect(await sessionEmail(db, laptop, NOW)).toBeNull();
   });
 
   it("rejects a missing or made-up session", async () => {

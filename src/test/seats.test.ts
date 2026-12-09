@@ -6,7 +6,6 @@ import {
   approvePending,
   cancelByToken,
   fillFromWaitlist,
-  areasOfCity,
   chooseGathering,
   datesOfCircle,
   fullness,
@@ -112,10 +111,10 @@ describe("people", () => {
 });
 
 /** The gathering a new person in a city would get from the homepage. */
-const cityFor = async (city: string, now: Date, area?: string) =>
+const cityFor = async (city: string, now: Date) =>
   gatheringForPerson(
     db,
-    { city, country: "GB", area, personId: await person() },
+    { city, country: "GB", personId: await person() },
     now,
   );
 
@@ -468,21 +467,6 @@ describe("shuffling guests between a city's Circles", () => {
     ).toBe("mill-dec");
   });
 
-  it("keeps to one area when they ask, and lists a city's areas", async () => {
-    await db.batch(
-      [
-        "UPDATE circles SET area = 'Romsey' WHERE id = 'romsey'",
-        "UPDATE circles SET area = 'Mill Road' WHERE id = 'mill'",
-      ].map((sql) => db.prepare(sql)),
-    );
-    expect(await cityFor("Cambridge", NOW, "mill road")).toBe("mill-dec");
-    expect(await areasOfCity(db, "Cambridge", "gb")).toEqual([
-      "Mill Road",
-      "Romsey",
-    ]);
-    expect(await areasOfCity(db, "Leeds", "GB")).toEqual([]);
-  });
-
   it("doesn't mix up cities of the same name in different countries", async () => {
     expect(
       await gatheringForPerson(
@@ -503,7 +487,7 @@ describe("evenings to choose from", () => {
     expect(fullness(15, 14)).toBe("full");
   });
 
-  it("adds up a city's Circles for each night, soonest first", async () => {
+  it("adds up a city's Circles for the next two nights", async () => {
     await db.batch([
       db.prepare(
         `INSERT INTO gatherings (id, circle_id, starts_at, capacity, status, created_by) VALUES
@@ -518,14 +502,10 @@ describe("evenings to choose from", () => {
     await seatNew("romsey-jan");
     await seatNew("romsey-jan");
     // Only the next two nights: choosing between more is harder.
-    expect(await nightsOfCity(db, "Cambridge", "GB", null, NOW)).toEqual([
+    expect(await nightsOfCity(db, "Cambridge", "GB", NOW)).toEqual([
       { night: "2026-12-11", label: "Friday 11 December", fullness: "room" },
       { night: "2026-12-18", label: "Friday 18 December", fullness: "filling" },
     ]);
-    // One area: Romsey's evenings only. (Circles here have no area set.)
-    expect(await nightsOfCity(db, "Cambridge", "GB", "Romsey", NOW)).toEqual(
-      [],
-    );
   });
 
   it("lists a Circle's next dates for its share link", async () => {

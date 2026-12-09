@@ -58,13 +58,9 @@ const hint = "text-xs text-muted-foreground";
   title={`${c.name} settings`}
   back={{ href: `/circle/${c.slug}`, label: c.name }}
   message={workspaceMessage(Astro.url)}
+  problem={problem}
 >
   <h1 class="mt-8 text-3xl">Settings</h1>
-  {problem && (
-    <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
-      {problem}
-    </p>
-  )}
 
   <form method="post" class="mt-6 grid gap-6" data-settings>
     <fieldset class={section}>

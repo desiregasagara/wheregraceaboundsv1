@@ -89,17 +89,13 @@ const guides = (await getCollection("guides")).filter((g) =>
   title="Growing"
   back={{ href: base, label: circle.name }}
   message={workspaceMessage(Astro.url)}
+  problem={problem}
 >
   <h1 class="mt-8 text-3xl">Growing</h1>
   <p class="mt-2 text-sm text-muted-foreground">
     As you were discipled, disciple others: walk with apprentices, and when the
     time comes, commission a new Pair.
   </p>
-  {problem && (
-    <p role="alert" class="mt-4 rounded-lg border-2 border-primary p-3 text-sm">
-      {problem}
-    </p>
-  )}
 
   {filling && (
     <p class="mt-6 rounded-lg border-2 border-primary bg-card p-4">
@@ -142,9 +138,7 @@ const guides = (await getCollection("guides")).filter((g) =>
                 <form method="post">
                   <input type="hidden" name="action" value="apprentice" />
                   <input type="hidden" name="person" value={r.personId} />
-                  <button class="btn-primary !px-4 !py-2.5 !text-[0.7rem]">
-                    Make apprentice
-                  </button>
+                  <button class="btn-primary btn-small">Make apprentice</button>
                 </form>
                 <form method="post">
                   <input type="hidden" name="action" value="host" />
