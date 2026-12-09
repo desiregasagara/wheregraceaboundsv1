@@ -53,6 +53,8 @@ export type Circle = {
   country: string;
   /** Months the rhythm skips, e.g. ["January", "April"]. */
   pausedMonths: string[];
+  /** Chairs at each date kept for people the Pair invites (see hasChairFor). */
+  inviteChairs: number;
 };
 
 export async function circleBySlug(
@@ -64,7 +66,8 @@ export async function circleBySlug(
       `SELECT id, slug, name, city, timezone, pair_names AS pairNames, pair_phone AS pairPhone,
               status, rhythm_week AS rhythmWeek, rhythm_weekday AS rhythmWeekday,
               rhythm_time AS rhythmTime, capacity, approve_first_timers AS approveFirstTimers,
-              area, country, rhythm_paused_months AS pausedMonths
+              area, country, rhythm_paused_months AS pausedMonths,
+              invite_chairs AS inviteChairs
          FROM circles WHERE slug = ?`,
     )
     .bind(slug)
@@ -90,6 +93,8 @@ export type GatheringRow = {
   /** Whether there's an address to send guests (1 or 0). */
   hasAddress: number;
   seated: number;
+  /** Of those seated, how many came from the website (the rest were invited). */
+  seatedWebsite: number;
   waitlist: number;
   pending: number;
   /** Seated guests whose attendance hasn't been marked yet (past gatherings). */
@@ -101,6 +106,7 @@ const gatheringColumns = `g.id, g.starts_at AS startsAt, g.status, g.capacity,
   CASE WHEN g.location_id IS NOT NULL THEN l.label ELSE dl.label END AS locationLabel,
   (CASE WHEN g.location_id IS NOT NULL THEN l.address ELSE dl.address END) IS NOT NULL AS hasAddress,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed') AS seated,
+  (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed' AND r.source = 'public') AS seatedWebsite,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'waitlist') AS waitlist,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'pending') AS pending,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed' AND r.attended IS NULL) AS unmarked`;
@@ -740,6 +746,40 @@ export async function addGathering(
     }
   }
   return problem("There's already a gathering at that time.");
+}
+
+/**
+ * Sets how many of each date's chairs are kept for people the Pair invites;
+ * the website can fill the rest. Fewer kept means more for the website, so
+ * anyone waiting is seated (and told) where there's now a chair.
+ */
+export async function saveInviteChairs(
+  deps: Deps,
+  circle: Circle,
+  value: string,
+  actor: string,
+): Promise<{ ok: true } | Problem> {
+  const chairs = Number(value);
+  if (!Number.isInteger(chairs) || chairs < 0 || chairs > 200)
+    return problem("Please give a number of chairs from 0 to 200.");
+  const { db, now } = deps;
+  await db
+    .prepare("UPDATE circles SET invite_chairs = ? WHERE id = ?")
+    .bind(chairs, circle.id)
+    .run();
+  if (chairs < circle.inviteChairs) {
+    for (const g of await upcomingGatherings(db, circle, now)) {
+      if (g.status !== "open" || !g.waitlist) continue;
+      const details = (await gatheringDetails(db, g.id))!;
+      for (const id of await fillFromWaitlist(db, g.id, now)) {
+        await notifyPromoted(deps, details, id);
+      }
+    }
+  }
+  await audit(db, actor, "circle.invite_chairs", circle.id, circle.slug, {
+    chairs,
+  });
+  return { ok: true };
 }
 
 export type SettingsInput = {

@@ -18,6 +18,7 @@ import {
   markAttended,
   removeGuest,
   roster,
+  saveInviteChairs,
   saveSettings,
   skipGathering,
   type Circle,
@@ -612,6 +613,40 @@ describe("messaging guests", () => {
       expect(await send(d)).toMatchObject({ ok: true });
     expect(await send(d)).toMatchObject({ ok: false });
     await settle();
+  });
+});
+
+describe("chairs kept for people you invite", () => {
+  const fromWebsite = (d: Deps, name: string) =>
+    requestPlace(d, {
+      name,
+      email: `${name.toLowerCase()}@example.com`,
+      via: { kind: "city", city: "Cambridge" },
+    });
+
+  it("seats and tells anyone waiting when fewer are kept", async () => {
+    const { d, sent, settle } = deps();
+    expect(await saveInviteChairs(d, await cambridge(), "1", ACTOR)).toEqual({
+      ok: true,
+    });
+    await fromWebsite(d, "Ada"); // the website's one chair
+    await fromWebsite(d, "Ben"); // waits: the other chair is kept
+    expect(await statusOf("Ben")).toBe("waitlist");
+    await settle();
+    sent.length = 0;
+    await saveInviteChairs(d, await cambridge(), "0", ACTOR);
+    await settle();
+    expect(await statusOf("Ben")).toBe("confirmed");
+    expect(sent.map((e) => e.to)).toEqual(["ben@example.com"]);
+  });
+
+  it("refuses nonsense", async () => {
+    const { d } = deps();
+    for (const value of ["-1", "lots", "201", "1.5"]) {
+      expect(
+        await saveInviteChairs(d, await cambridge(), value, ACTOR),
+      ).toMatchObject({ ok: false });
+    }
   });
 });
 

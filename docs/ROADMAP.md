@@ -689,6 +689,11 @@ public pages and emails, the default rhythm, and the Pair materials.
   take the last chair. A Pair may seat someone past capacity, after a warning. No
   seat counts are shown publicly; an evening may say "Filling up" (three or
   fewer chairs left, or three quarters taken) or "Full: join the waitlist".
+- **Chairs kept for invites.** Each Circle sets how many of each date's chairs
+  only personal invites can take (share links, friend links, Seat a guest;
+  `circles.invite_chairs`). Someone from the website can take only the rest,
+  and waits otherwise; a kept chair never goes to someone from the website on
+  the waitlist. One rule (`hasChairFor` in `seats.ts`) decides every seat.
 - **Booking ahead.** Guests choose between the next two evenings, never more: on the
   homepage a night in the city (the shuffle still picks the Circle), on a share
   link one of that Circle's dates. A place on one night doesn't stop someone
@@ -875,11 +880,11 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   calendar" file (date, time and area, never the address). **Step 2, to do:**
   - A "Still coming?" email a week before for anyone who booked more than
     three weeks ahead, with one-tap keep or cancel.
-  - **Chairs kept back.** Only part of each date (about two thirds) can be
-    booked from the homepage more than six weeks ahead. The rest is held for
-    **personal invites** (share links, friend links, Seat a guest), which are
-    most of how people come, and for newcomers nearer the time; it opens to
-    everyone at six weeks. Each person holds at most two future dates.
+  - **Chairs kept for invites: built** (2026-12-09), set by each Circle on its
+    page rather than a fixed share. Kept chairs don't open to the website by
+    themselves; the Pair lowers the number (0 frees them all). Still to
+    decide: opening unused kept chairs to the website a week before, and a
+    limit of two future dates per person.
 
   **Step 3, to do:** move from Eventbrite: bring existing bookings across, and
   decide whether an Eventbrite listing stays, pointing to the site.

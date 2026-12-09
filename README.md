@@ -313,6 +313,12 @@ each evening feels fresh, and locations change from one gathering to the next.
   Romsey". The homepage doesn't ask for one: guests are shuffled across the
   city. (The seat rules still accept an area, and `areasOfCity` lists them, for
   bringing it back as a two-step choice where a city's Circles are far apart.)
+- **Chairs kept for invites.** On the Circle page the Pair sets how many of
+  each date's chairs are kept for people they invite (share links, friend
+  links, Seat a guest); the website can fill the rest, and the next gathering
+  shows both as bars. Lowering the number seats anyone waiting from the
+  website. The rule is `hasChairFor` in `seats.ts`, used wherever a seat is
+  given (migration `0006_invite_chairs.sql`).
 - **Friends stay together.** Share links (`/c/<slug>`) and friend links go to
   that Circle, never shuffled. A friend link for an evening that has passed
   offers the same Circle's next date, still crediting the friend.

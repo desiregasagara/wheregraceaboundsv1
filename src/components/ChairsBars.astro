@@ -1,0 +1,55 @@
+---
+// How full a date is. With chairs kept for personal invites, two bars: those
+// kept for people the Pair invites, and those the website can fill. Invited
+// guests beyond the kept chairs sit in the website's, so the two add up.
+interface Props {
+  seated: number;
+  /** Of those seated, how many came from the website. */
+  seatedWebsite: number;
+  capacity: number;
+  /** The Circle's chairs kept for invites (more than capacity means all). */
+  inviteChairs: number;
+  waitlist: number;
+}
+const { seated, seatedWebsite, capacity, inviteChairs, waitlist } = Astro.props;
+const kept = Math.min(inviteChairs, capacity);
+const invitedTaken = Math.min(seated - seatedWebsite, kept);
+const rows =
+  kept > 0
+    ? [
+        { label: "For people you invite", taken: invitedTaken, of: kept },
+        {
+          label: "From the website",
+          taken: seated - invitedTaken,
+          of: capacity - kept,
+        },
+      ]
+    : [{ label: "Chairs", taken: seated, of: capacity }];
+const width = (taken: number, of: number) =>
+  of > 0 ? Math.min(100, Math.round((taken / of) * 100)) : 100;
+---
+
+<div class="grid gap-3">
+  {rows.map((row) => (
+    <div>
+      <div class="flex items-baseline justify-between text-sm">
+        <span>{row.label}</span>
+        <span>
+          <strong>{row.taken}</strong> of {row.of} taken
+        </span>
+      </div>
+      <div
+        class="mt-1.5 h-2 overflow-hidden rounded-full bg-foreground/10"
+        role="presentation"
+      >
+        <div
+          class="h-full rounded-full bg-primary"
+          style={`width: ${width(row.taken, row.of)}%`}
+        />
+      </div>
+    </div>
+  ))}
+  {waitlist > 0 && (
+    <p class="text-sm text-muted-foreground">{waitlist} waiting</p>
+  )}
+</div>

@@ -6,6 +6,7 @@
 import { env } from "cloudflare:workers";
 import { renderSVG } from "uqr";
 import Workspace from "../../../components/Workspace.astro";
+import ChairsBars from "../../../components/ChairsBars.astro";
 import WherePicker from "../../../components/WherePicker.astro";
 import { circleForViewer } from "../../../lib/server/circle-access";
 import { formText, placeDeps } from "../../../lib/server/requests";
@@ -15,6 +16,7 @@ import {
   datesWithoutLocation,
   moveToLocation,
   recentGatherings,
+  saveInviteChairs,
   upcomingGatherings,
   type GatheringRow,
 } from "../../../lib/server/workspace";
@@ -43,7 +45,7 @@ const circle = await circleForViewer(
 if (!circle) return new Response("Not found", { status: 404 });
 const base = `/circle/${circle.slug}`;
 let problem: string | null = null;
-let problemFor: "add" | string | null = null;
+let problemFor: "add" | "invite-chairs" | string | null = null;
 
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
@@ -60,6 +62,16 @@ if (Astro.request.method === "POST") {
     if (result.ok) return Astro.redirect(`${base}?m=moved`, 303);
     problem = result.problem;
     problemFor = gatheringId;
+  } else if (action === "invite-chairs") {
+    const result = await saveInviteChairs(
+      placeDeps(Astro.locals),
+      circle,
+      formText(form, "inviteChairs"),
+      viewer.email,
+    );
+    if (result.ok) return Astro.redirect(`${base}?m=saved`, 303);
+    problem = result.problem;
+    problemFor = "invite-chairs";
   } else if (action === "add") {
     const result = await addGathering(
       env.DB,
@@ -204,24 +216,13 @@ const tiles = [
         </p>
 
         <div class="mt-5">
-          <div class="flex items-baseline justify-between text-sm">
-            <span>
-              <strong class="text-lg">{next.seated}</strong> of {next.capacity}{" "}
-              chairs taken
-            </span>
-            {next.waitlist > 0 && (
-              <span class="text-muted-foreground">{next.waitlist} waiting</span>
-            )}
-          </div>
-          <div
-            class="mt-2 h-2 overflow-hidden rounded-full bg-foreground/10"
-            role="presentation"
-          >
-            <div
-              class="h-full rounded-full bg-primary"
-              style={`width: ${Math.min(100, Math.round((next.seated / next.capacity) * 100))}%`}
-            />
-          </div>
+          <ChairsBars
+            seated={next.seated}
+            seatedWebsite={next.seatedWebsite}
+            capacity={next.capacity}
+            inviteChairs={circle.inviteChairs}
+            waitlist={next.waitlist}
+          />
         </div>
 
         {next.pending > 0 && (
@@ -301,6 +302,47 @@ const tiles = [
       </div>
     )}
   </section>
+
+  {circle.status === "active" && (
+    <form
+      method="post"
+      class="mt-4 rounded-lg border bg-card p-4"
+      aria-labelledby="invite-chairs-heading"
+    >
+      <input type="hidden" name="action" value="invite-chairs" />
+      <h2 id="invite-chairs-heading" class="text-xl">
+        Chairs for people you invite
+      </h2>
+      <div class="mt-2 flex items-end gap-3">
+        <label class="text-sm">
+          <span class="sr-only">Chairs kept for people you invite</span>
+          <input
+            type="number"
+            name="inviteChairs"
+            min="0"
+            max="200"
+            required
+            value={circle.inviteChairs}
+            class="field !w-20 text-lg"
+          />
+        </label>
+        <p class="pb-3 text-sm">
+          of each date's chairs are kept for people you invite. The website
+          fills the rest.
+        </p>
+        <button class="btn-primary btn-small mb-1 shrink-0">Save</button>
+      </div>
+      {problem && problemFor === "invite-chairs" && (
+        <p role="alert" class="mt-2 text-sm text-primary">
+          {problem}
+        </p>
+      )}
+      <p class="mt-1 text-xs text-muted-foreground">
+        People you invite (your share link, friends' links, Seat a guest) can
+        take any chair. 0 means anyone can take any chair.
+      </p>
+    </form>
+  )}
 
   {later.length + notOpenYet.length > 0 && (
     <section class="mt-10" aria-labelledby="later-heading">

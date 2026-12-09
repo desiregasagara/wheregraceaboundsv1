@@ -521,3 +521,61 @@ describe("evenings to choose from", () => {
     expect(await datesOfCircle(db, "ely", NOW)).toEqual([]); // resting
   });
 });
+
+describe("chairs kept for people the Pair invites", () => {
+  // Romsey's December has 2 chairs; keep 1 for invites.
+  beforeEach(async () => {
+    await db
+      .prepare("UPDATE circles SET invite_chairs = 1 WHERE id = 'romsey'")
+      .run();
+  });
+
+  it("lets the website take only the chairs not kept, and invites any", async () => {
+    expect((await seatNew("romsey-dec")).outcome).toBe("seated");
+    // The website's one chair is taken: the next from the website waits...
+    expect((await seatNew("romsey-dec")).outcome).toBe("waitlisted");
+    // ...while someone invited still gets the kept chair.
+    expect((await seatNew("romsey-dec", "share_link")).outcome).toBe("seated");
+  });
+
+  it("sends the homepage on to a Circle whose website chairs are free", async () => {
+    await seatNew("romsey-dec");
+    expect(await cityFor("cambridge", NOW)).toBe("mill-dec");
+    expect(await nightsOfCity(db, "Cambridge", "GB", NOW)).toMatchObject([
+      { night: "2026-12-11", fullness: "full" },
+      { night: "2026-12-18" },
+    ]);
+  });
+
+  it("doesn't give a kept chair to someone from the website who's waiting", async () => {
+    await seatNew("romsey-dec"); // the website's chair
+    await seatNew("romsey-dec"); // waits
+    const invited = await seatNew("romsey-dec", "share_link");
+    await cancel(invited);
+    expect(await statuses("romsey-dec")).toEqual([
+      "confirmed",
+      "waitlist",
+      "cancelled",
+    ]);
+    // With nothing kept, the chair is theirs.
+    await db.prepare("UPDATE circles SET invite_chairs = 0").run();
+    expect(await fillFromWaitlist(db, "romsey-dec", NOW)).toHaveLength(1);
+  });
+
+  it("waitlists an approved newcomer when only kept chairs are free", async () => {
+    await db
+      .prepare(
+        "UPDATE circles SET approve_first_timers = 1 WHERE id = 'romsey'",
+      )
+      .run();
+    const first = (await seatNew("romsey-dec")) as { rsvpId: number };
+    const second = (await seatNew("romsey-dec")) as { rsvpId: number };
+    // The first takes the website's one chair; the kept chair stays free.
+    expect(await approvePending(db, first.rsvpId, "romsey", NOW)).toBe(
+      "seated",
+    );
+    expect(await approvePending(db, second.rsvpId, "romsey", NOW)).toBe(
+      "waitlisted",
+    );
+  });
+});
