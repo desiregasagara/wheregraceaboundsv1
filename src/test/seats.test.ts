@@ -7,6 +7,7 @@ import {
   cancelByToken,
   fillFromWaitlist,
   chooseGathering,
+  citiesWithCircles,
   datesOfCircle,
   fullness,
   nightsOfCity,
@@ -577,5 +578,13 @@ describe("chairs kept for people the Pair invites", () => {
     expect(await approvePending(db, second.rsvpId, "romsey", NOW)).toBe(
       "waitlisted",
     );
+  });
+});
+
+describe("city suggestions", () => {
+  it("lists the cities with an active Circle, once each", async () => {
+    // Romsey and Mill Road are both in Cambridge; Ely is resting.
+    expect(await citiesWithCircles(db, "gb")).toEqual(["Cambridge"]);
+    expect(await citiesWithCircles(db, "US")).toEqual([]);
   });
 });

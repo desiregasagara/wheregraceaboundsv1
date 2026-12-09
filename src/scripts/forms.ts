@@ -16,6 +16,7 @@
 //   can email them instead
 import { submitToKit, type KitFields, type KitForm } from "../lib/kit";
 import { scrollToElement } from "./scroll";
+import { initCityCombobox } from "./city-combobox";
 
 const field = (data: FormData, name: string) =>
   String(data.get(name) ?? "").trim();
@@ -144,6 +145,20 @@ function resetRobotCheck(form: HTMLFormElement) {
   if (turnstile && widget) turnstile.reset(widget);
 }
 
+/**
+ * The robot check (Turnstile) answers a moment after the page loads. Waits
+ * for its answer, a few seconds at most; without a check on the form, at once.
+ */
+async function robotCheckReady(form: HTMLFormElement, waitMs = 5000) {
+  if (!form.querySelector(".cf-turnstile")) return;
+  const answer = () =>
+    form.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')
+      ?.value;
+  for (let waited = 0; !answer() && waited < waitMs; waited += 100) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 function initForm(form: HTMLFormElement) {
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const error = form.querySelector<HTMLElement>("[data-error]");
@@ -151,15 +166,17 @@ function initForm(form: HTMLFormElement) {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const data = new FormData(form);
-    // Spam bots fill in the hidden "company" field; pretend it worked.
-    if (field(data, "company")) return showDone(form);
-
     const label = button?.textContent ?? "";
     if (button) {
       button.disabled = true;
       button.textContent = form.dataset["sendingLabel"] ?? label;
     }
+    // One press is enough: if the robot check hasn't finished yet, wait for
+    // it rather than sending without it and asking them to press again.
+    await robotCheckReady(form);
+    const data = new FormData(form);
+    // Spam bots fill in the hidden "company" field; pretend it worked.
+    if (field(data, "company")) return showDone(form);
     if (error) error.hidden = true;
     if (retry) retry.hidden = true;
 
@@ -230,77 +247,153 @@ export type Night = {
   fullness: "room" | "filling" | "full";
 };
 
+/** The words the evening space uses (rsvp-wording.ts, via data- attributes). */
+export type NightWords = {
+  prompt: string;
+  only: string;
+  none: string;
+  filling: string;
+  full: string;
+};
+
+/** What the evening space shows, worked out without the DOM so it can be tested. */
+export type NightSlot =
+  | { kind: "text"; text: string }
+  | {
+      kind: "choose";
+      options: { label: string; mark: string; value: string }[];
+      /** The first evening with a chair. */
+      chosen: string;
+    };
+
 /**
- * The "which evening?" options: each of the (two) evenings, marked "filling
- * up" or "full" without numbers, with the first that isn't full chosen. Free
- * of DOM details so it can be tested.
+ * Before a city is typed (or if asking fails): a prompt. Two evenings: a
+ * choice between them, marked "filling up" or "full" without numbers. One:
+ * which it is. None: that there's no gathering there yet.
  */
-export function nightOptions(
-  nights: Night[],
-  words: { filling: string; full: string },
-): { options: { text: string; value: string }[]; chosen: string } {
+export function nightSlot(
+  city: string,
+  nights: Night[] | null,
+  words: NightWords,
+): NightSlot {
+  if (!city || !nights) return { kind: "text", text: words.prompt };
   const mark = (n: Night) =>
     n.fullness === "full"
-      ? ` · ${words.full}`
+      ? words.full
       : n.fullness === "filling"
-        ? ` · ${words.filling}`
+        ? words.filling
         : "";
+  const fill = (template: string, date = "") =>
+    template.replaceAll("{city}", city).replaceAll("{date}", date);
+  const [first] = nights;
+  if (!first) return { kind: "text", text: fill(words.none) };
+  if (nights.length === 1) {
+    const note = mark(first);
+    return {
+      kind: "text",
+      text: `${fill(words.only, first.label)}${note ? ` ${note}.` : ""}`,
+    };
+  }
   return {
+    kind: "choose",
     options: nights.map((n) => ({
-      text: `${n.label}${mark(n)}`,
+      label: n.label,
+      mark: mark(n),
       value: n.night,
     })),
-    chosen:
-      (nights.find((n) => n.fullness !== "full") ?? nights[0])?.night ?? "",
+    chosen: (nights.find((n) => n.fullness !== "full") ?? first).night,
   };
 }
 
 /**
- * "Which evening?": once a city is typed, ask the site for its next two
- * evenings and, if there are two, offer them, the first with a chair chosen.
- * Otherwise it stays hidden and they get the soonest evening with a chair.
+ * "Which evening?": as the city is typed (after a short pause, not when the
+ * field is left, which is when people reach for the button), ask the site for
+ * its next two evenings and show what there is in a space that keeps its
+ * size. With two, they choose; otherwise the soonest with a chair is theirs.
  */
 function initNightChoice(form: HTMLFormElement) {
   const city = form.querySelector<HTMLInputElement>('input[name="city"]');
   const wrap = form.querySelector<HTMLElement>("[data-night]");
-  // Typed as an input: this project's DOM types lack HTMLSelectElement, and
-  // the two share what's used here (value, dataset, children).
-  const select = wrap?.querySelector<HTMLInputElement>("select");
-  if (!city || !wrap || !select) return;
-  const option = (text: string, value: string) => {
-    const el = document.createElement("option");
-    el.textContent = text;
-    el.setAttribute("value", value);
-    return el;
+  const body = wrap?.querySelector<HTMLElement>("[data-night-body]");
+  if (!city || !wrap || !body) return;
+  const words: NightWords = {
+    prompt: wrap.dataset["prompt"] ?? "",
+    only: wrap.dataset["only"] ?? "",
+    none: wrap.dataset["none"] ?? "",
+    filling: wrap.dataset["filling"] ?? "",
+    full: wrap.dataset["full"] ?? "",
   };
-  // Hidden, the evening is the soonest with a chair (an empty night).
-  const hide = () => {
-    wrap.hidden = true;
-    select.replaceChildren(option("", ""));
+  const show = (slot: NightSlot) => {
+    if (slot.kind === "text") {
+      body.className = "text-muted-foreground";
+      body.textContent = slot.text;
+      return;
+    }
+    body.className = "grid grid-cols-2 gap-3";
+    body.replaceChildren(
+      ...slot.options.map((o) => {
+        const label = document.createElement("label");
+        label.className =
+          "flex cursor-pointer flex-col items-center rounded-full border px-4 py-2 text-center text-foreground has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = "night";
+        input.value = o.value;
+        input.checked = o.value === slot.chosen;
+        input.className = "sr-only";
+        const text = document.createElement("span");
+        text.textContent = o.label;
+        // appendChild, not append: the Worker types clash with the DOM's.
+        label.appendChild(input);
+        label.appendChild(text);
+        if (o.mark) {
+          const mark = document.createElement("span");
+          mark.className = "text-xs opacity-80";
+          mark.textContent = o.mark;
+          label.appendChild(mark);
+        }
+        return label;
+      }),
+    );
   };
-  let asked = "";
+  const asked = new Map<string, Night[]>();
+  let latest = "";
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const update = async () => {
     const name = city.value.trim();
-    if (!name || name === asked) return;
-    asked = name;
+    latest = name;
+    if (name.length < 2) return show(nightSlot("", null, words));
     try {
-      const res = await fetch(`/api/evenings?city=${encodeURIComponent(name)}`);
-      const { nights } = (await res.json()) as { nights: Night[] };
-      if (asked !== name) return; // they've typed something else since
-      if (nights.length < 2) return hide();
-      const { options, chosen } = nightOptions(nights, {
-        filling: select.dataset["filling"] ?? "",
-        full: select.dataset["full"] ?? "",
-      });
-      select.replaceChildren(...options.map((o) => option(o.text, o.value)));
-      select.value = chosen;
-      wrap.hidden = false;
+      let nights = asked.get(name.toLowerCase());
+      if (!nights) {
+        const res = await fetch(
+          `/api/evenings?city=${encodeURIComponent(name)}`,
+        );
+        nights = ((await res.json()) as { nights: Night[] }).nights;
+        asked.set(name.toLowerCase(), nights);
+      }
+      if (latest === name) show(nightSlot(name, nights, words));
     } catch {
-      hide(); // the choice is optional: without it, it's the soonest
+      // The choice is optional: without it, they get the soonest evening.
+      if (latest === name) show(nightSlot("", null, words));
     }
   };
-  city.addEventListener("change", update);
-  city.addEventListener("blur", update);
+  city.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(update, 400);
+  });
+  city.addEventListener("change", () => {
+    clearTimeout(timer);
+    void update();
+  });
+}
+
+/** The city box's suggestions (city-combobox.ts). */
+function initCitySuggestions(form: HTMLFormElement) {
+  const city = form.querySelector<HTMLInputElement>('input[name="city"]');
+  const id = city?.getAttribute("aria-controls");
+  const list = id ? document.getElementById(id) : null;
+  if (city && list) initCityCombobox(city, list, city.dataset["here"] ?? "");
 }
 
 export function init() {
@@ -309,6 +402,7 @@ export function init() {
     .forEach((form) => {
       initForm(form);
       initNightChoice(form);
+      initCitySuggestions(form);
     });
   initSignupLinks();
 }

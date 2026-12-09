@@ -4,7 +4,7 @@ import { KIT_FORMS } from "../lib/kit";
 import {
   buildSubmission,
   kitSubmissions,
-  nightOptions,
+  nightSlot,
   mailtoLink,
   submitForm,
   withName,
@@ -175,47 +175,53 @@ describe("mailtoLink", () => {
 });
 
 describe("choosing an evening", () => {
-  const words = { filling: "Filling up", full: "Full" };
+  const words = {
+    prompt: "Type your city.",
+    only: "{date}, the next one in {city}.",
+    none: "No gathering in {city} yet.",
+    filling: "Filling up",
+    full: "Full",
+  };
+  const dec = { night: "2026-12-11", label: "Friday 11 December" };
+  const jan = { night: "2027-01-08", label: "Friday 8 January" };
 
-  it("offers the two evenings, marked without numbers, the first chosen", () => {
+  it("prompts until a city is typed", () => {
+    expect(nightSlot("", null, words)).toEqual({
+      kind: "text",
+      text: "Type your city.",
+    });
+  });
+
+  it("offers two evenings, marked without numbers, the first with a chair chosen", () => {
     expect(
-      nightOptions(
+      nightSlot(
+        "Cambridge",
         [
-          {
-            night: "2026-12-11",
-            label: "Friday 11 December",
-            fullness: "room",
-          },
-          {
-            night: "2027-01-08",
-            label: "Friday 8 January",
-            fullness: "filling",
-          },
+          { ...dec, fullness: "full" },
+          { ...jan, fullness: "filling" },
         ],
         words,
       ),
     ).toEqual({
+      kind: "choose",
       options: [
-        { text: "Friday 11 December", value: "2026-12-11" },
-        { text: "Friday 8 January · Filling up", value: "2027-01-08" },
+        { label: "Friday 11 December", mark: "Full", value: "2026-12-11" },
+        { label: "Friday 8 January", mark: "Filling up", value: "2027-01-08" },
       ],
-      chosen: "2026-12-11",
+      chosen: "2027-01-08",
     });
   });
 
-  it("chooses the later evening when the first is full", () => {
+  it("says which evening when there's one, and when there's none", () => {
     expect(
-      nightOptions(
-        [
-          {
-            night: "2026-12-11",
-            label: "Friday 11 December",
-            fullness: "full",
-          },
-          { night: "2027-01-08", label: "Friday 8 January", fullness: "room" },
-        ],
-        words,
-      ).chosen,
-    ).toBe("2027-01-08");
+      nightSlot("Cambridge", [{ ...dec, fullness: "room" }], words),
+    ).toEqual({
+      kind: "text",
+      text: "Friday 11 December, the next one in Cambridge.",
+    });
+    expect(nightSlot("Ely", [], words)).toEqual({
+      kind: "text",
+      text: "No gathering in Ely yet.",
+    });
   });
 });
