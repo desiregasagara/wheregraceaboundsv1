@@ -58,14 +58,6 @@ const rsvp = await loadRsvpWording();
       placeholder={forms.cityPlaceholder}
       aria-label="City"
     />
-    <label data-area hidden class="text-sm sm:col-span-2">
-      <span data-area-label data-template={rsvp.areaLabel}></span>
-      <select
-        name="area"
-        class="field"
-        data-anywhere={rsvp.areaAnywhere}
-      ></select>
-    </label>
     <label data-night hidden class="text-sm sm:col-span-2">
       <span>{rsvp.nightLabel}</span>
       <select

@@ -223,7 +223,7 @@ function initSignupLinks() {
   }
 }
 
-/** An evening the homepage form can offer (src/pages/api/areas.ts). */
+/** An evening the homepage form can offer (src/pages/api/evenings.ts). */
 export type Night = {
   night: string;
   label: string;
@@ -256,56 +256,27 @@ export function nightOptions(
 }
 
 /**
- * The optional choices once a city is typed: "where in the city?" (only for a
- * city with two or more areas, defaulting to "anywhere", shuffled between its
- * Circles) and "which evening?" (its next two, the first with a chair chosen). Choosing an area asks again for that area's evenings.
+ * "Which evening?": once a city is typed, ask the site for its next two
+ * evenings and, if there are two, offer them, the first with a chair chosen.
+ * Otherwise it stays hidden and they get the soonest evening with a chair.
  */
-function initAreaChoice(form: HTMLFormElement) {
+function initNightChoice(form: HTMLFormElement) {
   const city = form.querySelector<HTMLInputElement>('input[name="city"]');
-  // The selects are typed as inputs: this project's DOM types lack
-  // HTMLSelectElement, and the two share what's used here (value, events).
-  const wrap = form.querySelector<HTMLElement>("[data-area]");
+  const wrap = form.querySelector<HTMLElement>("[data-night]");
+  // Typed as an input: this project's DOM types lack HTMLSelectElement, and
+  // the two share what's used here (value, dataset, children).
   const select = wrap?.querySelector<HTMLInputElement>("select");
-  const label = wrap?.querySelector<HTMLElement>("[data-area-label]");
-  const nightWrap = form.querySelector<HTMLElement>("[data-night]");
-  const nightSelect = nightWrap?.querySelector<HTMLInputElement>("select");
-  if (!city || !wrap || !select || !label) return;
+  if (!city || !wrap || !select) return;
   const option = (text: string, value: string) => {
     const el = document.createElement("option");
     el.textContent = text;
     el.setAttribute("value", value);
     return el;
   };
-  // Hidden, the choice is "anywhere" (an empty area).
+  // Hidden, the evening is the soonest with a chair (an empty night).
   const hide = () => {
     wrap.hidden = true;
     select.replaceChildren(option("", ""));
-  };
-  // Hidden, the evening is the soonest with a chair (an empty night).
-  const showNights = (nights: Night[]) => {
-    if (!nightWrap || !nightSelect) return;
-    // Worth asking only when there are two evenings to choose between.
-    if (nights.length < 2) {
-      nightWrap.hidden = true;
-      nightSelect.replaceChildren(option("", ""));
-      return;
-    }
-    const before = nightSelect.value;
-    const { options, chosen } = nightOptions(nights, {
-      filling: nightSelect.dataset["filling"] ?? "",
-      full: nightSelect.dataset["full"] ?? "",
-    });
-    nightSelect.replaceChildren(...options.map((o) => option(o.text, o.value)));
-    nightSelect.value = options.some((o) => o.value === before)
-      ? before
-      : chosen;
-    nightWrap.hidden = false;
-  };
-  const ask = async (name: string, area = "") => {
-    const res = await fetch(
-      `/api/areas?city=${encodeURIComponent(name)}&area=${encodeURIComponent(area)}`,
-    );
-    return (await res.json()) as { areas: string[]; nights?: Night[] };
   };
   let asked = "";
   const update = async () => {
@@ -313,31 +284,23 @@ function initAreaChoice(form: HTMLFormElement) {
     if (!name || name === asked) return;
     asked = name;
     try {
-      const { areas, nights = [] } = await ask(name);
+      const res = await fetch(`/api/evenings?city=${encodeURIComponent(name)}`);
+      const { nights } = (await res.json()) as { nights: Night[] };
       if (asked !== name) return; // they've typed something else since
-      showNights(nights);
-      if (areas.length < 2) return hide();
-      const fill = (template: string) => template.replaceAll("{city}", name);
-      label.textContent = fill(label.dataset["template"] ?? "");
-      select.replaceChildren(
-        option(fill(select.dataset["anywhere"] ?? ""), ""),
-        ...areas.map((area) => option(area, area)),
-      );
+      if (nights.length < 2) return hide();
+      const { options, chosen } = nightOptions(nights, {
+        filling: select.dataset["filling"] ?? "",
+        full: select.dataset["full"] ?? "",
+      });
+      select.replaceChildren(...options.map((o) => option(o.text, o.value)));
+      select.value = chosen;
       wrap.hidden = false;
     } catch {
-      hide(); // the choice is optional: without it, it's "anywhere"
+      hide(); // the choice is optional: without it, it's the soonest
     }
   };
   city.addEventListener("change", update);
   city.addEventListener("blur", update);
-  select.addEventListener("change", async () => {
-    try {
-      const { nights = [] } = await ask(asked, select.value);
-      showNights(nights);
-    } catch {
-      // Keep the evenings already shown.
-    }
-  });
 }
 
 export function init() {
@@ -345,7 +308,7 @@ export function init() {
     .querySelectorAll<HTMLFormElement>("form[data-form]")
     .forEach((form) => {
       initForm(form);
-      initAreaChoice(form);
+      initNightChoice(form);
     });
   initSignupLinks();
 }

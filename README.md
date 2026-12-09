@@ -302,7 +302,7 @@ each evening feels fresh, and locations change from one gathering to the next.
   the same night, if they chose one).
 - **Booking ahead.** Once a city is typed, the homepage form offers "Which
   evening?" between the next two nights (the first with a chair is chosen)
-  (`nightsOfCity`, from `/api/areas`); the shuffle then picks among that night's
+  (`nightsOfCity`, from `/api/evenings`); the shuffle then picks among that night's
   Circles. Share links offer the Circle's next two dates (`datesOfCircle`). Never more
   than two: choosing between more is harder.
   Evenings are marked "Filling up" or "Full: join the waitlist", never with
@@ -310,9 +310,9 @@ each evening feels fresh, and locations change from one gathering to the next.
   calendar" file with the date, time and area, never the address.
 - **Areas.** Each Circle can have a public area (e.g. "Romsey", never the
   location), set by its Pair. Messages say "See you on Friday 12 February in
-  Romsey". When a city has two or more areas, the homepage form offers an
-  optional "Where in Cambridge?" choice (`/api/areas`), defaulting to "Anywhere in
-  Cambridge, mix it up".
+  Romsey". The homepage doesn't ask for one: guests are shuffled across the
+  city. (The seat rules still accept an area, and `areasOfCity` lists them, for
+  bringing it back as a two-step choice where a city's Circles are far apart.)
 - **Friends stay together.** Share links (`/c/<slug>`) and friend links go to
   that Circle, never shuffled. A friend link for an evening that has passed
   offers the same Circle's next date, still crediting the friend.

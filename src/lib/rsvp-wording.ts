@@ -8,10 +8,7 @@
 // {city}, {pairNames} and {inviter} are filled in.
 
 export const RSVP_WORDING = {
-  // The homepage form. The area choice only appears for a city with more than
-  // one area; "anywhere" (shuffled between the city's Circles) is the default.
-  areaLabel: "Where in {city}?",
-  areaAnywhere: "Anywhere in {city}, mix it up",
+  // The homepage form.
   // Choosing between the next two evenings, on the homepage and share links.
   // Labels say how full an evening is without numbers.
   nightLabel: "Which evening?",
