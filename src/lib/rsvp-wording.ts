@@ -13,6 +13,14 @@ export const RSVP_WORDING = {
   // Choosing between the next two evenings, on the homepage and share links.
   // Labels say how full an evening is without numbers.
   nightLabel: "Which evening?",
+  // What that space says before there's a choice: before a city is typed,
+  // when it has one evening coming up, and when it has none yet.
+  nightPrompt: "Type your city to see the next evenings.",
+  // Beside a suggested city that has a Circle.
+  cityHere: "Gathering here",
+  nightOnly: "{date}, the next one in {city}.",
+  nightNone:
+    "There's no gathering in {city} yet. Sign up and we'll let you know when there is.",
   fillingUp: "Filling up",
   fullWaitlist: "Full: join the waitlist",
   keepPostedLabel:

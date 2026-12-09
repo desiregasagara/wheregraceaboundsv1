@@ -1,6 +1,6 @@
 ---
-// "Pull up a chair": first name, email and city, and optionally which evening
-// (once a city is typed). The site gives them a place on that evening, or the
+// "Pull up a chair": city, which evening (once the city is typed), first
+// name and email. The site gives them a place on that evening, or the
 // earliest in their city, or notes their interest if there's no
 // Circle there yet (src/lib/server/places.ts). Ticking "keep me posted" also
 // signs them up to the newsletter in Kit. Sending is handled by
@@ -26,59 +26,85 @@ const rsvp = await loadRsvpWording();
 ---
 
 <div data-form-wrap class={className}>
+  <!--
+    One column, in the order people fill it in. The city comes first, so the
+    evening choice (which depends on it) settles while they're still typing,
+    in a space that never changes size: nothing moves when they reach the
+    button. The robot check sits below the button for the same reason.
+  -->
   <form
     data-form="signup"
     data-source={source}
     data-sending-label={forms.sending}
-    class="grid gap-4 text-left sm:grid-cols-2 sm:items-end"
+    class="grid gap-5 text-left"
   >
     <Honeypot />
-    <input
-      required
-      name="first_name"
-      autocomplete="given-name"
-      class="field"
-      placeholder={forms.firstNamePlaceholder}
-      aria-label="First name"
-    />
-    <input
-      required
-      type="email"
-      name="email"
-      autocomplete="email"
-      class="field"
-      placeholder={forms.emailPlaceholder}
-      aria-label="Email"
-    />
-    <input
-      required
-      name="city"
-      autocomplete="address-level2"
-      class="field"
-      placeholder={forms.cityPlaceholder}
-      aria-label="City"
-    />
-    <label data-night hidden class="text-sm sm:col-span-2">
-      <span>{rsvp.nightLabel}</span>
-      <select
-        name="night"
+    <div class="relative">
+      <!-- The browser's own autofill list is off: ours replaces it. -->
+      <input
+        required
+        name="city"
+        autocomplete="off"
         class="field"
-        data-filling={rsvp.fillingUp}
-        data-full={rsvp.fullWaitlist}
-      ></select>
+        placeholder={forms.cityPlaceholder}
+        aria-label="City"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-controls={`cities-${source}`}
+        data-here={rsvp.cityHere}
+      />
+      <ul
+        id={`cities-${source}`}
+        role="listbox"
+        aria-label="Places"
+        hidden
+        class="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-auto border bg-card py-1 text-sm shadow-lg"
+      ></ul>
+    </div>
+    <fieldset
+      data-night
+      data-prompt={rsvp.nightPrompt}
+      data-only={rsvp.nightOnly}
+      data-none={rsvp.nightNone}
+      data-filling={rsvp.fillingUp}
+      data-full={rsvp.fullWaitlist}
+      class="grid min-h-[4.75rem] content-start gap-2 text-sm"
+    >
+      <legend class="mb-2 font-medium">{rsvp.nightLabel}</legend>
+      <div data-night-body aria-live="polite" class="text-muted-foreground">
+        {rsvp.nightPrompt}
+      </div>
+    </fieldset>
+    <div class="grid gap-5 sm:grid-cols-2">
+      <input
+        required
+        name="first_name"
+        autocomplete="given-name"
+        class="field"
+        placeholder={forms.firstNamePlaceholder}
+        aria-label="First name"
+      />
+      <input
+        required
+        type="email"
+        name="email"
+        autocomplete="email"
+        class="field"
+        placeholder={forms.emailPlaceholder}
+        aria-label="Email"
+      />
+    </div>
+    <label class="flex cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" name="keepPosted" class="mt-1 accent-primary" />
+      <span>{rsvp.keepPostedLabel}</span>
     </label>
-    <button type="submit" class="btn-primary disabled:opacity-60">
+    <button type="submit" class="btn-primary w-full disabled:opacity-60">
       {button}
     </button>
-    <div class="grid gap-2 text-sm sm:col-span-2">
-      <label class="flex cursor-pointer items-start gap-3">
-        <input type="checkbox" name="keepPosted" class="mt-1 accent-primary" />
-        <span>{rsvp.keepPostedLabel}</span>
-      </label>
-    </div>
-    <Turnstile class="sm:col-span-2" />
-    <p data-retry hidden role="alert" class="text-sm sm:col-span-2"></p>
-    <FormError class="sm:col-span-2" />
+    <Turnstile />
+    <p data-retry hidden role="alert" class="text-sm"></p>
+    <FormError />
   </form>
   <div data-done hidden role="status">
     <p

@@ -30,6 +30,18 @@ export const rsvpWording = defineType({
   fields: [
     field("keepPostedLabel", "Homepage: “keep me posted” tick box", "results"),
     field("nightLabel", "Choosing an evening: question", "results"),
+    field("nightPrompt", "Homepage: before a city is typed", "results"),
+    field(
+      "cityHere",
+      "Homepage: beside a suggested city with a Circle",
+      "results",
+    ),
+    field(
+      "nightOnly",
+      "Homepage: a city with one evening coming up",
+      "results",
+    ),
+    field("nightNone", "Homepage: a city with no gathering yet", "results"),
     field("fillingUp", "An evening that's filling up", "results"),
     field("fullWaitlist", "An evening that's full", "results"),
     field("seatedHeading", "Seated: heading", "results"),

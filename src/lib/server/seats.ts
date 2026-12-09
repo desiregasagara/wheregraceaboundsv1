@@ -175,6 +175,25 @@ export async function gatheringForPerson(
   return chooseGathering(results);
 }
 
+/**
+ * The cities with a Circle meeting, as their Circles write them (e.g.
+ * "Cambridge"), for the homepage's city suggestions. Names only.
+ */
+export async function citiesWithCircles(
+  db: D1Database,
+  country: string,
+): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT MAX(city) AS city FROM circles
+        WHERE country = ? AND status = 'active'
+        GROUP BY city_key ORDER BY city`,
+    )
+    .bind(country.toUpperCase())
+    .all<{ city: string }>();
+  return results.map((r) => r.city);
+}
+
 /** A Circle's next open gathering, for its share link. */
 export async function nextGatheringOfCircle(
   db: D1Database,
