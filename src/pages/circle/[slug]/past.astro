@@ -25,12 +25,12 @@ const past = await recentGatherings(env.DB, circle, new Date(), 500);
   {past.length === 0 ? (
     <p class="mt-4 text-sm text-muted-foreground">None yet.</p>
   ) : (
-    <ul class="mt-6 grid gap-2">
+    <ul class="mt-6 divide-y border-y">
       {past.map((g) => (
         <li>
           <a
             href={`${base}/${g.id}`}
-            class="flex items-center justify-between rounded-lg border bg-card p-4 hover:border-primary"
+            class="flex items-center justify-between py-4"
           >
             <span>
               <strong>{dayOf(g.when)}</strong>

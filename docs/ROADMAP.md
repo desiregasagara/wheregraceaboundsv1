@@ -889,10 +889,15 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   **Step 3, to do:** move from Eventbrite: bring existing bookings across, and
   decide whether an Eventbrite listing stays, pointing to the site.
 
-- **Plan ahead** (2026-12-08): a page with the next six months of dates,
+- **All dates** (2026-12-08): a page with the next six months of dates,
   including those the rhythm will open later; skip one in advance, bring it
-  back, or open it early to choose where it meets. The Circle page always shows
-  the next three dates, however far off.
+  back, or add one by hand. The Circle page shows the next three, however far
+  off.
+- **A minimal Circle page** (2026-12-09): one view of the next gathering (when,
+  where with "Change", how many, the guest list and messaging); the next dates
+  as a plain list; the invite link; links to the rest. Set-once things (the
+  chairs kept for invites, rhythm) moved to Settings, the city view to
+  Growing. Workspace pages use lines and space instead of boxed cards.
 
 ### 6.5 Pair workspace · `BUILD` · built
 

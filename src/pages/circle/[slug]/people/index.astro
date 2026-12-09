@@ -26,12 +26,12 @@ const people = await circlePeople(env.DB, circle);
     {circle.city}, since guests move between its Circles. Open someone to see or
     correct their sessions.
   </p>
-  <ul class="mt-6 grid gap-2">
+  <ul class="mt-6 divide-y border-y">
     {people.map((p) => (
       <li>
         <a
           href={`${base}/people/${p.id}`}
-          class="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 hover:border-primary"
+          class="flex items-center justify-between gap-3 py-4"
         >
           <span>
             <strong>{p.name}</strong>

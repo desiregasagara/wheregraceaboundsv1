@@ -76,9 +76,9 @@ const locations = await listLocations(env.DB, circle, new Date());
     get them, by email, two days before.
   </p>
 
-  <ul class="mt-6 grid gap-4">
+  <ul class="mt-6 divide-y border-y">
     {locations.map((l) => (
-      <li class="rounded-lg border bg-card p-5">
+      <li class="py-5">
         <details>
           <summary class="cursor-pointer">
             <strong>{l.label}</strong>
@@ -163,7 +163,7 @@ const locations = await listLocations(env.DB, circle, new Date());
     ))}
   </ul>
 
-  <section class="mt-10 rounded-lg border bg-card p-5">
+  <section class="mt-10">
     <h2 class="text-2xl">Add a location</h2>
     <form method="post" class="mt-4 grid gap-4">
       <input type="hidden" name="action" value="save" />

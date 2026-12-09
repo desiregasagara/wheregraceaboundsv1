@@ -1,35 +1,24 @@
 ---
-// A Circle's home in the workspace, built around the next gathering: where it
-// meets (changed in one tap), how full it is, and anyone waiting for a yes.
-// Then the later dates, each with its own location, adding a date by hand,
-// and the rest (people, past gatherings, locations...) as tiles at the end.
+// A Circle's home in the workspace, kept minimal and built around the next
+// gathering: when, where (changed in a tap), how full, and the two things a
+// Pair does most (the guest list, messaging guests). Then the next few dates
+// as a plain list, the invite link, and links to everything else. Anything
+// set once (chairs, rhythm, welcoming) lives in Settings or Locations.
 import { env } from "cloudflare:workers";
 import { renderSVG } from "uqr";
 import Workspace from "../../../components/Workspace.astro";
-import ChairsBars from "../../../components/ChairsBars.astro";
 import WherePicker from "../../../components/WherePicker.astro";
 import { circleForViewer } from "../../../lib/server/circle-access";
 import { formText, placeDeps } from "../../../lib/server/requests";
 import {
-  addGathering,
-  cityNights,
   datesWithoutLocation,
   moveToLocation,
   recentGatherings,
-  saveInviteChairs,
   upcomingGatherings,
   type GatheringRow,
 } from "../../../lib/server/workspace";
 import { listLocations } from "../../../lib/server/locations";
-import { cityKey } from "../../../lib/city";
-import {
-  dayOf,
-  dbTime,
-  describeLocalDate,
-  localDate,
-  localToUtc,
-  timeOf,
-} from "../../../lib/time";
+import { dayOf, dbTime, localDate, timeOf } from "../../../lib/time";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 import { keepsFilling, readyToLead } from "../../../lib/server/growth";
 import { planAhead } from "../../../lib/server/planning";
@@ -45,75 +34,38 @@ const circle = await circleForViewer(
 if (!circle) return new Response("Not found", { status: 404 });
 const base = `/circle/${circle.slug}`;
 let problem: string | null = null;
-let problemFor: "add" | "invite-chairs" | string | null = null;
 
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
-  const action = formText(form, "action");
-  if (action === "where") {
-    const gatheringId = formText(form, "gathering");
+  if (formText(form, "action") === "where") {
     const result = await moveToLocation(
       placeDeps(Astro.locals),
       circle,
-      gatheringId,
+      formText(form, "gathering"),
       formText(form, "locationId"),
       viewer.email,
     );
     if (result.ok) return Astro.redirect(`${base}?m=moved`, 303);
     problem = result.problem;
-    problemFor = gatheringId;
-  } else if (action === "invite-chairs") {
-    const result = await saveInviteChairs(
-      placeDeps(Astro.locals),
-      circle,
-      formText(form, "inviteChairs"),
-      viewer.email,
-    );
-    if (result.ok) return Astro.redirect(`${base}?m=saved`, 303);
-    problem = result.problem;
-    problemFor = "invite-chairs";
-  } else if (action === "add") {
-    const result = await addGathering(
-      env.DB,
-      circle,
-      {
-        date: formText(form, "date"),
-        time: formText(form, "time"),
-        locationId: formText(form, "locationId"),
-      },
-      new Date(),
-      viewer.email,
-    );
-    if (result.ok) return Astro.redirect(`${base}/${result.id}?m=added`, 303);
-    problem = result.problem;
-    problemFor = "add";
   }
 }
 
 const now = new Date();
 const upcoming = await upcomingGatherings(env.DB, circle, now);
-const [next, ...later] = upcoming;
-// Always show at least the next three dates, however far off: those the
-// rhythm hasn't opened yet come from the plan.
-const SHOW_AT_LEAST = 3;
-const notOpenYet = (await planAhead(env.DB, circle, now))
-  .filter((d) => d.state === "planned")
-  .slice(0, Math.max(0, SHOW_AT_LEAST - upcoming.length));
-// Dates within two weeks with nowhere to send guests are picked out.
+const next = upcoming[0];
+// The next three dates after this one, however far off, in order: open ones
+// and those the rhythm will open later (from the plan).
+const comingUp = (await planAhead(env.DB, circle, now))
+  .filter((d) => d.state !== "skipped" && d.id !== next?.id)
+  .slice(0, 3);
 const needsWhere = new Set(
   datesWithoutLocation(upcoming, now).map((g) => g.id),
 );
 const [lastGathering] = await recentGatherings(env.DB, circle, now, 1);
 const locations = await listLocations(env.DB, circle, now);
-const defaultLocation = locations.find((l) => l.isDefault);
-const filling = await keepsFilling(env.DB, circle);
-const readyCount = (await readyToLead(env.DB, circle)).length;
-const city = await cityNights(
-  env.DB,
-  circle.country,
-  cityKey(circle.city),
-  now,
-);
+const growing =
+  (await keepsFilling(env.DB, circle)) ||
+  (await readyToLead(env.DB, circle)).length > 0;
 const toRecord =
   lastGathering && lastGathering.unmarked > 0 && lastGathering.status !== "open"
     ? lastGathering
@@ -132,151 +84,108 @@ const howSoon = (g: GatheringRow) => {
   if (days < 14) return `In ${days} days`;
   return `In ${Math.round(days / 7)} weeks`;
 };
-const nightLabel = (night: string) =>
-  describeLocalDate(
-    localToUtc(night, "12:00", circle.timezone),
-    circle.timezone,
-  );
-const rhythm =
-  circle.rhythmWeek && circle.rhythmWeekday
-    ? `the ${circle.rhythmWeek} ${circle.rhythmWeekday} of each month`
-    : null;
 const shareUrl = `${env.SITE_URL.replace(/\/$/, "")}/c/${circle.slug}`;
 const qr = renderSVG(shareUrl, { border: 2 });
-
-const tiles = [
-  { href: "people", title: "People", note: "Everyone who's come, and when" },
-  {
-    href: "past",
-    title: "Past gatherings",
-    note: lastGathering
-      ? `Last: ${dayOf(lastGathering.when)}, ${lastGathering.seated} came`
-      : "None yet",
-  },
-  {
-    href: "locations",
-    title: "Locations",
-    note:
-      locations.length === 0
-        ? "None yet"
-        : `${locations.length} ${locations.length === 1 ? "place" : "places"}${defaultLocation ? `, usually ${defaultLocation.label}` : ""}`,
-  },
-  {
-    href: "grow",
-    title: "Growing",
-    note: "Apprentices and new Pairs",
-    flag: filling || readyCount > 0,
-  },
-  { href: "guides", title: "Guides", note: "Run sheet and checklists" },
-  { href: "settings", title: "Settings", note: "Names, rhythm, welcoming" },
+const links = [
+  ["people", "People"],
+  ["past", "Past gatherings"],
+  ["locations", "Locations"],
+  ["grow", growing ? "Growing ●" : "Growing"],
+  ["guides", "Guides"],
 ];
 ---
 
-<Workspace title={circle.name} message={workspaceMessage(Astro.url)}>
-  <header class="mt-6">
-    <h1 class="text-4xl">{circle.name}</h1>
-    <p class="mt-1 text-sm text-muted-foreground">
-      {[
-        circle.pairNames,
-        circle.city,
-        circle.status !== "active" ? circle.status : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-    </p>
+<Workspace
+  title={circle.name}
+  message={workspaceMessage(Astro.url)}
+  problem={problem}
+>
+  <header class="mt-6 flex items-start justify-between gap-4">
+    <div>
+      <h1 class="text-4xl">{circle.name}</h1>
+      <p class="mt-1 text-sm text-muted-foreground">
+        {[circle.pairNames, circle.status !== "active" ? circle.status : null]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+    </div>
+    <a
+      href={`${base}/settings`}
+      class="mt-2 text-sm underline underline-offset-2"
+    >
+      Settings
+    </a>
   </header>
 
   {toRecord && (
     <a
       href={`${base}/${toRecord.id}`}
-      class="mt-6 block rounded-lg border-2 border-primary bg-card p-4"
+      class="mt-6 block text-sm text-primary underline underline-offset-2"
     >
-      <strong>Who came on {dayOf(toRecord.when)}?</strong>
-      <span class="block text-sm text-muted-foreground">
-        Everyone seated counts as having come unless you untick them.
-      </span>
+      Who came on {dayOf(toRecord.when)}? →
     </a>
   )}
 
-  <!-- The next gathering: the one thing a Pair most often needs. -->
-  <section class="mt-8" aria-labelledby="next-heading">
-    <p class="eyebrow text-primary">Next gathering</p>
+  <section class="mt-10" aria-labelledby="next-heading">
+    <p class="eyebrow text-muted-foreground">Next gathering</p>
     {next ? (
-      <article
-        class:list={[
-          "mt-2 rounded-lg bg-card p-5",
-          needsWhere.has(next.id) ? "border-2 border-primary" : "border",
-        ]}
-      >
-        <h2 id="next-heading" class="text-3xl">
-          <a href={`${base}/${next.id}`}>{dayOf(next.when)}</a>
+      <>
+        <h2 id="next-heading" class="mt-2 text-3xl">
+          {dayOf(next.when)}
         </h2>
-        <p class="mt-1 text-sm text-muted-foreground">
+        <p class="text-sm text-muted-foreground">
           {timeOf(next.when)} · {howSoon(next)}
         </p>
 
-        <div class="mt-5">
-          <ChairsBars
-            seated={next.seated}
-            seatedWebsite={next.seatedWebsite}
-            capacity={next.capacity}
-            inviteChairs={circle.inviteChairs}
-            waitlist={next.waitlist}
-          />
+        <div class="mt-6 grid gap-5 text-sm">
+          {next.status === "open" ? (
+            <WherePicker
+              gathering={next}
+              locations={locations}
+              locationsHref={`${base}/locations`}
+              urgent={needsWhere.has(next.id)}
+            />
+          ) : (
+            next.locationLabel && <p>{next.locationLabel}</p>
+          )}
+          <div>
+            <div class="flex items-baseline justify-between">
+              <span>
+                {next.seated} of {next.capacity} coming
+              </span>
+              {next.waitlist > 0 && (
+                <span class="text-muted-foreground">
+                  {next.waitlist} waiting
+                </span>
+              )}
+            </div>
+            <div
+              class="mt-2 h-1 overflow-hidden rounded-full bg-foreground/10"
+              role="presentation"
+            >
+              <div
+                class="h-full bg-primary"
+                style={`width: ${Math.min(100, Math.round((next.seated / next.capacity) * 100))}%`}
+              />
+            </div>
+          </div>
         </div>
 
         {next.pending > 0 && (
           <a
             href={`${base}/${next.id}#approve`}
-            class="mt-4 flex items-center justify-between rounded-md bg-primary px-4 py-3 text-sm text-primary-foreground"
+            class="mt-5 block text-sm text-primary underline underline-offset-2"
           >
-            <span>
-              {next.pending}{" "}
-              {next.pending === 1 ? "newcomer is" : "newcomers are"} waiting for
-              your yes
-            </span>
-            <span aria-hidden="true">→</span>
+            {next.pending}{" "}
+            {next.pending === 1 ? "newcomer is" : "newcomers are"} waiting for
+            your yes →
           </a>
         )}
 
-        {next.status === "open" ? (
-          <div class="mt-5">
-            <WherePicker
-              gathering={next}
-              locations={locations}
-              locationsHref={`${base}/locations`}
-            />
-            {problem && problemFor === next.id && (
-              <p role="alert" class="mt-2 text-sm text-primary">
-                {problem}
-              </p>
-            )}
-            {!next.hasAddress && (
-              <p class="mt-2 text-xs text-muted-foreground">
-                Guests are sent the address two days before.
-              </p>
-            )}
-          </div>
-        ) : (
-          next.locationLabel && (
-            <p class="mt-5 text-sm">
-              <span class="font-medium">Where:</span> {next.locationLabel}
-            </p>
-          )
-        )}
-
-        <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div class="mt-6 flex items-center gap-6">
           <a href={`${base}/${next.id}`} class="btn-primary">
             {next.status === "open" ? "Guest list" : "Who came"}
           </a>
-          {next.status === "open" && (
-            <a
-              href={`${base}/${next.id}#change`}
-              class="text-sm underline underline-offset-2"
-            >
-              Change date, time or chairs
-            </a>
-          )}
           {next.seated > 0 && (
             <a
               href={`${base}/${next.id}#message`}
@@ -286,273 +195,107 @@ const tiles = [
             </a>
           )}
         </div>
-      </article>
+      </>
     ) : (
-      <div class="mt-2 rounded-lg border border-dashed p-5 text-sm">
-        <h2 id="next-heading" class="text-2xl">
+      <>
+        <h2 id="next-heading" class="mt-2 text-2xl">
           Nothing planned yet
         </h2>
-        <p class="mt-2 text-muted-foreground">
+        <p class="mt-2 text-sm text-muted-foreground">
           {circle.status === "resting"
-            ? "You're resting for a season, so no dates open by themselves."
-            : rhythm
-              ? `Dates for ${rhythm} open by themselves about three months ahead. You can also add one below.`
-              : "Add a date below, or set a rhythm in Settings and dates open by themselves."}
+            ? "You're resting for a season."
+            : "Add a date, or set a rhythm in Settings and dates open by themselves."}
         </p>
-      </div>
+      </>
     )}
   </section>
 
-  {circle.status === "active" && (
-    <form
-      method="post"
-      class="mt-4 rounded-lg border bg-card p-4"
-      aria-labelledby="invite-chairs-heading"
-    >
-      <input type="hidden" name="action" value="invite-chairs" />
-      <h2 id="invite-chairs-heading" class="text-xl">
-        Chairs for people you invite
-      </h2>
-      <div class="mt-2 flex items-end gap-3">
-        <label class="text-sm">
-          <span class="sr-only">Chairs kept for people you invite</span>
-          <input
-            type="number"
-            name="inviteChairs"
-            min="0"
-            max="200"
-            required
-            value={circle.inviteChairs}
-            class="field !w-20 text-lg"
-          />
-        </label>
-        <p class="pb-3 text-sm">
-          of each date's chairs are kept for people you invite. The website
-          fills the rest.
-        </p>
-        <button class="btn-primary btn-small mb-1 shrink-0">Save</button>
-      </div>
-      {problem && problemFor === "invite-chairs" && (
-        <p role="alert" class="mt-2 text-sm text-primary">
-          {problem}
-        </p>
-      )}
-      <p class="mt-1 text-xs text-muted-foreground">
-        People you invite (your share link, friends' links, Seat a guest) can
-        take any chair. 0 means anyone can take any chair.
-      </p>
-    </form>
-  )}
-
-  {later.length + notOpenYet.length > 0 && (
-    <section class="mt-10" aria-labelledby="later-heading">
-      <h2 id="later-heading" class="text-2xl">
-        Later dates
-      </h2>
-      <ul class="mt-4 grid gap-3">
-        {later.map((g) => (
-          <li
-            class:list={[
-              "rounded-lg bg-card p-4",
-              needsWhere.has(g.id) ? "border-2 border-primary" : "border",
-            ]}
-          >
-            <a
-              href={`${base}/${g.id}`}
-              class="flex items-baseline justify-between gap-3"
-            >
-              <span class="font-medium">{dayOf(g.when)}</span>
-              <span class="shrink-0 text-sm text-muted-foreground">
-                {timeOf(g.when)}
+  <section class="mt-12" aria-labelledby="dates-heading">
+    <h2 id="dates-heading" class="eyebrow text-muted-foreground">
+      Coming up
+    </h2>
+    {comingUp.length > 0 && (
+      <ul class="mt-3 divide-y border-y text-sm">
+        {comingUp.map((d) => (
+          <li>
+            {d.id ? (
+              <a
+                href={`${base}/${d.id}`}
+                class="flex items-baseline gap-3 py-3"
+              >
+                <span class="w-36 shrink-0">{dayOf(d.when)}</span>
+                <span
+                  class:list={[
+                    "min-w-0 flex-1 truncate",
+                    needsWhere.has(d.id)
+                      ? "text-primary"
+                      : "text-muted-foreground",
+                  ]}
+                >
+                  {d.locationLabel ?? "Where?"}
+                </span>
+                <span class="shrink-0 text-muted-foreground">
+                  {d.seated}/{d.capacity}
+                </span>
+              </a>
+            ) : (
+              <span class="flex items-baseline gap-3 py-3 text-muted-foreground">
+                <span class="w-36 shrink-0">{dayOf(d.when)}</span>
+                <span class="min-w-0 flex-1 truncate">Opens {d.opens}</span>
               </span>
-            </a>
-            <p class="text-sm text-muted-foreground">
-              {g.seated} of {g.capacity} chairs
-              {g.waitlist > 0 && ` · ${g.waitlist} waiting`}
-              {g.pending > 0 && (
-                <>
-                  {" · "}
-                  <a
-                    href={`${base}/${g.id}#approve`}
-                    class="text-primary underline underline-offset-2"
-                  >
-                    {g.pending} to say yes to
-                  </a>
-                </>
-              )}
-            </p>
-            {g.status === "open" && (
-              <div class="mt-3">
-                <WherePicker
-                  gathering={g}
-                  locations={locations}
-                  locationsHref={`${base}/locations`}
-                />
-                {problem && problemFor === g.id && (
-                  <p role="alert" class="mt-2 text-sm text-primary">
-                    {problem}
-                  </p>
-                )}
-              </div>
             )}
           </li>
         ))}
-        {notOpenYet.map((d) => (
-          <li class="rounded-lg border border-dashed p-4">
-            <a
-              href={`${base}/ahead`}
-              class="flex items-baseline justify-between gap-3"
-            >
-              <span class="font-medium">{dayOf(d.when)}</span>
-              <span class="shrink-0 text-sm text-muted-foreground">
-                {timeOf(d.when)}
-              </span>
-            </a>
-            <p class="text-sm text-muted-foreground">
-              Not open yet · opens for guests {d.opens}
-            </p>
-          </li>
-        ))}
       </ul>
-    </section>
-  )}
-
-  <p class="mt-4 text-sm">
-    <a href={`${base}/ahead`} class="underline underline-offset-2">
-      Plan ahead: the next six months →
-    </a>
-  </p>
-
-  {circle.status === "active" && (
-    <details
-      class="mt-6 rounded-lg border bg-card p-4"
-      open={problemFor === "add" || upcoming.length === 0}
-      id="add"
-    >
-      <summary class="cursor-pointer font-medium">+ Add a date</summary>
-      <p class="mt-2 text-sm text-muted-foreground">
-        {rhythm
-          ? `Dates for ${rhythm} open by themselves. Add one here for anything else, like an extra evening.`
-          : "For an evening that isn't on a regular rhythm."}
-      </p>
-      {problem && problemFor === "add" && (
-        <p role="alert" class="mt-3 text-sm text-primary">
-          {problem}
-        </p>
+    )}
+    <p class="mt-3 flex gap-6 text-sm">
+      <a href={`${base}/ahead`} class="underline underline-offset-2">
+        All dates
+      </a>
+      {circle.status === "active" && (
+        <a href={`${base}/ahead#add`} class="underline underline-offset-2">
+          Add a date
+        </a>
       )}
-      <form method="post" class="mt-3 grid gap-4">
-        <input type="hidden" name="action" value="add" />
-        <div class="grid grid-cols-2 gap-4">
-          <label class="text-sm">
-            <span class="font-medium">Date</span>
-            <input required type="date" name="date" min={today} class="field" />
-          </label>
-          <label class="text-sm">
-            <span class="font-medium">Time</span>
-            <input
-              required
-              type="time"
-              name="time"
-              value={circle.rhythmTime ?? "19:00"}
-              class="field"
-            />
-          </label>
-        </div>
-        {locations.length > 0 && (
-          <label class="text-sm">
-            <span class="font-medium">Where</span>
-            <select name="locationId" class="field">
-              <option value="">
-                {defaultLocation
-                  ? `${defaultLocation.label} (usual)`
-                  : "Decide later"}
-              </option>
-              {locations
-                .filter((l) => !l.isDefault)
-                .map((l) => (
-                  <option value={l.id}>{l.label}</option>
-                ))}
-            </select>
-          </label>
-        )}
-        <p class="text-xs text-muted-foreground">
-          It opens for guests straight away, with chairs from its location.
-        </p>
-        <button class="btn-primary justify-self-start">Add date</button>
-      </form>
-    </details>
-  )}
-
-  {city.some((n) => n.circles > 1) && (
-    <section class="mt-10">
-      <h2 class="text-2xl">Across {circle.city}</h2>
-      <p class="mt-1 text-sm text-muted-foreground">
-        Guests are shuffled between the city's Circles, so each evening feels
-        fresh.
-      </p>
-      <ul class="mt-3 grid gap-2 text-sm">
-        {city.map((n) => (
-          <li>
-            <strong>{nightLabel(n.night)}:</strong> {n.circles}{" "}
-            {n.circles === 1 ? "Circle" : "Circles"} · {n.chairs} chairs ·{" "}
-            {n.seated} seated
-            {n.waiting > 0 && ` · ${n.waiting} waiting`}
-            {n.newFaces > 0 &&
-              ` · ${n.newFaces} new ${n.newFaces === 1 ? "face" : "faces"}`}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )}
-
-  <section class="mt-10 rounded-lg border bg-card p-5">
-    <h2 class="text-2xl">Invite someone</h2>
-    <p class="mt-1 text-sm text-muted-foreground">
-      Your share link offers a chair at your next gathering. The location goes
-      out by email two days before.
     </p>
-    <div class="mt-3 flex items-center gap-2">
+  </section>
+
+  <section class="mt-12" aria-labelledby="invite-heading">
+    <h2 id="invite-heading" class="eyebrow text-muted-foreground">
+      Invite someone
+    </h2>
+    <div class="mt-2 flex items-center gap-3">
       <input
         readonly
         value={shareUrl}
         class="field min-w-0 flex-1 text-sm"
-        aria-label="Share link"
+        aria-label="Your invite link"
         data-share-link
       />
       <button type="button" class="btn-primary btn-small" data-copy>
         Copy
       </button>
     </div>
-    <details class="mt-4 text-sm">
-      <summary class="cursor-pointer underline underline-offset-2">
+    <details class="mt-3 text-sm">
+      <summary class="cursor-pointer text-muted-foreground">
         QR code for printed cards
       </summary>
-      <figure class="mx-auto mt-4 w-48">
+      <figure class="mt-4 w-40">
         <div set:html={qr} />
-        <figcaption class="mt-2 text-center text-xs text-muted-foreground">
+        <figcaption class="mt-2 text-xs text-muted-foreground">
           Long-press or right-click to save.
         </figcaption>
       </figure>
     </details>
   </section>
 
-  <nav class="mt-10 grid grid-cols-2 gap-3" aria-label="More">
-    {tiles.map((t) => (
-      <a
-        href={`${base}/${t.href}`}
-        class:list={[
-          "block rounded-lg bg-card p-4 hover:border-primary",
-          t.flag ? "border-2 border-primary" : "border",
-        ]}
-      >
-        <span class="block font-medium">{t.title}</span>
-        <span class="block text-xs text-muted-foreground">
-          {t.flag
-            ? filling
-              ? "Your room keeps filling: time for a new Pair?"
-              : `${readyCount} ${readyCount === 1 ? "regular" : "regulars"} might be ready`
-            : t.note}
-        </span>
+  <nav
+    class="mt-12 flex flex-wrap gap-x-6 gap-y-2 border-t pt-6 text-sm"
+    aria-label="More"
+  >
+    {links.map(([href, label]) => (
+      <a href={`${base}/${href}`} class="underline underline-offset-2">
+        {label}
       </a>
     ))}
   </nav>
@@ -570,18 +313,4 @@ const tiles = [
       input.select();
     }
   });
-
-  // Each "Where" shows its Save button only once a different place is chosen.
-  for (const form of document.querySelectorAll<HTMLFormElement>(
-    "form[data-where]",
-  )) {
-    const select = form.querySelector("select");
-    const save = form.querySelector<HTMLElement>("[data-where-save]");
-    if (!select || !save) continue;
-    const initial = select.value;
-    save.hidden = true;
-    select.addEventListener("change", () => {
-      save.hidden = select.value === initial;
-    });
-  }
 </script>

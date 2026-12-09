@@ -267,23 +267,3 @@ export async function unskip(
   );
   return reopened.ok ? { ok: true } : reopened;
 }
-
-/** Opens a planned date now, e.g. to choose where it meets ahead of time. */
-export async function openEarly(
-  db: D1Database,
-  circle: Circle,
-  date: string,
-  locationId: string,
-  now: Date,
-  actor: string,
-): Promise<{ ok: true; id: string } | Problem> {
-  if (!(await isPlanned(db, circle, date, now)))
-    return problem("That date isn't one still to open.");
-  return addGathering(
-    db,
-    circle,
-    { date, time: circle.rhythmTime ?? "19:00", locationId },
-    now,
-    actor,
-  );
-}

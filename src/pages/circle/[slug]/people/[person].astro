@@ -81,9 +81,9 @@ const { person, sessions, addable } = history;
     {sessions.length === 0 ? (
       <p class="mt-3 text-sm text-muted-foreground">None recorded yet.</p>
     ) : (
-      <ul class="mt-4 grid gap-2">
+      <ul class="mt-4 divide-y border-y">
         {sessions.map((s) => (
-          <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 text-sm">
+          <li class="flex flex-wrap items-center justify-between gap-3 text-sm py-4">
             <span>
               <strong>{dayOf(s.when)}</strong>
               <span class="text-muted-foreground">
@@ -122,7 +122,7 @@ const { person, sessions, addable } = history;
   </section>
 
   {addable.length > 0 && (
-    <section class="mt-10 rounded-lg border bg-card p-5">
+    <section class="mt-10">
       <h2 class="text-2xl">Add a session they came to</h2>
       <form method="post" class="mt-4 grid gap-4">
         <input type="hidden" name="action" value="add" />

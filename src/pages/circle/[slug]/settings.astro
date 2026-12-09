@@ -6,8 +6,8 @@ import { env } from "cloudflare:workers";
 import Workspace from "../../../components/Workspace.astro";
 import { MONTHS, WEEKDAYS, WEEKS } from "../../../lib/schedule";
 import { circleForViewer } from "../../../lib/server/circle-access";
-import { formText } from "../../../lib/server/requests";
-import { saveSettings } from "../../../lib/server/workspace";
+import { formText, placeDeps } from "../../../lib/server/requests";
+import { saveInviteChairs, saveSettings } from "../../../lib/server/workspace";
 import { listLocations } from "../../../lib/server/locations";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 
@@ -21,24 +21,32 @@ let problem: string | null = null;
 
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
-  const result = await saveSettings(
-    env.DB,
+  const kept = await saveInviteChairs(
+    placeDeps(Astro.locals),
     circle,
-    {
-      name: formText(form, "name"),
-      area: formText(form, "area"),
-      pausedMonths: form.getAll("pausedMonths").map(String),
-      pairNames: formText(form, "pairNames"),
-      pairPhone: formText(form, "pairPhone"),
-      rhythmWeek: formText(form, "rhythmWeek"),
-      rhythmWeekday: formText(form, "rhythmWeekday"),
-      rhythmTime: formText(form, "rhythmTime"),
-      capacity: formText(form, "capacity"),
-      approveFirstTimers: form.has("approveFirstTimers"),
-      resting: form.has("resting"),
-    },
+    formText(form, "inviteChairs"),
     viewer.email,
   );
+  const result = !kept.ok
+    ? kept
+    : await saveSettings(
+        env.DB,
+        circle,
+        {
+          name: formText(form, "name"),
+          area: formText(form, "area"),
+          pausedMonths: form.getAll("pausedMonths").map(String),
+          pairNames: formText(form, "pairNames"),
+          pairPhone: formText(form, "pairPhone"),
+          rhythmWeek: formText(form, "rhythmWeek"),
+          rhythmWeekday: formText(form, "rhythmWeekday"),
+          rhythmTime: formText(form, "rhythmTime"),
+          capacity: formText(form, "capacity"),
+          approveFirstTimers: form.has("approveFirstTimers"),
+          resting: form.has("resting"),
+        },
+        viewer.email,
+      );
   if (result.ok) return Astro.redirect(`${here}?m=saved`, 303);
   problem = result.problem;
   circle = (await circleForViewer(env.DB, viewer, circle.slug))!;
@@ -47,7 +55,7 @@ const c = circle;
 const locations = await listLocations(env.DB, c, new Date());
 const defaultLocation = locations.find((l) => l.isDefault);
 const locationsHref = `/circle/${c.slug}/locations`;
-const section = "grid gap-5 rounded-lg border bg-card p-5";
+const section = "grid gap-5 border-t pt-6 first:border-t-0 first:pt-0";
 const legend = "float-left w-full text-2xl";
 const field = "grid gap-1 text-sm";
 const name = "font-medium";
@@ -156,9 +164,8 @@ const hint = "text-xs text-muted-foreground";
           </span>
         </div>
         <span class={hint}>
-          Each date opens for guests by itself about three months ahead. You can
-          change or skip any one of them from the Circle page, and add extra
-          dates there too.
+          Each date opens for guests by itself about three months ahead. Skip
+          one, or add an extra date, from All dates on the Circle page.
         </span>
       </div>
 
@@ -257,7 +264,24 @@ const hint = "text-xs text-muted-foreground";
     </fieldset>
 
     <fieldset class={section}>
-      <legend class={legend}>Welcoming newcomers</legend>
+      <legend class={legend}>Welcoming people</legend>
+      <label class={field}>
+        <span class={name}>Chairs kept for people you invite</span>
+        <input
+          required
+          type="number"
+          min="0"
+          max="200"
+          name="inviteChairs"
+          value={c.inviteChairs}
+          class="field !w-24"
+        />
+        <span class={hint}>
+          Of each date's chairs, how many only people you invite can take (your
+          link, friends' links, Seat a guest). The website fills the rest; 0
+          means anyone can take any chair.
+        </span>
+      </label>
       <label class="flex cursor-pointer items-start gap-3 text-sm">
         <input
           type="checkbox"
@@ -276,7 +300,7 @@ const hint = "text-xs text-muted-foreground";
       </label>
     </fieldset>
 
-    <fieldset class="grid gap-4 rounded-lg border border-dashed p-5">
+    <fieldset class="grid gap-4 border-t pt-6">
       <legend class={legend}>Taking a break</legend>
       <label class="flex cursor-pointer items-start gap-3 text-sm">
         <input

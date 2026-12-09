@@ -1,7 +1,9 @@
 ---
-// Choose where one date meets, from the Circle's locations: one tap and Save.
-// Posts to the Circle's overview (action "where"), which keeps the date and
-// time and takes the new location's chairs.
+// Where the next gathering meets: one line ("Our house · Change") that opens
+// to choose another of the Circle's locations. It starts open, in green, when
+// a date coming soon has nowhere to send guests. Posts to the Circle's page
+// (action "where"), which keeps the date and time and takes the new
+// location's chairs.
 import type { GatheringRow } from "../lib/server/workspace";
 import type { Location } from "../lib/server/locations";
 
@@ -10,37 +12,42 @@ interface Props {
   locations: Location[];
   /** Where the Circle's Locations page is, to add one. */
   locationsHref: string;
+  /** Soon, with no location yet: start open and stand out. */
+  urgent?: boolean;
 }
-const { gathering: g, locations, locationsHref } = Astro.props;
-const defaultLocation = locations.find((l) => l.isDefault);
+const { gathering: g, locations, locationsHref, urgent = false } = Astro.props;
+const usual = locations.find((l) => l.isDefault);
 const others = locations.filter((l) => !l.isDefault);
-const missing = !g.hasAddress;
-const id = `where-${g.id}`;
+const where = g.hasAddress ? g.locationLabel : null;
 ---
 
 {locations.length === 0 ? (
-  <p class="text-sm">
-    <span class="font-medium">Where:</span>{" "}
+  <p class:list={[urgent && "text-primary"]}>
+    No location yet.{" "}
     <a href={locationsHref} class="underline underline-offset-2">
-      Add your first location
+      Add one
     </a>
-    <span class="block text-xs text-muted-foreground">
-      Guests are sent its address two days before.
-    </span>
   </p>
 ) : (
-  <form method="post" class="flex items-end gap-3" data-where>
-    <input type="hidden" name="action" value="where" />
-    <input type="hidden" name="gathering" value={g.id} />
-    <label for={id} class="min-w-0 flex-1 text-sm">
-      <span class:list={["font-medium", missing && "text-primary"]}>
-        {missing ? "Where? Not chosen yet" : "Where"}
+  <details open={urgent}>
+    <summary class="flex cursor-pointer list-none items-baseline justify-between gap-3 [&::-webkit-details-marker]:hidden">
+      <span class:list={[!where && "text-primary"]}>
+        {where ?? "Where are you meeting?"}
       </span>
-      <select id={id} name="locationId" class="field">
+      <span class="text-muted-foreground underline underline-offset-2">
+        Change
+      </span>
+    </summary>
+    <form method="post" class="mt-2 flex items-end gap-3">
+      <input type="hidden" name="action" value="where" />
+      <input type="hidden" name="gathering" value={g.id} />
+      <select
+        name="locationId"
+        class="field min-w-0 flex-1"
+        aria-label="Where it meets"
+      >
         <option value="" selected={g.locationId === null}>
-          {defaultLocation
-            ? `${defaultLocation.label} (usual)`
-            : "Choose a location"}
+          {usual ? `${usual.label} (usual)` : "Choose a location"}
         </option>
         {others.map((l) => (
           <option value={l.id} selected={g.locationId === l.id}>
@@ -48,9 +55,10 @@ const id = `where-${g.id}`;
           </option>
         ))}
       </select>
-    </label>
-    <button class="btn-primary btn-small" data-where-save>
-      Save
-    </button>
-  </form>
+      <button class="btn-primary btn-small">Save</button>
+    </form>
+    <p class="mt-1 text-xs text-muted-foreground">
+      Guests are sent the address two days before.
+    </p>
+  </details>
 )}

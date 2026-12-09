@@ -1,12 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { openRhythmDates } from "../lib/server/gathering-jobs";
-import {
-  openEarly,
-  planAhead,
-  skipAhead,
-  unskip,
-} from "../lib/server/planning";
+import { planAhead, skipAhead, unskip } from "../lib/server/planning";
 import { circleBySlug } from "../lib/server/workspace";
 import { testDatabase } from "./helpers/d1";
 
@@ -98,28 +93,11 @@ describe("planning ahead", () => {
     expect((await plan())[1]).toEqual(["2027-01-08", "open"]);
   });
 
-  it("opens a date early, at the location chosen", async () => {
-    expect(
-      await openEarly(db, await cambridge(), "2027-03-12", "2", NOW, ACTOR),
-    ).toEqual({ ok: true, id: "cambridge-2027-03-12" });
-    expect(
-      await db
-        .prepare(
-          "SELECT starts_at AS s, capacity AS c, location_id AS l, status FROM gatherings WHERE id = 'cambridge-2027-03-12'",
-        )
-        .first(),
-    ).toEqual({ s: "2027-03-12T19:00:00Z", c: 10, l: 2, status: "open" });
-    expect((await plan())[3]).toEqual(["2027-03-12", "open"]);
-  });
-
   it("only acts on dates still to open", async () => {
     const c = await cambridge();
     // Open already, not a rhythm day, and in a paused month.
     for (const date of ["2026-12-11", "2027-01-09", "2027-04-09"]) {
       expect(await skipAhead(db, c, date, NOW, ACTOR)).toMatchObject({
-        ok: false,
-      });
-      expect(await openEarly(db, c, date, "", NOW, ACTOR)).toMatchObject({
         ok: false,
       });
     }

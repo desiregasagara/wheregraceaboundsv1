@@ -32,13 +32,10 @@ const guides = (await getCollection("guides")).filter((g) =>
       None yet. HQ adds them in the editor, under "Guides for Pairs".
     </p>
   ) : (
-    <ul class="mt-6 grid gap-3">
+    <ul class="mt-6 divide-y border-y">
       {guides.map((g) => (
         <li>
-          <a
-            href={`${base}/guides/${g.id}`}
-            class="block rounded-lg border bg-card p-4 hover:border-primary"
-          >
+          <a href={`${base}/guides/${g.id}`} class="block py-4">
             <strong>{g.data.title}</strong>
             {g.data.summary && (
               <span class="block text-sm text-muted-foreground">

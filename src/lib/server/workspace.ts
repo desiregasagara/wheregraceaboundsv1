@@ -762,6 +762,7 @@ export async function saveInviteChairs(
   const chairs = Number(value);
   if (!Number.isInteger(chairs) || chairs < 0 || chairs > 200)
     return problem("Please give a number of chairs from 0 to 200.");
+  if (chairs === circle.inviteChairs) return { ok: true };
   const { db, now } = deps;
   await db
     .prepare("UPDATE circles SET invite_chairs = ? WHERE id = ?")
