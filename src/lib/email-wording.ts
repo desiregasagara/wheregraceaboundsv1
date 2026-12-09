@@ -61,12 +61,12 @@ export const EMAIL_WORDING = {
   hostDateSubject: "An evening at your home on {date}",
   hostDateHeading: "Thank you for opening your home",
   hostDateMessage:
-    "{pairNames} have set an evening at your home on {when}, for up to {chairs} guests.\n\nThere's nothing else for you to do: guests are sent the address two days before, and we'll email you then with who's coming.",
+    "{pairNames} have set an evening at your home on {when}, for up to {chairs} guests. Thank you.\n\n{pairNames} lead the evening and look after the room. As host, you look after the door and everyone's physical safety.\n\nAt the door: welcome people in. Our evenings are a sober space, so if someone arrives drunk or under the influence, meet them with one of {pairNames}, explain kindly, and help them get home safely, for example by calling a cab.\n\nIf someone is struggling: you may be asked to step aside with one of {pairNames} and them, somewhere calm like the kitchen, with a glass of water.\n\nIn an emergency, you lead the practical side. Ask one person by name to call 999 and another to wait outside for the ambulance. If anyone becomes aggressive, keep your distance and call 999 straight away. A card by the door with your full address and postcode helps anyone calling.\n\nGuests are sent the address two days before, and we'll email you then with who's coming.",
 
   hostBriefSubject: "Who's coming on {weekday}",
   hostBriefHeading: "Who's coming",
   hostBriefMessage:
-    "{guests} coming on {when}.\n\n{pairNames} will arrive 15 minutes early, look after anyone running late, and bring the evening to a close on time, so you can simply enjoy it.\n\nOne small thing that helps: keep a card by the door with your full address and postcode, so anyone can read it out if they ever need to call 999.",
+    "{guests} coming on {when}.\n\n{pairNames} will arrive 15 minutes early and bring the evening to a close on time. You're at the door, keeping it a sober space, and you lead the practical side if anyone ever needs 999. If you haven't yet, put a card by the door with your full address and postcode.\n\nIf anything difficult happens, stay with {pairNames} for ten minutes afterwards to talk it through and pray together.",
 
   hostThanksSubject: "Thank you for last night",
   hostThanksHeading: "Thank you",

@@ -1,11 +1,12 @@
 // Hosts: the person whose home a location is. They never sign in or manage
-// anything; the Pair does. They get three short emails about each date at
-// their home, sent by the hourly job:
+// anything; the Pair does. On the night they hold the door and physical
+// safety (the Shepherding & Safety Guide's "Host"). They get three short
+// emails about each date at their home, sent by the hourly job:
 //
-// 1. When a date there is set: what and when, with one "Looks good" tap.
+// 1. When a date there is set: what and when, their part on the night, and
+//    one "Looks good" tap.
 // 2. Two days before (with the guests' address email): how many are coming,
-//    first names only, who's new or a regular, and that the Pair handles
-//    late arrivals and closes the evening on time.
+//    first names only, who's new or a regular, and a reminder of their part.
 // 3. The morning after: thank you, and "happy to host again" or "ready for a
 //    rest", which the Pair sees.
 //
@@ -59,7 +60,7 @@ export function hostDateEmail(
   const v = { ...valuesFor(d), chairs: String(d.chairs) };
   return render({
     subject: fill(w.hostDateSubject, v),
-    preheader: `${v.when}. Nothing for you to do.`,
+    preheader: `${v.when}, and your part on the night.`,
     heading: fill(w.hostDateHeading, v),
     blocks: [
       { p: `Hi ${v.name},` },
