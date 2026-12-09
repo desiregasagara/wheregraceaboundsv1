@@ -6,6 +6,7 @@ import { defineCollection } from "astro:content";
 import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
 import { RSVP_WORDING } from "./lib/rsvp-wording";
+import { EMAIL_WORDING } from "./lib/email-wording";
 import { MONTHS, WEEKDAYS, WEEKS } from "./lib/schedule";
 import { sanityQuery } from "./lib/sanity";
 
@@ -229,4 +230,15 @@ const rsvp = defineCollection({
   ),
 });
 
-export const collections = { site, home, welcome, pages, rsvp, guides };
+// HQ's wording for guest emails (Studio → Email wording). Every field is
+// optional; an empty one uses the standard wording in src/lib/email-wording.ts.
+const email = defineCollection({
+  loader: optionalSanityDocument("emailWording"),
+  schema: z.object(
+    Object.fromEntries(
+      Object.keys(EMAIL_WORDING).map((key) => [key, z.string().nullish()]),
+    ),
+  ),
+});
+
+export const collections = { site, home, welcome, pages, rsvp, guides, email };

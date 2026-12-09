@@ -25,6 +25,7 @@ import { linkSecret } from "./links";
 import { sendPairDigests } from "./pair-digest";
 import { forgetOldContent, logEmail } from "./email-log";
 import { textToHtml } from "./email-layout";
+import { EMAIL_WORDING } from "../email-wording";
 
 const ALERT_EVERY_HOURS = 6;
 const HOURLY_STALE_AFTER_HOURS = 3;
@@ -90,6 +91,18 @@ async function record(db: D1Database, job: string, now: Date, error?: string) {
   return !recentSame;
 }
 
+/**
+ * HQ's email wording from Sanity. If it can't be read, the standard wording,
+ * so an address email is never held up by it.
+ */
+const loadWording = () =>
+  import("../email-content")
+    .then((m) => m.loadEmailWording())
+    .catch((err: unknown) => {
+      console.error("Couldn't load the email wording", err);
+      return EMAIL_WORDING;
+    });
+
 export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
   const db = env.DB;
   const settings = emailSettings(env);
@@ -108,6 +121,7 @@ export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
           send: (email: Email, key: string) => sendEmail(email, settings, key),
           // Resend allows a few emails a second.
           pause: () => new Promise((resolve) => setTimeout(resolve, 600)),
+          loadWording,
         }),
     },
     {

@@ -214,6 +214,13 @@ failures, and open one to see it as it was sent. Every sender logs through
 `logEmail`. What an email said is kept 30 days, address emails (which hold the
 private address) 6 months, and sign-in links never; the hourly job then clears
 it, keeping who, what and when (migration `0007_email_log_content.sql`).
+**Email wording** (`/admin/emails/wording`) previews the nine guest emails with
+made-up details. Their subject, heading and message are edited in the Studio
+(**Email wording**, `src/lib/email-wording.ts` holds the standard wording);
+the address, links, buttons and sign-off stay in code (`guest-emails.ts`), so
+an email can't lose them. Changes reach emails once the site rebuilds after
+publishing. The Studio shows the new document after `npm run deploy` in
+`studio/`.
 
 ## The Pair workspace (`/circle`)
 

@@ -1,3 +1,4 @@
+import { emailWording } from "./emailWording";
 import { guide } from "./guide";
 import { homePage } from "./homePage";
 import { page } from "./page";
@@ -9,6 +10,7 @@ export const schemaTypes = [
   homePage,
   welcomePage,
   rsvpWording,
+  emailWording,
   siteSettings,
   page,
   guide,
@@ -19,5 +21,6 @@ export const singletonTypes = new Set([
   "homePage",
   "welcomePage",
   "rsvpWording",
+  "emailWording",
   "siteSettings",
 ]);

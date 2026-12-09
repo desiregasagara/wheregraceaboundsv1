@@ -1,0 +1,84 @@
+// The words of the emails guests get, which HQ can change in Sanity (Studio →
+// Email wording). An empty field there uses the standard wording here, so a
+// blank field never breaks an email. Only the words are editable: the address,
+// links, buttons and sign-off stay in code (guest-emails.ts), so an email
+// can't lose its cancel link or its address.
+//
+// A message is paragraphs, split by a blank line. Filled in where they fit:
+// {name} (first name), {date} (e.g. Friday 11 December), {when} (with the
+// time), {weekday} (e.g. Friday), {circle}, {pairNames}, {city}, and {was}
+// (a moved date's old time).
+
+export const EMAIL_WORDING = {
+  seatedSubject: "Your seat for {date}",
+  seatedHeading: "There's a chair for you",
+  seatedMessage:
+    "There's a chair for you at {circle} on {when}. Your hosts for the evening are {pairNames}, and they're looking forward to meeting you.\n\nThe location stays a secret until two days before, when we'll email it to you.",
+
+  waitlistedSubject: "You're on the waitlist for {date}",
+  waitlistedHeading: "You're on the waitlist",
+  waitlistedMessage:
+    "{circle} is full for {when}, so you're on the waitlist. If a chair opens up, it's yours, and we'll email you straight away.",
+
+  pendingSubject: "Thank you for asking to come on {date}",
+  pendingHeading: "Thank you for asking",
+  pendingMessage:
+    "Thank you for asking to join {circle} on {when}. {pairNames}, your hosts for the evening, like to welcome each new guest themselves. We'll email you as soon as they have.",
+
+  promotedSubject: "A chair is yours for {date}",
+  promotedHeading: "A chair is yours",
+  promotedMessage:
+    "Good news: there's now a chair for you at {circle} on {when}.\n\nYour hosts for the evening are {pairNames}.",
+
+  addressSubject: "Where we're meeting on {weekday}",
+  addressHeading: "Here's where we're meeting",
+  addressMessage: "Here's where we're meeting on {when}:",
+
+  movedSubject: "{circle} has moved to {date}",
+  movedHeading: "A change of date",
+  movedMessage:
+    "{circle}'s gathering has moved from {was} to {when}. Your place is kept.",
+
+  skippedSubject: "{circle} isn't meeting on {date}",
+  skippedHeading: "This one isn't going ahead",
+  skippedMessage:
+    "We're sorry: {circle}'s gathering on {when} isn't going ahead. We'd love to see you at the next one.",
+
+  declinedSubject: "About {date}",
+  declinedHeading: "Not this time",
+  declinedMessage:
+    "Thank you for wanting to join {circle} on {when}. There isn't a place this time, but we'd love to see you at a future gathering.",
+
+  interestSubject: "We'll let you know when there's a seat near you",
+  interestHeading: "We'll let you know",
+  interestMessage:
+    "There isn't a Where Grace Abounds gathering in {city} yet. We've noted you'd like one, and we'll email you when a Circle starts near you.\n\nIf you'd like to start one yourself, reply to this email and we'll be in touch.",
+} as const;
+
+export type EmailWordingKey = keyof typeof EMAIL_WORDING;
+export type EmailWording = Record<EmailWordingKey, string>;
+
+/** The emails HQ can reword, in the order the Studio and previews show them. */
+export const EDITABLE_EMAILS = [
+  ["seated", "Seat confirmed"],
+  ["waitlisted", "On the waitlist"],
+  ["pending", "Waiting for the Pair's yes"],
+  ["promoted", "A chair opened up"],
+  ["address", "The address, two days before"],
+  ["moved", "Date moved"],
+  ["skipped", "Date skipped"],
+  ["declined", "Not this time"],
+  ["interest", "No Circle in their city yet"],
+] as const;
+
+/** The standard wording with any non-empty Sanity fields on top. */
+export function emailWording(
+  overrides: Partial<Record<string, string | null | undefined>> = {},
+): EmailWording {
+  const wording = { ...EMAIL_WORDING } as EmailWording;
+  for (const key of Object.keys(EMAIL_WORDING) as EmailWordingKey[]) {
+    const value = overrides[key]?.trim();
+    if (value) wording[key] = value;
+  }
+  return wording;
+}

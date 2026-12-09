@@ -38,6 +38,7 @@ import {
   upsertPerson,
   type Source,
 } from "./seats";
+import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 
 export type Deps = {
   db: D1Database;
@@ -49,7 +50,13 @@ export type Deps = {
   now: Date;
   /** Runs work after the reply (Cloudflare's waitUntil). */
   later: (work: Promise<unknown>) => void;
+  /** HQ's email wording from Sanity; without it, the standard wording. */
+  loadWording?: () => Promise<EmailWording>;
 };
+
+/** The email wording to use: HQ's from Sanity, or the standard wording. */
+export const wordingFor = async (deps: Pick<Deps, "loadWording">) =>
+  (await deps.loadWording?.()) ?? EMAIL_WORDING;
 
 export type Via =
   /**
@@ -404,11 +411,10 @@ export async function requestPlace(
         "interest",
         {
           to: request.email.trim().toLowerCase(),
-          ...interestEmail({
-            name,
-            city: place,
-            concernEmail: deps.concernEmail,
-          }),
+          ...interestEmail(
+            { name, city: place, concernEmail: deps.concernEmail },
+            await wordingFor(deps),
+          ),
         },
         null,
       ),
@@ -440,7 +446,7 @@ export async function requestPlace(
     seated: seatedEmail,
     waitlisted: waitlistedEmail,
     pending: pendingEmail,
-  }[result.outcome](data);
+  }[result.outcome](data, await wordingFor(deps));
   deps.later(
     deliver(
       deps,
@@ -576,7 +582,7 @@ export async function notifyPromoted(deps: Deps, g: Details, rsvpId: number) {
       "promoted",
       {
         to: promoted.email,
-        ...promotedEmail({ ...data, addressFollows }),
+        ...promotedEmail({ ...data, addressFollows }, await wordingFor(deps)),
         ...(g.pairEmails[0] && { replyTo: g.pairEmails[0] }),
       },
       promoted.rsvpId,

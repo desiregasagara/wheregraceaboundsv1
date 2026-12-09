@@ -7,6 +7,7 @@ import { emailSettings } from "./jobs";
 import { linkSecret } from "./links";
 import type { Deps } from "./places";
 import { verifyTurnstile } from "./turnstile";
+import { loadEmailWording } from "../email-content";
 
 /** The settings places.ts needs, for this request. */
 export function placeDeps(locals: App.Locals): Deps {
@@ -19,6 +20,7 @@ export function placeDeps(locals: App.Locals): Deps {
     concernEmail: parseEmailList(env.HQ_EMAILS)[0] ?? "",
     send: (email, key) => sendEmail(email, settings, key),
     later: (work) => locals.cfContext.waitUntil(work),
+    loadWording: loadEmailWording,
   };
 }
 

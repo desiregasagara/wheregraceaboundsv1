@@ -41,7 +41,15 @@ const when = (utc: string) =>
 ---
 
 <Admin title="Emails">
-  <h1 class="mt-8 text-3xl">Emails</h1>
+  <div class="mt-8 flex items-baseline justify-between gap-4">
+    <h1 class="text-3xl">Emails</h1>
+    <a
+      href="/admin/emails/wording"
+      class="text-sm underline underline-offset-2"
+    >
+      Email wording
+    </a>
+  </div>
   <p class="mt-1 text-sm text-muted-foreground">
     Everything the site has sent. What each said is kept for 30 days (the
     address emails for 6 months); after that, who it went to and when.

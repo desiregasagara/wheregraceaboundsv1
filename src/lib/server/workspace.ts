@@ -27,6 +27,7 @@ import {
   placeHolder,
   sendAddressesSoon,
   withinAddressWindow,
+  wordingFor,
   type Deps,
 } from "./places";
 import { approvePending, cancelForCircle, fillFromWaitlist } from "./seats";
@@ -270,7 +271,10 @@ export async function approve(
       deliver(
         deps,
         "waitlisted",
-        { to: place.email, ...waitlistedEmail(data) },
+        {
+          to: place.email,
+          ...waitlistedEmail(data, await wordingFor(deps)),
+        },
         rsvpId,
       ),
     );
@@ -305,14 +309,17 @@ export async function decline(
         "declined",
         {
           to: place.email,
-          ...declinedEmail({
-            name: place.name,
-            startsAt: g.startsAt,
-            timeZone: g.timeZone,
-            circleName: g.circleName,
-            siteUrl: deps.siteUrl,
-            concernEmail: deps.concernEmail,
-          }),
+          ...declinedEmail(
+            {
+              name: place.name,
+              startsAt: g.startsAt,
+              timeZone: g.timeZone,
+              circleName: g.circleName,
+              siteUrl: deps.siteUrl,
+              concernEmail: deps.concernEmail,
+            },
+            await wordingFor(deps),
+          ),
         },
         rsvpId,
       ),
@@ -515,7 +522,10 @@ export async function changeGathering(
           "moved",
           {
             to: place.email,
-            ...movedEmail({ ...data, oldStartsAt: before.startsAt }),
+            ...movedEmail(
+              { ...data, oldStartsAt: before.startsAt },
+              await wordingFor(deps),
+            ),
           },
           id,
         ),
@@ -578,14 +588,17 @@ export async function skipGathering(
         "skipped",
         {
           to: place.email,
-          ...skippedEmail({
-            name: place.name,
-            startsAt: g.startsAt,
-            timeZone: g.timeZone,
-            circleName: g.circleName,
-            siteUrl: deps.siteUrl,
-            concernEmail: deps.concernEmail,
-          }),
+          ...skippedEmail(
+            {
+              name: place.name,
+              startsAt: g.startsAt,
+              timeZone: g.timeZone,
+              circleName: g.circleName,
+              siteUrl: deps.siteUrl,
+              concernEmail: deps.concernEmail,
+            },
+            await wordingFor(deps),
+          ),
         },
         id,
       ),

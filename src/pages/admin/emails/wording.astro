@@ -1,0 +1,79 @@
+---
+// The emails guests get, as they look now with HQ's wording, using made-up
+// details. The words are changed in Sanity (Studio → Email wording); they
+// reach emails once the site rebuilds, a few minutes after publishing.
+import Admin from "../../../components/Admin.astro";
+import { loadEmailWording } from "../../../lib/email-content";
+import { emailPreviews } from "../../../lib/server/email-previews";
+
+export const prerender = false;
+
+if (!Astro.locals.viewer?.isHq) {
+  return new Response("This page is for HQ only.", { status: 403 });
+}
+const previews = emailPreviews(await loadEmailWording());
+const STUDIO = "https://wheregraceabounds.sanity.studio/structure/emailWording";
+---
+
+<Admin title="Email wording">
+  <p class="mt-8 text-sm">
+    <a href="/admin/emails" class="underline underline-offset-2">
+      ← Emails
+    </a>
+  </p>
+  <h1 class="mt-4 text-3xl">Email wording</h1>
+  <p class="mt-1 text-sm text-muted-foreground">
+    The emails guests get, with made-up details. Change the subject, heading or
+    message of any of them in the Studio; the address, links and buttons are
+    added by the site. Changes reach emails a few minutes after you publish.
+  </p>
+  <p class="mt-4">
+    <a
+      href={STUDIO}
+      class="btn-primary btn-small"
+      target="_blank"
+      rel="noopener"
+    >
+      Edit in the Studio
+    </a>
+  </p>
+
+  <nav class="mt-8 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Emails">
+    {previews.map((p) => (
+      <a href={`#${p.key}`} class="underline underline-offset-2">
+        {p.title}
+      </a>
+    ))}
+  </nav>
+
+  {previews.map((p) => (
+    <section id={p.key} class="mt-10 scroll-mt-4 border-t pt-5">
+      <h2 class="eyebrow text-muted-foreground">{p.title}</h2>
+      <p class="mt-1 text-sm">
+        <span class="text-muted-foreground">Subject:</span> {p.email.subject}
+      </p>
+      <iframe
+        title={`Preview: ${p.title}`}
+        srcdoc={p.email.html}
+        sandbox="allow-same-origin"
+        class="mt-3 h-[36rem] w-full"
+        data-email
+      ></iframe>
+    </section>
+  ))}
+</Admin>
+
+<script>
+  // Fit each frame to its email. Frames allow same-origin (to read their
+  // height) but never scripts.
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>(
+    "[data-email]",
+  )) {
+    const fit = () => {
+      const height = frame.contentDocument?.documentElement.scrollHeight;
+      if (height) frame.style.height = `${height}px`;
+    };
+    frame.addEventListener("load", fit);
+    fit();
+  }
+</script>

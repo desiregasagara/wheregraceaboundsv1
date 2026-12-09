@@ -12,6 +12,7 @@ import type { Email } from "./email";
 import { addressEmail } from "./guest-emails";
 import { cancelToken, friendToken } from "./links";
 import { logEmail, logStatement } from "./email-log";
+import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 
 export const ADDRESS_HOURS_BEFORE = 48;
 /** At most this many emails per run; the rest go the next hour. */
@@ -32,6 +33,8 @@ export type AddressContext = {
   now: Date;
   /** Pause between emails, to stay within the email service's rate limit. */
   pause?: () => Promise<void>;
+  /** HQ's email wording from Sanity; without it, the standard wording. */
+  loadWording?: () => Promise<EmailWording>;
 };
 
 type Due = {
@@ -53,6 +56,7 @@ type Due = {
 
 export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
   const { db, now } = ctx;
+  const wording = (await ctx.loadWording?.()) ?? EMAIL_WORDING;
   const until = new Date(now.getTime() + ADDRESS_HOURS_BEFORE * 3_600_000);
   const { results } = await db
     .prepare(
@@ -101,13 +105,16 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
       guest.personId,
       guest.gatheringId,
     );
-    const { subject, text, html } = addressEmail({
-      ...guest,
-      address: guest.address,
-      cancelUrl: `${ctx.siteUrl}/cancel?t=${cancel}`,
-      friendUrl: `${ctx.siteUrl}/g/${guest.gatheringId}?from=${friend}`,
-      concernEmail: ctx.concernEmail,
-    });
+    const { subject, text, html } = addressEmail(
+      {
+        ...guest,
+        address: guest.address,
+        cancelUrl: `${ctx.siteUrl}/cancel?t=${cancel}`,
+        friendUrl: `${ctx.siteUrl}/g/${guest.gatheringId}?from=${friend}`,
+        concernEmail: ctx.concernEmail,
+      },
+      wording,
+    );
     const replyTo = guest.pairEmails?.split(",")[0];
     const email = {
       to: guest.email,

@@ -37,6 +37,14 @@ export default defineConfig({
                   .documentId("rsvpWording"),
               ),
             S.listItem()
+              .title("Email wording")
+              .id("emailWording")
+              .child(
+                S.document()
+                  .schemaType("emailWording")
+                  .documentId("emailWording"),
+              ),
+            S.listItem()
               .title("Site settings")
               .id("siteSettings")
               .child(
