@@ -58,8 +58,8 @@ const list = (circles!.results as Circle[]).map((c) => ({
 <Admin title="Pairs and hosts">
   <h1 class="mt-8 text-4xl">Pairs and hosts</h1>
   <p class="mt-2 text-sm text-muted-foreground">
-    Who runs each Circle, and where it meets. Pairs add hosts on their
-    Locations page; addresses stay there and aren't shown here.
+    Who runs each Circle, and where it meets. Pairs add hosts on their Locations
+    page; addresses stay there and aren't shown here.
   </p>
 
   {list.map((c) => (
@@ -85,7 +85,10 @@ const list = (circles!.results as Circle[]).map((c) => ({
                 {m.role === "apprentice" && " · apprentice"}
                 {!m.acceptedAt && " · hasn't signed in yet"}
               </span>
-              <a href={`mailto:${m.email}`} class="underline underline-offset-2">
+              <a
+                href={`mailto:${m.email}`}
+                class="underline underline-offset-2"
+              >
                 {m.email}
               </a>
             </li>
@@ -107,7 +110,10 @@ const list = (circles!.results as Circle[]).map((c) => ({
                 {!h.hasAddress && " · no address yet"}
               </span>
               {h.hostEmail ? (
-                <a href={`mailto:${h.hostEmail}`} class="underline underline-offset-2">
+                <a
+                  href={`mailto:${h.hostEmail}`}
+                  class="underline underline-offset-2"
+                >
                   {h.hostEmail}
                 </a>
               ) : (
