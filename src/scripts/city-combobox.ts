@@ -44,6 +44,9 @@ export function initCityCombobox(
   let shown: Suggestion[] = [];
   let active = -1;
 
+  let loading: Promise<void> | null = null;
+  // Loaded once, on whichever comes first: focus, a tap, or typing.
+  const ensureLoaded = () => (loading ??= load());
   const load = async () => {
     const [{ UK_PLACES }, cities] = await Promise.all([
       import("../data/uk-places"),
@@ -107,12 +110,18 @@ export function initCityCombobox(
     else input.removeAttribute("aria-activedescendant");
   };
 
-  input.addEventListener("focus", () => void load(), { once: true });
-  input.addEventListener("focus", render);
+  input.addEventListener("focus", () => {
+    void ensureLoaded();
+    render();
+  });
+  input.addEventListener("pointerdown", () => void ensureLoaded());
   input.addEventListener("input", () => {
+    void ensureLoaded();
     active = -1;
     render();
   });
+  // Already in the box when the page's script starts (e.g. a quick tap).
+  if (document.activeElement === input) void ensureLoaded();
   input.addEventListener("blur", close);
   input.addEventListener("keydown", (event) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
