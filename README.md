@@ -328,14 +328,19 @@ each evening feels fresh, and locations change from one gathering to the next.
   they've never been to first), then the earliest. If all are full, they join the
   earliest one's waitlist. Someone already booked in the city is told so (on
   the same night, if they chose one).
-- **Booking ahead.** Once a city is typed, the homepage form offers "Which
-  evening?" between the next two nights (the first with a chair is chosen)
-  (`nightsOfCity`, from `/api/evenings`); the shuffle then picks among that night's
-  Circles. Share links offer the Circle's next two dates (`datesOfCircle`). Never more
-  than two: choosing between more is harder.
-  Evenings are marked "Filling up" or "Full: join the waitlist", never with
-  numbers. Confirmation emails link `/calendar/<gathering>.ics`, an "add to
-  calendar" file with the date, time and area, never the address.
+- **The homepage form** (`SignupForm.astro`, `src/scripts/forms.ts`): one
+  column in the order people fill it in: city (with suggestions that narrow as
+  they type, cities with a Circle first, from `/api/cities` and
+  `src/data/uk-places.ts`), which evening, name and email, the update tick box,
+  and the button last. The evening space keeps its size, so nothing moves
+  under the pointer, and it updates as the city is typed: two evenings to
+  choose between (`nightsOfCity`, from `/api/evenings`; the shuffle then picks
+  the Circle), which one it is, or that there's none yet. The button waits for
+  the robot check instead of asking for a second press. Share links offer the
+  Circle's next two dates (`datesOfCircle`). Evenings are marked "Filling up"
+  or "Full: join the waitlist", never with numbers. Confirmation emails link
+  `/calendar/<gathering>.ics`, an "add to calendar" file with the date, time
+  and area, never the address.
 - **Areas.** Each Circle can have a public area (e.g. "Romsey", never the
   location), set by its Pair. Messages say "See you on Friday 12 February in
   Romsey". The homepage doesn't ask for one: guests are shuffled across the
