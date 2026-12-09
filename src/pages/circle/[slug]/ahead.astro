@@ -14,8 +14,9 @@ import {
   type PlannedDate,
 } from "../../../lib/server/planning";
 import { formText } from "../../../lib/server/requests";
-import { listLocations } from "../../../lib/server/workspace";
+import { listLocations } from "../../../lib/server/locations";
 import { workspaceMessage } from "../../../lib/workspace-messages";
+import { dayOf, timeOf } from "../../../lib/time";
 
 export const prerender = false;
 
@@ -72,8 +73,6 @@ const now = new Date();
 const plan = await planAhead(env.DB, circle, now);
 const locations = await listLocations(env.DB, circle, now);
 const defaultLocation = locations.find((l) => l.isDefault);
-const dayOf = (d: PlannedDate) => d.when.split(", ")[0];
-const timeOf = (d: PlannedDate) => d.when.split(", ")[1];
 // Months, for headings: "March 2027".
 const monthOf = (d: PlannedDate) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -139,7 +138,7 @@ const rhythm =
                     href={`${base}/${d.id}`}
                     class="font-medium underline-offset-2 hover:underline"
                   >
-                    {dayOf(d)}
+                    {dayOf(d.when)}
                   </a>
                 ) : (
                   <span
@@ -148,11 +147,11 @@ const rhythm =
                       d.state === "skipped" && "line-through",
                     ]}
                   >
-                    {dayOf(d)}
+                    {dayOf(d.when)}
                   </span>
                 )}
                 <span class="shrink-0 text-sm text-muted-foreground">
-                  {timeOf(d)}
+                  {timeOf(d.when)}
                 </span>
               </div>
               <p class="text-sm text-muted-foreground">

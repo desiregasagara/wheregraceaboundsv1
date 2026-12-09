@@ -13,16 +13,18 @@ import {
   changeGathering,
   decline,
   gatheringOfCircle,
-  listLocations,
   markAttended,
-  messageGuests,
-  messageRecipients,
-  MESSAGES_PER_DAY,
   removeGuest,
   roster,
   skipGathering,
 } from "../../../lib/server/workspace";
-import { dbTime, localDate, localTime } from "../../../lib/time";
+import { listLocations } from "../../../lib/server/locations";
+import {
+  messageGuests,
+  messageRecipients,
+  MESSAGES_PER_DAY,
+} from "../../../lib/server/guest-messages";
+import { dayOf, dbTime, localDate, localTime } from "../../../lib/time";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 
 export const prerender = false;
@@ -529,7 +531,7 @@ const badgeClass: Record<string, string> = {
             placeholder={
               started
                 ? "Thank you for coming"
-                : `A note before ${g.when.split(",")[0]}`
+                : `A note before ${dayOf(g.when)}`
             }
           />
         </label>

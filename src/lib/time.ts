@@ -48,7 +48,22 @@ export function localDate(at: Date, timeZone: string): string {
 
 /** A UTC database time's local date, e.g. "Friday 11 December". */
 export function describeLocalDate(utc: string, timeZone: string): string {
-  return describeLocal(utc, timeZone).split(",")[0]!;
+  return dayOf(describeLocal(utc, timeZone));
+}
+
+/** The day of a describeLocal text: "Friday 11 December, 7pm" → "Friday 11 December". */
+export const dayOf = (when: string) => when.split(", ")[0]!;
+
+/** The time of a describeLocal text: "Friday 11 December, 7pm" → "7pm". */
+export const timeOf = (when: string) => when.split(", ")[1] ?? "";
+
+/** A calendar date (YYYY-MM-DD) as "1 January", without the weekday. */
+export function dayAndMonth(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T12:00:00Z`));
 }
 
 /**

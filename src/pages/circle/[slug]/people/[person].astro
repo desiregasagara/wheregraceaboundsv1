@@ -6,12 +6,10 @@ import { env } from "cloudflare:workers";
 import Workspace from "../../../../components/Workspace.astro";
 import { circleForViewer } from "../../../../lib/server/circle-access";
 import { formText } from "../../../../lib/server/requests";
-import {
-  addPastSession,
-  markAttended,
-  personHistory,
-} from "../../../../lib/server/workspace";
+import { markAttended } from "../../../../lib/server/workspace";
+import { addPastSession, personHistory } from "../../../../lib/server/people";
 import { workspaceMessage } from "../../../../lib/workspace-messages";
+import { dayOf } from "../../../../lib/time";
 
 export const prerender = false;
 
@@ -87,7 +85,7 @@ const { person, sessions, addable } = history;
         {sessions.map((s) => (
           <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 text-sm">
             <span>
-              <strong>{s.when.split(",")[0]}</strong>
+              <strong>{dayOf(s.when)}</strong>
               <span class="text-muted-foreground">
                 {" "}
                 · {s.ours ? circle.name : s.area || s.circleName}
@@ -130,7 +128,7 @@ const { person, sessions, addable } = history;
         <input type="hidden" name="action" value="add" />
         <select name="gathering" class="field" aria-label="Gathering">
           {addable.map((s) => (
-            <option value={s.gatheringId}>{s.when.split(",")[0]}</option>
+            <option value={s.gatheringId}>{dayOf(s.when)}</option>
           ))}
         </select>
         <button class="btn-primary">Add</button>

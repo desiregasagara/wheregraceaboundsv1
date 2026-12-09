@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import Workspace from "../../../components/Workspace.astro";
 import { circleForViewer } from "../../../lib/server/circle-access";
 import { recentGatherings } from "../../../lib/server/workspace";
+import { dayOf } from "../../../lib/time";
 
 export const prerender = false;
 
@@ -32,7 +33,7 @@ const past = await recentGatherings(env.DB, circle, new Date(), 500);
             class="flex items-center justify-between rounded-lg border bg-card p-4 hover:border-primary"
           >
             <span>
-              <strong>{g.when.split(",")[0]}</strong>
+              <strong>{dayOf(g.when)}</strong>
               <span class="block text-sm text-muted-foreground">
                 {g.seated} came
                 {g.locationId !== null && ` · ${g.locationLabel}`}

@@ -13,18 +13,20 @@ import {
   addGathering,
   cityNights,
   datesWithoutLocation,
-  listLocations,
   moveToLocation,
   recentGatherings,
   upcomingGatherings,
   type GatheringRow,
 } from "../../../lib/server/workspace";
+import { listLocations } from "../../../lib/server/locations";
 import { cityKey } from "../../../lib/city";
 import {
+  dayOf,
   dbTime,
   describeLocalDate,
   localDate,
   localToUtc,
+  timeOf,
 } from "../../../lib/time";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 import { keepsFilling, readyToLead } from "../../../lib/server/growth";
@@ -118,8 +120,6 @@ const howSoon = (g: GatheringRow) => {
   if (days < 14) return `In ${days} days`;
   return `In ${Math.round(days / 7)} weeks`;
 };
-const dayOf = (g: GatheringRow) => g.when.split(", ")[0];
-const timeOf = (g: GatheringRow) => g.when.split(", ")[1];
 const nightLabel = (night: string) =>
   describeLocalDate(
     localToUtc(night, "12:00", circle.timezone),
@@ -138,7 +138,7 @@ const tiles = [
     href: "past",
     title: "Past gatherings",
     note: lastGathering
-      ? `Last: ${dayOf(lastGathering)}, ${lastGathering.seated} came`
+      ? `Last: ${dayOf(lastGathering.when)}, ${lastGathering.seated} came`
       : "None yet",
   },
   {
@@ -179,7 +179,7 @@ const tiles = [
       href={`${base}/${toRecord.id}`}
       class="mt-6 block rounded-lg border-2 border-primary bg-card p-4"
     >
-      <strong>Who came on {dayOf(toRecord)}?</strong>
+      <strong>Who came on {dayOf(toRecord.when)}?</strong>
       <span class="block text-sm text-muted-foreground">
         Everyone seated counts as having come unless you untick them.
       </span>
@@ -197,10 +197,10 @@ const tiles = [
         ]}
       >
         <h2 id="next-heading" class="text-3xl">
-          <a href={`${base}/${next.id}`}>{dayOf(next)}</a>
+          <a href={`${base}/${next.id}`}>{dayOf(next.when)}</a>
         </h2>
         <p class="mt-1 text-sm text-muted-foreground">
-          {timeOf(next)} · {howSoon(next)}
+          {timeOf(next.when)} · {howSoon(next)}
         </p>
 
         <div class="mt-5">
@@ -319,9 +319,9 @@ const tiles = [
               href={`${base}/${g.id}`}
               class="flex items-baseline justify-between gap-3"
             >
-              <span class="font-medium">{dayOf(g)}</span>
+              <span class="font-medium">{dayOf(g.when)}</span>
               <span class="shrink-0 text-sm text-muted-foreground">
-                {timeOf(g)}
+                {timeOf(g.when)}
               </span>
             </a>
             <p class="text-sm text-muted-foreground">
@@ -361,9 +361,9 @@ const tiles = [
               href={`${base}/ahead`}
               class="flex items-baseline justify-between gap-3"
             >
-              <span class="font-medium">{d.when.split(", ")[0]}</span>
+              <span class="font-medium">{dayOf(d.when)}</span>
               <span class="shrink-0 text-sm text-muted-foreground">
-                {d.when.split(", ")[1]}
+                {timeOf(d.when)}
               </span>
             </a>
             <p class="text-sm text-muted-foreground">

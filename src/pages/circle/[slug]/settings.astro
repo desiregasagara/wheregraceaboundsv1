@@ -7,7 +7,8 @@ import Workspace from "../../../components/Workspace.astro";
 import { MONTHS, WEEKDAYS, WEEKS } from "../../../lib/schedule";
 import { circleForViewer } from "../../../lib/server/circle-access";
 import { formText } from "../../../lib/server/requests";
-import { listLocations, saveSettings } from "../../../lib/server/workspace";
+import { saveSettings } from "../../../lib/server/workspace";
+import { listLocations } from "../../../lib/server/locations";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 
 export const prerender = false;

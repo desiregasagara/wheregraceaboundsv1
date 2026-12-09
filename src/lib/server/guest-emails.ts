@@ -3,7 +3,7 @@
 // the monogram, the green button) by email-layout.ts, with a plain-text
 // version from the same words.
 
-import { describeLocal } from "../time";
+import { dayOf, describeLocal } from "../time";
 import { render, type Block } from "./email-layout";
 
 export type AddressEmailData = {
@@ -47,7 +47,7 @@ const signOff = (concernEmail: string, closing = "With love,"): Block[] => [
   { small: `Something worrying you? Email ${concernEmail}.` },
 ];
 
-const day = (when: string) => when.split(",")[0]!;
+const day = dayOf;
 
 /** Sent when someone is given a seat. */
 export function seatedEmail(d: PlaceEmailData) {

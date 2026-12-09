@@ -6,15 +6,16 @@
 
 import { MONTHS, rhythmDates, type Schedule } from "../schedule";
 import {
+  dayAndMonth,
   dbTime,
   describeLocal,
-  describeLocalDate,
   localDate,
   localTime,
   localToUtc,
 } from "../time";
+import { audit, problem, type Problem } from "./audit";
 import { OPEN_DAYS_AHEAD } from "./gathering-jobs";
-import { addGathering, type Circle, type Problem } from "./workspace";
+import { addGathering, type Circle } from "./workspace";
 
 /** How far ahead the plan looks. */
 export const PLAN_MONTHS = 6;
@@ -156,13 +157,7 @@ export async function planAhead(
         opens:
           opensOn <= today
             ? "within the hour"
-            : `around ${describeLocalDate(
-                localToUtc(opensOn, "12:00", circle.timezone),
-                circle.timezone,
-              )
-                .split(" ")
-                .slice(1)
-                .join(" ")}`,
+            : `around ${dayAndMonth(opensOn)}`,
         capacity: defaults?.capacity ?? circle.capacity,
         seated: 0,
         locationLabel: defaults?.label ?? null,
@@ -200,28 +195,28 @@ export async function skipAhead(
   actor: string,
 ): Promise<{ ok: true } | Problem> {
   const planned = await isPlanned(db, circle, date, now);
-  if (!planned)
-    return { ok: false, problem: "That date isn't one still to open." };
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, status, origin, created_by)
+  if (!planned) return problem("That date isn't one still to open.");
+  await db
+    .prepare(
+      `INSERT INTO gatherings (id, circle_id, starts_at, capacity, status, origin, created_by)
            VALUES (?, ?, ?, ?, 'cancelled', 'rhythm', ?)
            ON CONFLICT DO NOTHING`,
-      )
-      .bind(
-        `${circle.slug}-${date}`,
-        circle.id,
-        planned.startsAt,
-        planned.capacity,
-        actor,
-      ),
-    db
-      .prepare(
-        "INSERT INTO audit_log (actor_email, action, circle_id, subject) VALUES (?, 'gathering.skipped_ahead', ?, ?)",
-      )
-      .bind(actor, circle.id, `${circle.slug}-${date}`),
-  ]);
+    )
+    .bind(
+      `${circle.slug}-${date}`,
+      circle.id,
+      planned.startsAt,
+      planned.capacity,
+      actor,
+    )
+    .run();
+  await audit(
+    db,
+    actor,
+    "gathering.skipped_ahead",
+    circle.id,
+    `${circle.slug}-${date}`,
+  );
   return { ok: true };
 }
 
@@ -245,23 +240,18 @@ export async function unskip(
     .bind(gatheringId, circle.id)
     .first<{ startsAt: string; origin: string; places: number }>();
   if (!g || g.startsAt <= dbTime(now))
-    return { ok: false, problem: "That date can't be brought back." };
+    return problem("That date can't be brought back.");
   const date = localDate(new Date(g.startsAt), circle.timezone);
   const window = localDate(
     new Date(now.getTime() + OPEN_DAYS_AHEAD * 86_400_000),
     circle.timezone,
   );
   if (g.origin === "rhythm" && g.places === 0 && date > window) {
-    await db.batch([
-      db
-        .prepare("DELETE FROM gatherings WHERE id = ? AND status = 'cancelled'")
-        .bind(gatheringId),
-      db
-        .prepare(
-          "INSERT INTO audit_log (actor_email, action, circle_id, subject) VALUES (?, 'gathering.unskipped', ?, ?)",
-        )
-        .bind(actor, circle.id, gatheringId),
-    ]);
+    await db
+      .prepare("DELETE FROM gatherings WHERE id = ? AND status = 'cancelled'")
+      .bind(gatheringId)
+      .run();
+    await audit(db, actor, "gathering.unskipped", circle.id, gatheringId);
     return { ok: true };
   }
   const reopened = await addGathering(
@@ -288,7 +278,7 @@ export async function openEarly(
   actor: string,
 ): Promise<{ ok: true; id: string } | Problem> {
   if (!(await isPlanned(db, circle, date, now)))
-    return { ok: false, problem: "That date isn't one still to open." };
+    return problem("That date isn't one still to open.");
   return addGathering(
     db,
     circle,

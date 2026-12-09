@@ -6,16 +6,8 @@ import { requestPlace, type Deps } from "../lib/server/places";
 import {
   addGathering,
   moveToLocation,
-  addPastSession,
   addWalkIn,
-  circlePeople,
-  listLocations,
-  personHistory,
-  removeLocation,
-  saveLocation,
-  type LocationInput,
   type NewGathering,
-  type GuestMessage,
   cityNights,
   datesWithoutLocation,
   upcomingGatherings,
@@ -24,7 +16,6 @@ import {
   circleBySlug,
   decline,
   markAttended,
-  messageGuests,
   removeGuest,
   roster,
   saveSettings,
@@ -32,6 +23,18 @@ import {
   type Circle,
   type SettingsInput,
 } from "../lib/server/workspace";
+import {
+  addPastSession,
+  circlePeople,
+  personHistory,
+} from "../lib/server/people";
+import {
+  listLocations,
+  removeLocation,
+  saveLocation,
+  type LocationInput,
+} from "../lib/server/locations";
+import { type GuestMessage, messageGuests } from "../lib/server/guest-messages";
 import { testDatabase } from "./helpers/d1";
 
 let db: D1Database;

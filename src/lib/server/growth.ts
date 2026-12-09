@@ -6,11 +6,12 @@
 // (not apprentices) and HQ can commission or make apprentices.
 
 import { cityKey } from "../city";
-import { describeLocal } from "../time";
+import { describeLocalDate } from "../time";
 import { looksLikeEmail, normalizeEmail } from "./auth";
 import { render, type Block } from "./email-layout";
 import { deliver, type Deps } from "./places";
-import { circlePeople, type Circle } from "./workspace";
+import { type Circle } from "./workspace";
+import { circlePeople } from "./people";
 
 /** Gatherings a Circle must have held before its Pair can commission another. */
 export const COMMISSION_AFTER_GATHERINGS = 3;
@@ -415,9 +416,7 @@ export async function childrenOf(
     >();
   return results.map(({ timezone, lastStartsAt, ...child }) => ({
     ...child,
-    lastWhen: lastStartsAt
-      ? describeLocal(lastStartsAt, timezone).split(",")[0]!
-      : null,
+    lastWhen: lastStartsAt ? describeLocalDate(lastStartsAt, timezone) : null,
   }));
 }
 
