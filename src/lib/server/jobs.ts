@@ -24,6 +24,7 @@ import {
 import { linkSecret } from "./links";
 import { sendPairDigests } from "./pair-digest";
 import { forgetOldContent, logEmail } from "./email-log";
+import { textToHtml } from "./email-layout";
 
 const ALERT_EVERY_HOURS = 6;
 const HOURLY_STALE_AFTER_HOURS = 3;
@@ -42,7 +43,12 @@ export function emailSettings(env: Env): EmailSettings {
 async function emailHq(env: Env, subject: string, text: string) {
   const settings = emailSettings(env);
   for (const to of parseEmailList(env.HQ_EMAILS)) {
-    const email = { to, subject: `[Where Grace Abounds] ${subject}`, text };
+    const email = {
+      to,
+      subject: `[Where Grace Abounds] ${subject}`,
+      text,
+      html: textToHtml(subject, text),
+    };
     const providerId = await sendEmail(email, settings);
     await logEmail(
       env.DB,

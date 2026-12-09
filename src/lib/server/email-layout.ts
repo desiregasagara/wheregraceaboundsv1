@@ -124,6 +124,23 @@ Where Grace Abounds · <a href="https://www.wheregraceabounds.com" style="color:
 </html>`;
 }
 
+/**
+ * Plain text in the site's look: each blank-line-separated part a paragraph.
+ * For emails written as plain text (HQ alerts), and for showing any logged
+ * email that only has its plain text.
+ */
+export function textToHtml(subject: string, text: string): string {
+  return toHtml({
+    subject,
+    heading: subject,
+    blocks: text
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => ({ p })),
+  });
+}
+
 /** An email ready to send: its subject, plain text and HTML. */
 export function render(content: EmailContent): RenderedEmail {
   return {
