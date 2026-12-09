@@ -4,6 +4,7 @@ export const EMAIL_KINDS: Record<string, string> = {
   waitlisted: "On the waitlist",
   pending: "Waiting for the Pair's yes",
   promoted: "A chair opened up",
+  still_coming: "Still coming? A week before",
   address: "The address, two days before",
   moved: "Date moved",
   skipped: "Date skipped",

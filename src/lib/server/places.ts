@@ -37,6 +37,8 @@ import {
   seat,
   upsertPerson,
   type Source,
+  KEPT_UNTIL_HOURS,
+  fillFromWaitlist,
 } from "./seats";
 import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 
@@ -113,6 +115,8 @@ export type PlaceOutcome =
   | { outcome: "closed" }
   /** The Pair tried to seat someone in a full room: they're asked first. */
   | { outcome: "full"; seated: number; capacity: number }
+  /** They already hold MAX_FUTURE_PLACES dates, e.g. "Friday 8 January". */
+  | { outcome: "limit"; dates: string[] }
   | { outcome: "invalid"; problem: "name" | "email" | "city" | "link" };
 
 export type Details = GatheringSummary & {
@@ -174,6 +178,9 @@ const summary = ({
 
 /** Where the homepage's guests are, unless the form says otherwise. */
 export const DEFAULT_COUNTRY = "GB";
+
+/** How many upcoming dates someone booking themselves can hold at once. */
+export const MAX_FUTURE_PLACES = 2;
 
 /** Sends an email and records it; a failure is logged, never thrown. */
 export async function deliver(
@@ -423,6 +430,28 @@ export async function requestPlace(
     return { outcome: "interest", city: place };
   }
 
+  // Booking themselves, someone can hold a few dates at a time, so chairs
+  // stay free for others. Hosts seating someone aren't limited.
+  if (via.kind !== "pair") {
+    const { results: held } = await db
+      .prepare(
+        `SELECT g.starts_at AS startsAt, c.timezone FROM rsvps r
+           JOIN gatherings g ON g.id = r.gathering_id
+           JOIN circles c ON c.id = g.circle_id
+          WHERE r.person_id = ? AND r.status IN ('confirmed', 'waitlist', 'pending')
+            AND g.status = 'open' AND g.starts_at > ? AND g.id != ?
+          ORDER BY g.starts_at`,
+      )
+      .bind(personId, dbTime(now), gatheringId)
+      .all<{ startsAt: string; timezone: string }>();
+    if (held.length >= MAX_FUTURE_PLACES) {
+      return {
+        outcome: "limit",
+        dates: held.map((h) => describeLocalDate(h.startsAt, h.timezone)),
+      };
+    }
+  }
+
   const result = await seat(
     db,
     {
@@ -572,6 +601,31 @@ export async function placeHolder(db: D1Database, rsvpId: number) {
  * Tells someone a chair is now theirs (off the waitlist, or approved by the
  * Pair), and sends the location at once if it's within 48 hours.
  */
+/**
+ * Two days before a gathering, its kept chairs open to the website (see
+ * keptChairs): anyone waiting who can now have one is seated and told.
+ * Run by the hourly job. Returns how many were seated.
+ */
+export async function seatFromOpenedChairs(deps: Deps): Promise<number> {
+  const { results } = await deps.db
+    .prepare(
+      `SELECT DISTINCT g.id FROM gatherings g JOIN rsvps r ON r.gathering_id = g.id
+        WHERE g.status = 'open' AND r.status = 'waitlist' AND g.starts_at > ?1
+          AND g.starts_at <= strftime('%Y-%m-%dT%H:%M:%SZ', ?1, '+${KEPT_UNTIL_HOURS} hours')`,
+    )
+    .bind(dbTime(deps.now))
+    .all<{ id: string }>();
+  let seated = 0;
+  for (const { id } of results) {
+    const g = (await gatheringDetails(deps.db, id))!;
+    for (const rsvpId of await fillFromWaitlist(deps.db, id, deps.now)) {
+      await notifyPromoted(deps, g, rsvpId);
+      seated++;
+    }
+  }
+  return seated;
+}
+
 export async function notifyPromoted(deps: Deps, g: Details, rsvpId: number) {
   const promoted = await placeHolder(deps.db, rsvpId);
   if (!promoted?.email) return;

@@ -26,6 +26,8 @@ import { sendPairDigests } from "./pair-digest";
 import { forgetOldContent, logEmail } from "./email-log";
 import { textToHtml } from "./email-layout";
 import { EMAIL_WORDING } from "../email-wording";
+import { seatFromOpenedChairs, type Deps } from "./places";
+import { sendStillComing } from "./still-coming";
 
 const ALERT_EVERY_HOURS = 6;
 const HOURLY_STALE_AFTER_HOURS = 3;
@@ -103,12 +105,51 @@ const loadWording = () =>
       return EMAIL_WORDING;
     });
 
+/**
+ * What hourly steps that seat people and email them need (as a page has),
+ * with a way to wait for their emails before the step counts as done.
+ */
+function jobDeps(env: Env, now: Date) {
+  const settings = emailSettings(env);
+  const pending: Promise<unknown>[] = [];
+  const deps: Deps = {
+    db: env.DB,
+    now,
+    linkSecret: linkSecret(env.LINK_SECRET, settings.dev),
+    siteUrl: env.SITE_URL.replace(/\/$/, ""),
+    concernEmail: parseEmailList(env.HQ_EMAILS)[0] ?? "",
+    send: (email, key) => sendEmail(email, settings, key),
+    later: (work) => {
+      pending.push(work);
+    },
+    loadWording,
+  };
+  const settle = async () => {
+    while (pending.length) await pending.shift();
+  };
+  return { deps, settle };
+}
+
+/** Resend allows a few emails a second. */
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 600));
+
 export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
   const db = env.DB;
   const settings = emailSettings(env);
   const jobs: Job[] = [
     { name: "open-rhythm-dates", run: () => openRhythmDates(db, now) },
     { name: "close-started", run: () => closeStarted(db, now) },
+    {
+      // Two days before, chairs kept for invites open to the website: anyone
+      // waiting gets one (before the address emails, so they get it too).
+      name: "seat-from-opened-chairs",
+      run: async () => {
+        const { deps, settle } = jobDeps(env, now);
+        const seated = await seatFromOpenedChairs(deps);
+        await settle();
+        return seated;
+      },
+    },
     {
       name: "address-emails",
       run: () =>
@@ -123,6 +164,15 @@ export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
           pause: () => new Promise((resolve) => setTimeout(resolve, 600)),
           loadWording,
         }),
+    },
+    {
+      name: "still-coming-emails",
+      run: async () => {
+        const { deps, settle } = jobDeps(env, now);
+        const sent = await sendStillComing(deps, pause);
+        await settle();
+        return sent;
+      },
     },
     {
       name: "pair-digests",

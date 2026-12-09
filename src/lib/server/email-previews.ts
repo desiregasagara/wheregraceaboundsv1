@@ -10,6 +10,7 @@ import {
   promotedEmail,
   seatedEmail,
   skippedEmail,
+  stillComingEmail,
   waitlistedEmail,
 } from "./guest-emails";
 import type { RenderedEmail } from "./email-layout";
@@ -35,6 +36,7 @@ export function emailPreviews(
     waitlisted: waitlistedEmail(place, w),
     pending: pendingEmail(place, w),
     promoted: promotedEmail({ ...place, addressFollows: false }, w),
+    stillComing: stillComingEmail(place, w),
     address: addressEmail(
       {
         ...place,

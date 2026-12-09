@@ -27,6 +27,7 @@ import {
 } from "../../../lib/server/guest-messages";
 import { dayOf, dbTime, localDate, localTime } from "../../../lib/time";
 import { workspaceMessage } from "../../../lib/workspace-messages";
+import { keptNow } from "../../../lib/server/seats";
 
 export const prerender = false;
 
@@ -190,7 +191,7 @@ const badgeClass: Record<string, string> = {
         seated={g.seated}
         seatedWebsite={g.seatedWebsite}
         capacity={g.capacity}
-        inviteChairs={circle.inviteChairs}
+        inviteChairs={keptNow(circle.inviteChairs, g.startsAt, new Date())}
         waitlist={g.waitlist}
       />
     </div>

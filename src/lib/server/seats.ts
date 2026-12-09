@@ -57,20 +57,39 @@ export async function upsertPerson(
 }
 
 /** A gathering someone from the homepage could go to. */
+/** How long before a gathering its kept chairs open to the website. */
+export const KEPT_UNTIL_HOURS = 48;
+
 /**
- * Whether gathering `g` (an SQL alias) has a chair for someone who came by
- * `source` (an SQL value). People the Pair invites (share and friend links,
- * Seat a guest) can take any chair; someone from the website ('public') only
- * those the Circle hasn't kept for invites (circles.invite_chairs). One SQL
- * condition, so each seat is still decided in a single statement.
+ * How many of gathering `g`'s chairs (an SQL alias) are kept for invites at
+ * `now` (an SQL time): the Circle's invite_chairs until two days before, then
+ * none, so chairs invites didn't fill go to people from the website.
  */
-export const hasChairFor = (g: string, source: string) => `(
+export const keptChairs = (g: string, now: string) => `(CASE
+  WHEN ${g}.starts_at > strftime('%Y-%m-%dT%H:%M:%SZ', ${now}, '+${KEPT_UNTIL_HOURS} hours')
+  THEN (SELECT cc.invite_chairs FROM circles cc WHERE cc.id = ${g}.circle_id)
+  ELSE 0 END)`;
+
+/** keptChairs, for showing on a page: a Circle's kept chairs for one date. */
+export const keptNow = (inviteChairs: number, startsAt: string, now: Date) =>
+  Date.parse(startsAt) - now.getTime() > KEPT_UNTIL_HOURS * 3_600_000
+    ? inviteChairs
+    : 0;
+
+/**
+ * Whether gathering `g` (an SQL alias) has a chair at `now` (an SQL time) for
+ * someone who came by `source` (an SQL value). People the Pair invites (share
+ * and friend links, Seat a guest) can take any chair; someone from the website
+ * ('public') only those not kept for invites (keptChairs). One SQL condition,
+ * so each seat is still decided in a single statement.
+ */
+export const hasChairFor = (g: string, source: string, now: string) => `(
   (SELECT COUNT(*) FROM rsvps rc WHERE rc.gathering_id = ${g}.id AND rc.status = 'confirmed')
     < ${g}.capacity
   AND (${source} != 'public'
     OR (SELECT COUNT(*) FROM rsvps rw WHERE rw.gathering_id = ${g}.id
           AND rw.status = 'confirmed' AND rw.source = 'public')
-       < MAX(0, ${g}.capacity - (SELECT cc.invite_chairs FROM circles cc WHERE cc.id = ${g}.circle_id))))`;
+       < MAX(0, ${g}.capacity - ${keptChairs(g, now)})))`;
 
 export type Candidate = {
   id: string;
@@ -136,7 +155,7 @@ export async function gatheringForPerson(
   const { results } = await db
     .prepare(
       `SELECT g.id, g.starts_at AS startsAt,
-              ${hasChairFor("g", "'public'")} AS hasRoom,
+              ${hasChairFor("g", "'public'", "?3")} AS hasRoom,
               (SELECT MAX(g2.starts_at) FROM rsvps r2 JOIN gatherings g2 ON g2.id = r2.gathering_id
                 WHERE r2.person_id = ?4 AND r2.attended = 1 AND g2.circle_id = g.circle_id) AS lastVisit
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
@@ -217,11 +236,11 @@ export async function nightsOfCity(
       `SELECT night, MIN(startsAt) AS startsAt, MIN(timezone) AS timezone,
               SUM(chairs) AS chairs, SUM(free) AS free
          FROM (SELECT substr(g.starts_at, 1, 10) AS night, g.starts_at AS startsAt,
-                      c.timezone, MAX(0, g.capacity - c.invite_chairs) AS chairs,
+                      c.timezone, MAX(0, g.capacity - ${keptChairs("g", "?3")}) AS chairs,
                       MAX(0, MIN(
                         g.capacity - (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id
                                         AND r.status = 'confirmed'),
-                        MAX(0, g.capacity - c.invite_chairs)
+                        MAX(0, g.capacity - ${keptChairs("g", "?3")})
                           - (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id
                                AND r.status = 'confirmed' AND r.source = 'public'))) AS free
                  FROM gatherings g JOIN circles c ON c.id = g.circle_id
@@ -332,7 +351,14 @@ export async function seat(
                 WHEN ?3 = 'public' AND c.approve_first_timers = 1
                      AND NOT EXISTS (SELECT 1 FROM rsvps p WHERE p.person_id = ?2 AND p.attended = 1)
                   THEN 'pending'
-                WHEN ?5 = 1 OR ${hasChairFor("g", "?3")} THEN 'confirmed'
+                WHEN ?5 = 1 OR (${hasChairFor("g", "?3", "?6")}
+                  -- Nobody jumps the queue: not while someone waiting could
+                  -- have this chair (e.g. once kept chairs open).
+                  AND NOT EXISTS (SELECT 1 FROM rsvps w
+                                   WHERE w.gathering_id = g.id AND w.status = 'waitlist'
+                                     AND w.person_id != ?2
+                                     AND ${hasChairFor("g", "w.source", "?6")}))
+                  THEN 'confirmed'
                 ELSE 'waitlist'
               END,
               ?4,
@@ -405,7 +431,7 @@ export async function promoteNext(
         WHERE id = (SELECT r.id FROM rsvps r JOIN gatherings g ON g.id = r.gathering_id
                      WHERE r.gathering_id = ?1 AND r.status = 'waitlist'
                        AND g.status = 'open' AND g.starts_at > ?2
-                       AND ${hasChairFor("g", "r.source")}
+                       AND ${hasChairFor("g", "r.source", "?2")}
                      ORDER BY r.created_at, r.id LIMIT 1)
         RETURNING id`,
     )
@@ -523,7 +549,7 @@ export async function approvePending(
       `UPDATE rsvps SET
          status = CASE
            WHEN EXISTS (SELECT 1 FROM gatherings g WHERE g.id = rsvps.gathering_id
-                          AND ${hasChairFor("g", "rsvps.source")})
+                          AND ${hasChairFor("g", "rsvps.source", "?3")})
              THEN 'confirmed' ELSE 'waitlist' END,
          updated_at = ?3
        WHERE id = ?1 AND status = 'pending'

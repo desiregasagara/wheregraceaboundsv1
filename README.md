@@ -345,8 +345,17 @@ each evening feels fresh, and locations change from one gathering to the next.
   each date's chairs are kept for people they invite (share links, friend
   links, Seat a guest); the website can fill the rest, and the next gathering
   shows both as bars. Lowering the number seats anyone waiting from the
-  website. The rule is `hasChairFor` in `seats.ts`, used wherever a seat is
-  given (migration `0006_invite_chairs.sql`).
+  website. Two days before a date, any kept chairs still free open to the
+  website, and the hourly job seats whoever was waiting from it. The rules are
+  `keptChairs` and `hasChairFor` in `seats.ts`, used wherever a seat is given;
+  nobody takes a chair while someone waiting could have it (migration
+  `0006_invite_chairs.sql`).
+- **Two dates at a time.** Someone booking themselves (homepage, share and
+  friend links) holds at most two upcoming dates (`MAX_FUTURE_PLACES`); hosts
+  seating someone aren't limited.
+- **Still coming?** A week before a gathering, anyone with a chair who booked
+  more than three weeks ahead gets one email with a single "I can't come any
+  more" button (`still-coming.ts`, migration `0009_still_coming.sql`).
 - **Friends stay together.** Share links (`/c/<slug>`) and friend links go to
   that Circle, never shuffled. A friend link for an evening that has passed
   offers the same Circle's next date, still crediting the friend.

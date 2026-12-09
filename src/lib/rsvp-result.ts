@@ -45,6 +45,15 @@ export function rsvpResult(
         heading: fill(wording.interestHeading, values()),
         text: fill(wording.interestText, values({ city: outcome.city })),
       };
+    case "limit":
+      return {
+        outcome: "limit",
+        heading: fill(wording.limitHeading, values()),
+        text: fill(
+          wording.limitText,
+          values({ dates: outcome.dates.join(" and ") }),
+        ),
+      };
     case "closed":
       return {
         outcome: "closed",

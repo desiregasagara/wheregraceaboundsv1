@@ -2,10 +2,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Email } from "../lib/server/email";
 import { friendToken } from "../lib/server/links";
+import { sendStillComing } from "../lib/server/still-coming";
 import {
   cancelPlace,
   placeForToken,
   requestPlace,
+  seatFromOpenedChairs,
   type Deps,
   type PlaceRequest,
 } from "../lib/server/places";
@@ -465,5 +467,127 @@ describe("cancelling", () => {
     expect(
       late.sent.find((e) => e.subject.startsWith("A chair"))!.text,
     ).toContain("The location follows in a separate email shortly.");
+  });
+});
+
+describe("kept chairs open two days before", () => {
+  beforeEach(async () => {
+    // December has 2 chairs; keep 1 for people the Pair invites.
+    await db.prepare("UPDATE circles SET invite_chairs = 1").run();
+  });
+
+  it("lets the website have them once it's two days away", async () => {
+    const { d } = deps(WEEK_BEFORE);
+    expect(await ask(d, "Ada")).toMatchObject({ outcome: "seated" });
+    expect(await ask(d, "Ben")).toMatchObject({ outcome: "waitlisted" });
+    const { d: soon } = deps(DAY_BEFORE);
+    expect(await ask(soon, "Cy")).toMatchObject({ outcome: "waitlisted" }); // Ben was first
+  });
+
+  it("seats and tells whoever was waiting from the website", async () => {
+    const { d, settle } = deps(WEEK_BEFORE);
+    await ask(d, "Ada");
+    await ask(d, "Ben"); // waits: the other chair is kept
+    await settle();
+    // Too early: nothing changes.
+    expect(await seatFromOpenedChairs(d)).toBe(0);
+    const { d: soon, sent, settle: settleSoon } = deps(DAY_BEFORE);
+    expect(await seatFromOpenedChairs(soon)).toBe(1);
+    await settleSoon();
+    expect(
+      await db
+        .prepare(
+          "SELECT r.status FROM rsvps r JOIN people p ON p.id = r.person_id WHERE p.name = 'Ben'",
+        )
+        .first(),
+    ).toEqual({ status: "confirmed" });
+    expect(sent.map((e) => e.to)).toContain("ben@example.com");
+  });
+});
+
+describe("holding two dates at a time", () => {
+  const more = async () => {
+    for (const [id, at] of [
+      ["cambridge-2027-01-08", "2027-01-08T19:00:00Z"],
+      ["cambridge-2027-02-12", "2027-02-12T19:00:00Z"],
+    ]) {
+      await db
+        .prepare(
+          "INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by) VALUES (?, 'cam', ?, 14, 'hq')",
+        )
+        .bind(id, at)
+        .run();
+    }
+  };
+
+  it("lets someone booking themselves hold two, and says which", async () => {
+    await more();
+    const { d } = deps(WEEK_BEFORE);
+    const night = (night: string) =>
+      ask(d, "Priya", { kind: "city", city: "Cambridge", night });
+    await night("2026-12-11");
+    await night("2027-01-08");
+    expect(await night("2027-02-12")).toEqual({
+      outcome: "limit",
+      dates: ["Friday 11 December", "Friday 8 January"],
+    });
+    // Asking again for a date they hold still says they have it.
+    expect(await night("2027-01-08")).toMatchObject({ outcome: "already" });
+  });
+
+  it("doesn't limit a host seating someone", async () => {
+    await more();
+    const { d } = deps(WEEK_BEFORE);
+    for (const gatheringId of [
+      "cambridge-2026-12-11",
+      "cambridge-2027-01-08",
+      "cambridge-2027-02-12",
+    ]) {
+      expect(
+        await ask(d, "Priya", { kind: "pair", gatheringId }),
+      ).toMatchObject({ outcome: "seated" });
+    }
+  });
+});
+
+describe("still coming?", () => {
+  beforeEach(async () => {
+    await db
+      .prepare(
+        "INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by) VALUES ('cambridge-2027-01-08', 'cam', '2027-01-08T19:00:00Z', 14, 'hq')",
+      )
+      .run();
+  });
+  const january = (name: string) =>
+    ask(deps(WEEK_BEFORE).d, name, {
+      kind: "city",
+      city: "Cambridge",
+      night: "2027-01-08",
+    });
+
+  it("asks, a week before, those who booked more than three weeks ahead", async () => {
+    await january("Ada"); // booked 5 weeks ahead
+    const { d: late } = deps(new Date("2026-12-28T12:00:00Z"));
+    await ask(late, "Ben", {
+      kind: "city",
+      city: "Cambridge",
+      night: "2027-01-08",
+    });
+
+    const { d, sent, settle } = deps(new Date("2027-01-02T12:00:00Z"));
+    expect(await sendStillComing(d)).toBe(1);
+    await settle();
+    expect(sent.map((e) => [e.to, e.subject])).toEqual([
+      ["ada@example.com", "Still coming on Friday 8 January?"],
+    ]);
+    expect(sent[0]!.text).toMatch(/I can't come any more:\n\S+\/cancel\?t=/);
+    // Only once.
+    expect(await sendStillComing(d)).toBe(0);
+  });
+
+  it("doesn't ask once the address is due", async () => {
+    await january("Ada");
+    const { d } = deps(new Date("2027-01-07T12:00:00Z"));
+    expect(await sendStillComing(d)).toBe(0);
   });
 });

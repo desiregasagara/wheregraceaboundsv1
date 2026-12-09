@@ -4,7 +4,7 @@ import { RSVP_WORDING, type RsvpWordingKey } from "../../src/lib/rsvp-wording";
 // What guests see around RSVPs. Every field is optional: an empty one uses the
 // standard wording shown as its hint (from src/lib/rsvp-wording.ts).
 const PLACEHOLDERS =
-  "{name}, {date} (e.g. Friday 11 December), {when} (the date and time), {where} (the area, e.g. Romsey, or else the city), {circle}, {city}, {pairNames} and {inviter} are filled in where they make sense.";
+  "{name}, {date} (e.g. Friday 11 December), {when} (the date and time), {where} (the area, e.g. Romsey, or else the city), {circle}, {city}, {pairNames}, {inviter} and {dates} (the dates someone already holds) are filled in where they make sense.";
 
 const field = (name: RsvpWordingKey, title: string, group: string) =>
   defineField({
@@ -42,6 +42,8 @@ export const rsvpWording = defineType({
     field("interestText", "No Circle in their city: text", "results"),
     field("alreadyHeading", "Already signed up: heading", "results"),
     field("alreadyText", "Already signed up: text", "results"),
+    field("limitHeading", "Already holding two dates: heading", "results"),
+    field("limitText", "Already holding two dates: text", "results"),
     field("closedHeading", "Sign-ups closed: heading", "results"),
     field("closedText", "Sign-ups closed: text", "results"),
     field("checkFailedText", "Robot check failed", "results"),

@@ -5,7 +5,8 @@
 //
 // {name}, {date} (e.g. "Friday 11 December"), {when} (the date and time),
 // {where} (the Circle's area, e.g. "Romsey", or else the city), {circle},
-// {city}, {pairNames} and {inviter} are filled in.
+// {city}, {pairNames}, {inviter} and {dates} (the dates someone already holds)
+// are filled in.
 
 export const RSVP_WORDING = {
   // The homepage form.
@@ -34,6 +35,9 @@ export const RSVP_WORDING = {
   alreadyHeading: "You already have a chair, {name}.",
   alreadyText:
     "See you on {date} in {where}. Your confirmation email has the details.",
+  limitHeading: "You already have two chairs, {name}.",
+  limitText:
+    "You have places on {dates}. To keep chairs free for others, you can hold two dates at a time. Once one has passed, or if you give one up, you can book another.",
   closedHeading: "Sign-ups have closed.",
   closedText:
     "This gathering isn't taking sign-ups any more. The homepage has the next one.",

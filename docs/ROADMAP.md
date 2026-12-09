@@ -877,14 +877,16 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
 - **Booking ahead, step 1** (2026-12-09): dates open about three months ahead;
   guests choose between the next two evenings (homepage and share links), marked
   "Filling up" or "Full" without numbers; confirmation emails link an "add to
-  calendar" file (date, time and area, never the address). **Step 2, to do:**
-  - A "Still coming?" email a week before for anyone who booked more than
-    three weeks ahead, with one-tap keep or cancel.
-  - **Chairs kept for invites: built** (2026-12-09), set by each Circle on its
-    page rather than a fixed share. Kept chairs don't open to the website by
-    themselves; the Pair lowers the number (0 frees them all). Still to
-    decide: opening unused kept chairs to the website a week before, and a
-    limit of two future dates per person.
+  calendar" file (date, time and area, never the address). **Step 2, built
+  2026-12-09:**
+  - "Still coming?" a week before, to anyone with a chair who booked more than
+    three weeks ahead, with one tap to give the chair up (editable in Email
+    wording).
+  - Chairs kept for invites, set by each Circle; any still free open to the
+    website two days before, and whoever was waiting from the website is
+    seated and told by the hourly job. Nobody jumps the waitlist meanwhile.
+  - Someone booking themselves holds at most two upcoming dates; hosts seating
+    someone aren't limited.
 
   **Step 3, to do:** move from Eventbrite: bring existing bookings across, and
   decide whether an Eventbrite listing stays, pointing to the site.

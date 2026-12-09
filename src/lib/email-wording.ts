@@ -30,6 +30,11 @@ export const EMAIL_WORDING = {
   promotedMessage:
     "Good news: there's now a chair for you at {circle} on {when}.\n\nYour hosts for the evening are {pairNames}.",
 
+  stillComingSubject: "Still coming on {date}?",
+  stillComingHeading: "Still coming?",
+  stillComingMessage:
+    "You have a chair at {circle} on {when}, and we hope you can still come.\n\nIf you can't, please let us know, so someone else can have your chair. If you're coming, there's nothing to do: we'll email you the location two days before.",
+
   addressSubject: "Where we're meeting on {weekday}",
   addressHeading: "Here's where we're meeting",
   addressMessage: "Here's where we're meeting on {when}:",
@@ -64,6 +69,7 @@ export const EDITABLE_EMAILS = [
   ["waitlisted", "On the waitlist"],
   ["pending", "Waiting for the Pair's yes"],
   ["promoted", "A chair opened up"],
+  ["stillComing", "Still coming? A week before"],
   ["address", "The address, two days before"],
   ["moved", "Date moved"],
   ["skipped", "Date skipped"],

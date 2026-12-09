@@ -174,6 +174,29 @@ export function promotedEmail(
   });
 }
 
+/**
+ * A week before, to someone who booked more than three weeks ahead: one tap
+ * to give up their chair if they can't come (still-coming.ts).
+ */
+export function stillComingEmail(
+  d: PlaceEmailData,
+  w: EmailWording = EMAIL_WORDING,
+) {
+  const v = valuesFor(d);
+  return render({
+    subject: fill(w.stillComingSubject, v),
+    preheader: `${v["when"]}. Can't come? One tap gives your chair to someone else.`,
+    heading: fill(w.stillComingHeading, v),
+    blocks: [
+      { p: `Hi ${v["name"]},` },
+      ...message(w.stillComingMessage, v),
+      { button: "I can't come any more", url: d.cancelUrl },
+      calendarLink(d),
+      ...signOff(d.concernEmail),
+    ],
+  });
+}
+
 /** Sent when someone's city has no Circle yet. */
 export function interestEmail(
   d: {
