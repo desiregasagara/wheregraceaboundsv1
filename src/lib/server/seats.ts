@@ -7,7 +7,7 @@
 // are sent by the callers, from what these functions return.
 
 import { cityKey } from "../city";
-import { dbTime } from "../time";
+import { dbTime, describeLocal, describeLocalDate } from "../time";
 import { normalizeEmail } from "./auth";
 import { readCancelToken } from "./links";
 
@@ -105,6 +105,8 @@ export type Wanted = {
   country: string;
   /** Only Circles in this area (e.g. "Romsey"); empty for anywhere in the city. */
   area?: string | null | undefined;
+  /** Only gatherings on this night (a date, e.g. "2027-01-08"); empty for the soonest. */
+  night?: string | null | undefined;
   personId: number;
 };
 
@@ -118,6 +120,7 @@ export async function gatheringForPerson(
   now: Date = new Date(),
 ): Promise<string | null> {
   const area = wanted.area?.trim() || null;
+  const night = wanted.night?.trim() || null;
   const { results } = await db
     .prepare(
       `SELECT g.id, g.starts_at AS startsAt,
@@ -129,6 +132,7 @@ export async function gatheringForPerson(
         WHERE c.country = ?1 AND c.city_key = ?2 AND c.status = 'active'
           AND g.status = 'open' AND g.starts_at > ?3
           AND (?5 IS NULL OR lower(trim(c.area)) = lower(?5))
+          AND (?6 IS NULL OR substr(g.starts_at, 1, 10) = ?6)
         ORDER BY g.starts_at`,
     )
     .bind(
@@ -137,6 +141,7 @@ export async function gatheringForPerson(
       dbTime(now),
       wanted.personId,
       area,
+      night,
     )
     .all<Candidate>();
   return chooseGathering(results);
@@ -176,6 +181,106 @@ export async function nextGatheringOfCircle(
     .bind(slug, dbTime(now))
     .first<{ id: string }>();
   return row?.id ?? null;
+}
+
+/**
+ * How full an evening looks to guests, without numbers (seat counts aren't
+ * shown publicly): "filling" once three or fewer chairs are left, or three
+ * quarters are taken; "full" when only the waitlist is left.
+ */
+export type Fullness = "room" | "filling" | "full";
+export function fullness(seated: number, capacity: number): Fullness {
+  if (seated >= capacity) return "full";
+  if (capacity - seated <= 3 || seated >= capacity * 0.75) return "filling";
+  return "room";
+}
+
+/** How many evenings ahead guests can choose from. */
+export const CHOICES = 3;
+
+export type NightChoice = {
+  /** The night, e.g. "2027-01-08", as the RSVP form sends it back. */
+  night: string;
+  /** e.g. "Friday 8 January". */
+  label: string;
+  fullness: Fullness;
+};
+
+/**
+ * The next evenings in a city (or one area of it) for the homepage form to
+ * offer. Each night adds up its Circles, since guests are shuffled between
+ * them: it's full only when they all are.
+ */
+export async function nightsOfCity(
+  db: D1Database,
+  city: string,
+  country: string,
+  area: string | null,
+  now: Date = new Date(),
+): Promise<NightChoice[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT substr(g.starts_at, 1, 10) AS night, MIN(g.starts_at) AS startsAt,
+              MIN(c.timezone) AS timezone, SUM(g.capacity) AS capacity,
+              SUM((SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id
+                     AND r.status = 'confirmed')) AS seated
+         FROM gatherings g JOIN circles c ON c.id = g.circle_id
+        WHERE c.country = ?1 AND c.city_key = ?2 AND c.status = 'active'
+          AND g.status = 'open' AND g.starts_at > ?3
+          AND (?4 IS NULL OR lower(trim(c.area)) = lower(?4))
+        GROUP BY night ORDER BY night LIMIT ?5`,
+    )
+    .bind(country.toUpperCase(), cityKey(city), dbTime(now), area, CHOICES)
+    .all<{
+      night: string;
+      startsAt: string;
+      timezone: string;
+      capacity: number;
+      seated: number;
+    }>();
+  return results.map((n) => ({
+    night: n.night,
+    label: describeLocalDate(n.startsAt, n.timezone),
+    fullness: fullness(n.seated, n.capacity),
+  }));
+}
+
+export type DateChoice = {
+  gatheringId: string;
+  /** e.g. "Friday 8 January, 7pm". */
+  when: string;
+  fullness: Fullness;
+};
+
+/** A Circle's next open dates, for its share link to offer. */
+export async function datesOfCircle(
+  db: D1Database,
+  slug: string,
+  now: Date = new Date(),
+): Promise<DateChoice[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT g.id, g.starts_at AS startsAt, c.timezone, g.capacity,
+              (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id
+                 AND r.status = 'confirmed') AS seated
+         FROM gatherings g JOIN circles c ON c.id = g.circle_id
+        WHERE c.slug = ? AND c.status = 'active'
+          AND g.status = 'open' AND g.starts_at > ?
+        ORDER BY g.starts_at LIMIT ?`,
+    )
+    .bind(slug, dbTime(now), CHOICES)
+    .all<{
+      id: string;
+      startsAt: string;
+      timezone: string;
+      capacity: number;
+      seated: number;
+    }>();
+  return results.map((g) => ({
+    gatheringId: g.id,
+    when: describeLocal(g.startsAt, g.timezone),
+    fullness: fullness(g.seated, g.capacity),
+  }));
 }
 
 export type SeatRequest = {

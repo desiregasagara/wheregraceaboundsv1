@@ -4,6 +4,7 @@ import { KIT_FORMS } from "../lib/kit";
 import {
   buildSubmission,
   kitSubmissions,
+  nightOptions,
   mailtoLink,
   submitForm,
   withName,
@@ -170,5 +171,37 @@ describe("mailtoLink", () => {
     expect(link.searchParams.get("body")).toBe(
       "Name: Ada\nEmail: ada@example.com\nCity: Leeds",
     );
+  });
+});
+
+describe("choosing an evening", () => {
+  it("offers the soonest first, then each evening, marked without numbers", () => {
+    expect(
+      nightOptions(
+        [
+          {
+            night: "2026-12-11",
+            label: "Friday 11 December",
+            fullness: "room",
+          },
+          {
+            night: "2027-01-08",
+            label: "Friday 8 January",
+            fullness: "filling",
+          },
+          {
+            night: "2027-02-12",
+            label: "Friday 12 February",
+            fullness: "full",
+          },
+        ],
+        { soonest: "The soonest", filling: "Filling up", full: "Full" },
+      ),
+    ).toEqual([
+      { text: "The soonest", value: "" },
+      { text: "Friday 11 December", value: "2026-12-11" },
+      { text: "Friday 8 January · Filling up", value: "2027-01-08" },
+      { text: "Friday 12 February · Full", value: "2027-02-12" },
+    ]);
   });
 });

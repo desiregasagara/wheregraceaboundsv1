@@ -38,6 +38,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       city: formText(form, "city"),
       country,
       area: formText(form, "area"),
+      night: formText(form, "night"),
     },
   });
   const status = outcome.outcome === "invalid" ? 400 : 200;

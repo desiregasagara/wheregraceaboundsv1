@@ -223,16 +223,49 @@ function initSignupLinks() {
   }
 }
 
+/** An evening the homepage form can offer (src/pages/api/areas.ts). */
+export type Night = {
+  night: string;
+  label: string;
+  fullness: "room" | "filling" | "full";
+};
+
 /**
- * The optional "where in the city?" choice: once a city is typed, ask the site
- * for its areas; only a city with two or more shows the choice, defaulting to
- * "anywhere" (shuffled between its Circles).
+ * The "which evening?" options: the soonest first (the default, an empty
+ * value), then each evening, marked "filling up" or "full" without numbers.
+ * Free of DOM details so it can be tested.
+ */
+export function nightOptions(
+  nights: Night[],
+  words: { soonest: string; filling: string; full: string },
+): { text: string; value: string }[] {
+  const mark = (n: Night) =>
+    n.fullness === "full"
+      ? ` · ${words.full}`
+      : n.fullness === "filling"
+        ? ` · ${words.filling}`
+        : "";
+  return [
+    { text: words.soonest, value: "" },
+    ...nights.map((n) => ({ text: `${n.label}${mark(n)}`, value: n.night })),
+  ];
+}
+
+/**
+ * The optional choices once a city is typed: "where in the city?" (only for a
+ * city with two or more areas, defaulting to "anywhere", shuffled between its
+ * Circles) and "which evening?" (its next few, defaulting to the soonest with
+ * a chair). Choosing an area asks again for that area's evenings.
  */
 function initAreaChoice(form: HTMLFormElement) {
   const city = form.querySelector<HTMLInputElement>('input[name="city"]');
+  // The selects are typed as inputs: this project's DOM types lack
+  // HTMLSelectElement, and the two share what's used here (value, events).
   const wrap = form.querySelector<HTMLElement>("[data-area]");
-  const select = wrap?.querySelector<HTMLElement>("select");
+  const select = wrap?.querySelector<HTMLInputElement>("select");
   const label = wrap?.querySelector<HTMLElement>("[data-area-label]");
+  const nightWrap = form.querySelector<HTMLElement>("[data-night]");
+  const nightSelect = nightWrap?.querySelector<HTMLInputElement>("select");
   if (!city || !wrap || !select || !label) return;
   const option = (text: string, value: string) => {
     const el = document.createElement("option");
@@ -245,15 +278,35 @@ function initAreaChoice(form: HTMLFormElement) {
     wrap.hidden = true;
     select.replaceChildren(option("", ""));
   };
+  // Hidden, the evening is the soonest (an empty night).
+  const showNights = (nights: Night[]) => {
+    if (!nightWrap || !nightSelect) return;
+    const chosen = nightSelect.value;
+    const options = nightOptions(nights, {
+      soonest: nightSelect.dataset["soonest"] ?? "",
+      filling: nightSelect.dataset["filling"] ?? "",
+      full: nightSelect.dataset["full"] ?? "",
+    });
+    nightSelect.replaceChildren(...options.map((o) => option(o.text, o.value)));
+    if (options.some((o) => o.value === chosen)) nightSelect.value = chosen;
+    // Worth asking only when there's more than one evening to choose from.
+    nightWrap.hidden = nights.length < 2;
+  };
+  const ask = async (name: string, area = "") => {
+    const res = await fetch(
+      `/api/areas?city=${encodeURIComponent(name)}&area=${encodeURIComponent(area)}`,
+    );
+    return (await res.json()) as { areas: string[]; nights?: Night[] };
+  };
   let asked = "";
   const update = async () => {
     const name = city.value.trim();
     if (!name || name === asked) return;
     asked = name;
     try {
-      const res = await fetch(`/api/areas?city=${encodeURIComponent(name)}`);
-      const { areas } = (await res.json()) as { areas: string[] };
+      const { areas, nights = [] } = await ask(name);
       if (asked !== name) return; // they've typed something else since
+      showNights(nights);
       if (areas.length < 2) return hide();
       const fill = (template: string) => template.replaceAll("{city}", name);
       label.textContent = fill(label.dataset["template"] ?? "");
@@ -268,6 +321,14 @@ function initAreaChoice(form: HTMLFormElement) {
   };
   city.addEventListener("change", update);
   city.addEventListener("blur", update);
+  select.addEventListener("change", async () => {
+    try {
+      const { nights = [] } = await ask(asked, select.value);
+      showNights(nights);
+    } catch {
+      // Keep the evenings already shown.
+    }
+  });
 }
 
 export function init() {

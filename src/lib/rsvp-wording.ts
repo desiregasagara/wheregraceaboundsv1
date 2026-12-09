@@ -12,6 +12,12 @@ export const RSVP_WORDING = {
   // one area; "anywhere" (shuffled between the city's Circles) is the default.
   areaLabel: "Where in {city}?",
   areaAnywhere: "Anywhere in {city}, mix it up",
+  // Choosing an evening, on the homepage and share links. Labels say how full
+  // an evening is without numbers.
+  nightLabel: "Which evening?",
+  nightSoonest: "The soonest with a chair",
+  fillingUp: "Filling up",
+  fullWaitlist: "Full: join the waitlist",
   keepPostedLabel:
     "Send me the occasional update from the community. You can step away anytime.",
 

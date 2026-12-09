@@ -5,8 +5,11 @@
 import { MONTHS, rhythmDates, type Schedule } from "../schedule";
 import { dbTime, localDate, localToUtc } from "../time";
 
-/** How far ahead a Circle's rhythm opens dates. */
-export const OPEN_DAYS_AHEAD = 42;
+/**
+ * How far ahead a Circle's rhythm opens dates: about three months, so guests
+ * can book ahead (they choose from the next few evenings).
+ */
+export const OPEN_DAYS_AHEAD = 91;
 /** A gathering counts as finished this long after it starts. */
 const FINISHED_AFTER_HOURS = 12;
 
@@ -23,7 +26,7 @@ type RhythmCircle = {
 };
 
 /**
- * Opens each active Circle's dates from its rhythm, about six weeks ahead,
+ * Opens each active Circle's dates from its rhythm, about three months ahead,
  * except in the months it pauses (e.g. January). A date the Pair skipped
  * (cancelled) or moved isn't opened again, because its row still exists.
  */

@@ -11,6 +11,7 @@ const place = {
   pairNames: "Désiré & Yolanda",
   cancelUrl: "https://www.example.com/cancel?t=1-1-abc",
   friendUrl: "https://www.example.com/g/cambridge-2026-12-11?from=2-def",
+  calendarUrl: "https://www.example.com/calendar/cambridge-2026-12-11.ics",
   concernEmail: "hello@example.com",
 };
 
@@ -29,6 +30,9 @@ describe("the email layout", () => {
     // The friend link is the button; cancelling is a quieter link.
     expect(email.text).toContain(`Bring a friend:\n${place.friendUrl}`);
     expect(email.html).toContain(`href="${place.friendUrl}"`);
+    expect(email.text).toContain(
+      `Add it to your calendar\n${place.calendarUrl}`,
+    );
     expect(email.html).toContain(`href="${place.cancelUrl}"`);
   });
 

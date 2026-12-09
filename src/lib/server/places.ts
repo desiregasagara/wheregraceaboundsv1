@@ -55,8 +55,16 @@ export type Via =
    * The homepage: anywhere in their city (shuffled between its Circles), or one
    * area of it. Country is an ISO code; it defaults to the site's (GB).
    */
-  | { kind: "city"; city: string; country?: string; area?: string }
-  | { kind: "circle"; slug: string }
+  | {
+      kind: "city";
+      city: string;
+      country?: string;
+      area?: string;
+      /** The evening they chose (e.g. "2027-01-08"); empty for the soonest. */
+      night?: string;
+    }
+  /** A Circle's share link; gatheringId is the date they chose, if any. */
+  | { kind: "circle"; slug: string; gatheringId?: string }
   /**
    * A friend's link, for the gathering it was sent for. If that has happened
    * already, `instead` is the same Circle's next gathering.
@@ -215,6 +223,7 @@ export async function placeEmailData(
     pairNames: g.pairNames,
     cancelUrl: `${deps.siteUrl}/cancel?t=${cancel}`,
     friendUrl: `${deps.siteUrl}/g/${g.id}?from=${friend}`,
+    calendarUrl: `${deps.siteUrl}/calendar/${g.id}.ics`,
     concernEmail: deps.concernEmail,
   };
 }
@@ -282,8 +291,12 @@ export async function requestPlace(
       { name, email: request.email, phone: request.phone, city },
       now,
     );
+    const night = /^\d{4}-\d{2}-\d{2}$/.test(via.night ?? "")
+      ? via.night!
+      : null;
     // Someone with a place at an upcoming gathering in their city keeps it,
-    // rather than also being given a seat at a later one.
+    // rather than also being given a seat at a later one. Booking ahead, a
+    // place on another night doesn't count: only one on the night they chose.
     const booked = await db
       .prepare(
         `SELECT g.id FROM rsvps r
@@ -291,9 +304,10 @@ export async function requestPlace(
            JOIN circles c ON c.id = g.circle_id
           WHERE r.person_id = ? AND r.status IN ('confirmed', 'waitlist', 'pending')
             AND c.country = ? AND c.city_key = ? AND g.status = 'open' AND g.starts_at > ?
+            AND (?5 IS NULL OR substr(g.starts_at, 1, 10) = ?5)
           ORDER BY g.starts_at LIMIT 1`,
       )
-      .bind(personId, country, cityKey(city), dbTime(now))
+      .bind(personId, country, cityKey(city), dbTime(now), night)
       .first<{ id: string }>();
     if (booked) {
       const g = (await gatheringDetails(db, booked.id))!;
@@ -301,11 +315,24 @@ export async function requestPlace(
     }
     gatheringId = await gatheringForPerson(
       db,
-      { city, country, area: via.area, personId },
+      { city, country, area: via.area, night, personId },
       now,
     );
   } else if (via.kind === "circle") {
-    gatheringId = await nextGatheringOfCircle(db, via.slug, now);
+    // The date they chose, if it's one of this Circle's open dates; otherwise
+    // its next one.
+    const chosen = via.gatheringId
+      ? await db
+          .prepare(
+            `SELECT g.id FROM gatherings g JOIN circles c ON c.id = g.circle_id
+              WHERE g.id = ? AND c.slug = ? AND c.status = 'active'
+                AND g.status = 'open' AND g.starts_at > ?`,
+          )
+          .bind(via.gatheringId, via.slug, dbTime(now))
+          .first<{ id: string }>()
+      : null;
+    gatheringId =
+      chosen?.id ?? (await nextGatheringOfCircle(db, via.slug, now));
     source = "share_link";
     if (!gatheringId) {
       // No date open yet: note them in the Circle's city.

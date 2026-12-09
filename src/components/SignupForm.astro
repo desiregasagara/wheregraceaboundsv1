@@ -1,6 +1,7 @@
 ---
-// "Pull up a chair": first name, email and city. The site gives them a place at
-// the earliest gathering in their city, or notes their interest if there's no
+// "Pull up a chair": first name, email and city, and optionally which evening
+// (once a city is typed). The site gives them a place on that evening, or the
+// earliest in their city, or notes their interest if there's no
 // Circle there yet (src/lib/server/places.ts). Ticking "keep me posted" also
 // signs them up to the newsletter in Kit. Sending is handled by
 // src/scripts/forms.ts. (Hosting is offered to people who've been to a
@@ -63,6 +64,16 @@ const rsvp = await loadRsvpWording();
         name="area"
         class="field"
         data-anywhere={rsvp.areaAnywhere}
+      ></select>
+    </label>
+    <label data-night hidden class="text-sm sm:col-span-2">
+      <span>{rsvp.nightLabel}</span>
+      <select
+        name="night"
+        class="field"
+        data-soonest={rsvp.nightSoonest}
+        data-filling={rsvp.fillingUp}
+        data-full={rsvp.fullWaitlist}
       ></select>
     </label>
     <button type="submit" class="btn-primary disabled:opacity-60">

@@ -8,6 +8,9 @@ import {
   fillFromWaitlist,
   areasOfCity,
   chooseGathering,
+  datesOfCircle,
+  fullness,
+  nightsOfCity,
   gatheringForPerson,
   nextGatheringOfCircle,
   seat,
@@ -488,5 +491,53 @@ describe("shuffling guests between a city's Circles", () => {
         NOW,
       ),
     ).toBeNull();
+  });
+});
+
+describe("evenings to choose from", () => {
+  it("says how full an evening is, without numbers", () => {
+    expect(fullness(5, 14)).toBe("room");
+    expect(fullness(11, 14)).toBe("filling"); // 3 left
+    expect(fullness(9, 12)).toBe("filling"); // three quarters
+    expect(fullness(14, 14)).toBe("full");
+    expect(fullness(15, 14)).toBe("full");
+  });
+
+  it("adds up a city's Circles for each night, soonest first", async () => {
+    await db.batch([
+      db.prepare(
+        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, status, created_by) VALUES
+           ('mill-dec-11', 'mill', '2026-12-11T19:00:00Z', 14, 'open', 'hq'),
+           ('romsey-jan', 'romsey', '2027-01-08T19:00:00Z', 2, 'open', 'hq'),
+           ('romsey-feb', 'romsey', '2027-02-12T19:00:00Z', 2, 'open', 'hq')`,
+      ),
+    ]);
+    // Romsey's December is full, but Mill Road has room that night.
+    await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    await seatNew("romsey-jan");
+    await seatNew("romsey-jan");
+    expect(await nightsOfCity(db, "Cambridge", "GB", null, NOW)).toEqual([
+      { night: "2026-12-11", label: "Friday 11 December", fullness: "room" },
+      { night: "2026-12-18", label: "Friday 18 December", fullness: "filling" },
+      { night: "2027-01-08", label: "Friday 8 January", fullness: "full" },
+    ]);
+    // One area: Romsey's evenings only. (Circles here have no area set.)
+    expect(await nightsOfCity(db, "Cambridge", "GB", "Romsey", NOW)).toEqual(
+      [],
+    );
+  });
+
+  it("lists a Circle's next dates for its share link", async () => {
+    await seatNew("romsey-dec");
+    await seatNew("romsey-dec");
+    expect(await datesOfCircle(db, "romsey", NOW)).toEqual([
+      {
+        gatheringId: "romsey-dec",
+        when: "Friday 11 December, 7pm",
+        fullness: "full",
+      },
+    ]);
+    expect(await datesOfCircle(db, "ely", NOW)).toEqual([]); // resting
   });
 });

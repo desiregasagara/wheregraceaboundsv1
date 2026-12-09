@@ -1,7 +1,8 @@
 ---
 // A Circle's share link, e.g. /c/cambridge: the Pair sends it to people they
-// invite. It offers a place at the Circle's next gathering (no address: that
-// comes by email 48 hours before).
+// invite. It offers a place at the Circle's next gathering, or one of the few
+// after it, so people can book ahead (no address: that comes by email 48 hours
+// before).
 import { env } from "cloudflare:workers";
 import RsvpDone from "../../components/RsvpDone.astro";
 import RsvpForm from "../../components/RsvpForm.astro";
@@ -11,7 +12,7 @@ import { rsvpResult, type RsvpResult } from "../../lib/rsvp-result";
 import { fill } from "../../lib/rsvp-wording";
 import { gatheringDetails, requestPlace } from "../../lib/server/places";
 import { formText, isPerson, placeDeps } from "../../lib/server/requests";
-import { nextGatheringOfCircle } from "../../lib/server/seats";
+import { datesOfCircle } from "../../lib/server/seats";
 
 export const prerender = false;
 
@@ -43,15 +44,23 @@ if (circle && Astro.request.method === "POST") {
     const outcome = await requestPlace(placeDeps(Astro.locals), {
       name,
       email,
-      via: { kind: "circle", slug },
+      via: { kind: "circle", slug, gatheringId: formText(form, "gathering") },
     });
     if (outcome.outcome === "invalid") problem = wording.checkDetailsText;
     else result = rsvpResult(outcome, wording, name);
   }
 }
 
-const nextId = circle ? await nextGatheringOfCircle(env.DB, slug) : null;
-const next = nextId ? await gatheringDetails(env.DB, nextId) : null;
+const dates = circle ? await datesOfCircle(env.DB, slug) : [];
+const next = dates[0]
+  ? await gatheringDetails(env.DB, dates[0].gatheringId)
+  : null;
+const mark = (d: (typeof dates)[number]) =>
+  d.fullness === "full"
+    ? wording.fullWaitlist
+    : d.fullness === "filling"
+      ? wording.fillingUp
+      : null;
 const heading = circle
   ? fill(wording.shareHeading, { circle: circle.name })
   : "";
@@ -83,7 +92,32 @@ const intro = !circle
         offerEmail={offerEmail}
         name={name}
         email={email}
-      />
+      >
+        {dates.length > 1 && (
+          <fieldset class="grid gap-2">
+            <legend class="mb-2 text-sm font-medium">
+              {wording.nightLabel}
+            </legend>
+            {dates.map((d, i) => (
+              <label class="flex cursor-pointer items-baseline gap-3 rounded-lg border p-3 has-[:checked]:border-primary">
+                <input
+                  type="radio"
+                  name="gathering"
+                  value={d.gatheringId}
+                  checked={i === 0}
+                  class="accent-primary"
+                />
+                <span>
+                  {d.when}
+                  {mark(d) && (
+                    <span class="ml-2 text-sm text-primary">{mark(d)}</span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </RsvpForm>
     </>
   )}
 </SmallPage>

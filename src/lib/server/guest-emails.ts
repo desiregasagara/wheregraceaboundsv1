@@ -30,8 +30,16 @@ export type PlaceEmailData = {
   pairNames: string;
   cancelUrl: string;
   friendUrl: string;
+  /** The "add to calendar" file (/calendar/<gathering>.ics). */
+  calendarUrl: string;
   concernEmail: string;
 };
+
+/** The "add to calendar" line: the date and area, never the address. */
+const calendarLink = (d: PlaceEmailData): Block => ({
+  link: "Add it to your calendar",
+  url: d.calendarUrl,
+});
 
 /** The close of every guest email. */
 const signOff = (concernEmail: string, closing = "With love,"): Block[] => [
@@ -56,6 +64,7 @@ export function seatedEmail(d: PlaceEmailData) {
       {
         p: "The location stays a secret until two days before, when we'll email it to you.",
       },
+      calendarLink(d),
       { p: "Bringing a friend? They can have their own seat with this link." },
       { button: "Bring a friend", url: d.friendUrl },
       {
@@ -124,6 +133,7 @@ export function promotedEmail(d: PlaceEmailData & { addressFollows: boolean }) {
           ? "The location follows in a separate email shortly."
           : "The location stays a secret until two days before, when we'll email it to you.",
       },
+      calendarLink(d),
       {
         link: "Can't come after all? Let us know, so someone else can have your chair.",
         url: d.cancelUrl,
@@ -280,6 +290,7 @@ export function movedEmail(d: PlaceEmailData & { oldStartsAt: string }) {
       {
         p: `${d.circleName}'s gathering has moved from ${was} to ${when}. Your place is kept.`,
       },
+      { ...calendarLink(d), link: "Update your calendar" },
       {
         link: "Can't make the new time? Let us know, so someone else can have your chair.",
         url: d.cancelUrl,

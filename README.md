@@ -243,7 +243,8 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   stored). A Pair can skip one in advance (stored as skipped under the id the
   rhythm would give it, so the hourly job never opens it), bring it back, or
   open it early to choose where it meets. The overview always shows at least
-  the next three dates, however far off.
+  the next three dates, however far off. Dates open about three months ahead
+  (`OPEN_DAYS_AHEAD`).
 - **Settings:** names, area and phone, the rhythm that opens dates by itself and
   the months it skips, chairs for new dates (only when there's no usual
   location), approving newcomers, and resting (which deletes every location).
@@ -297,7 +298,15 @@ each evening feels fresh, and locations change from one gathering to the next.
   soonest gathering with a free chair, any gathering with room in the following
   week counts, and they get the Circle they've been to least recently (one
   they've never been to first), then the earliest. If all are full, they join the
-  earliest one's waitlist. Someone already booked in the city is told so.
+  earliest one's waitlist. Someone already booked in the city is told so (on
+  the same night, if they chose one).
+- **Booking ahead.** Once a city is typed, the homepage form offers "Which
+  evening?": the soonest (the default) or one of the next three nights
+  (`nightsOfCity`, from `/api/areas`); the shuffle then picks among that night's
+  Circles. Share links offer the Circle's next three dates (`datesOfCircle`).
+  Evenings are marked "Filling up" or "Full: join the waitlist", never with
+  numbers. Confirmation emails link `/calendar/<gathering>.ics`, an "add to
+  calendar" file with the date, time and area, never the address.
 - **Areas.** Each Circle can have a public area (e.g. "Romsey", never the
   location), set by its Pair. Messages say "See you on Friday 12 February in
   Romsey". When a city has two or more areas, the homepage form offers an

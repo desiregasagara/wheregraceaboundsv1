@@ -66,17 +66,22 @@ describe("rhythm dates", () => {
 });
 
 describe("opening dates from each Circle's rhythm", () => {
-  it("opens about six weeks ahead, at the right local time, for active Circles only", async () => {
-    expect(await openRhythmDates(db, new Date("2026-11-20T12:00:00Z"))).toBe(1);
-    expect(await gatherings()).toEqual([
-      {
-        id: "romsey-2026-12-11",
-        starts_at: "2026-12-11T19:00:00Z",
-        capacity: 12,
-        status: "open",
-        origin: "rhythm",
-      },
+  it("opens about three months ahead, at the right local time, for active Circles only", async () => {
+    // 13 weeks from 20 November reaches 19 February: three second Fridays.
+    expect(await openRhythmDates(db, new Date("2026-11-20T12:00:00Z"))).toBe(3);
+    const opened = await gatherings();
+    expect(opened.map((g) => g["id"])).toEqual([
+      "romsey-2026-12-11",
+      "romsey-2027-01-08",
+      "romsey-2027-02-12",
     ]);
+    expect(opened[0]).toEqual({
+      id: "romsey-2026-12-11",
+      starts_at: "2026-12-11T19:00:00Z",
+      capacity: 12,
+      status: "open",
+      origin: "rhythm",
+    });
     // Later, the next date comes into range; summer dates open at 18:00 UTC.
     await openRhythmDates(db, new Date("2027-05-01T12:00:00Z"));
     expect((await gatherings()).map((g) => g["starts_at"])).toContain(
@@ -89,7 +94,7 @@ describe("opening dates from each Circle's rhythm", () => {
     await openRhythmDates(db, now);
     await db.prepare("UPDATE gatherings SET status = 'cancelled'").run();
     expect(await openRhythmDates(db, now)).toBe(0);
-    expect(await gatherings()).toHaveLength(1);
+    expect(await gatherings()).toHaveLength(3);
   });
 
   it("gives new dates the default location's chairs", async () => {
@@ -109,16 +114,18 @@ describe("opening dates from each Circle's rhythm", () => {
       )
       .run();
     await openRhythmDates(db, new Date("2026-12-20T12:00:00Z"));
-    // Six weeks from 20 December reaches into February; January is skipped.
-    expect((await gatherings()).map((g) => g["id"])).toEqual([]);
-    await openRhythmDates(db, new Date("2027-01-05T12:00:00Z"));
+    // 13 weeks from 20 December reaches into March; January is skipped.
     expect((await gatherings()).map((g) => g["id"])).toEqual([
       "romsey-2027-02-12",
+      "romsey-2027-03-12",
     ]);
+    // A fortnight later the window reaches April, which is skipped too.
+    await openRhythmDates(db, new Date("2027-01-05T12:00:00Z"));
+    expect(await gatherings()).toHaveLength(2);
   });
 
   it("doesn't open today's gathering once it has started", async () => {
-    expect(await openRhythmDates(db, new Date("2026-12-11T19:30:00Z"))).toBe(1);
+    expect(await openRhythmDates(db, new Date("2026-12-11T19:30:00Z"))).toBe(3);
     expect((await gatherings())[0]).toMatchObject({ id: "romsey-2027-01-08" });
   });
 });

@@ -216,6 +216,75 @@ describe("asking for a place from the homepage", () => {
   });
 });
 
+describe("booking ahead", () => {
+  const january = () =>
+    db
+      .prepare(
+        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, created_by)
+         VALUES ('cambridge-2027-01-08', 'cam', '2027-01-08T19:00:00Z', 14, 'hq')`,
+      )
+      .run();
+
+  it("seats someone on the evening they chose, with a calendar link", async () => {
+    await january();
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    expect(
+      await ask(d, "Priya", {
+        kind: "city",
+        city: "Cambridge",
+        night: "2027-01-08",
+      }),
+    ).toMatchObject({
+      outcome: "seated",
+      gathering: { id: "cambridge-2027-01-08" },
+    });
+    await settle();
+    expect(sent[0]!.text).toContain(
+      "Add it to your calendar\nhttps://www.example.com/calendar/cambridge-2027-01-08.ics",
+    );
+  });
+
+  it("lets someone with a place book another evening, but not the same one twice", async () => {
+    await january();
+    const { d } = deps(WEEK_BEFORE);
+    await ask(d, "Priya");
+    expect(
+      await ask(d, "Priya", {
+        kind: "city",
+        city: "Cambridge",
+        night: "2027-01-08",
+      }),
+    ).toMatchObject({ outcome: "seated" });
+    expect(
+      await ask(d, "Priya", {
+        kind: "city",
+        city: "Cambridge",
+        night: "2027-01-08",
+      }),
+    ).toMatchObject({ outcome: "already" });
+  });
+
+  it("offers a share link's later date, but only that Circle's", async () => {
+    await january();
+    const { d } = deps(WEEK_BEFORE);
+    expect(
+      await ask(d, "Sam", {
+        kind: "circle",
+        slug: "cambridge",
+        gatheringId: "cambridge-2027-01-08",
+      }),
+    ).toMatchObject({ gathering: { id: "cambridge-2027-01-08" } });
+    // Another Circle's date, or nonsense, means the next one.
+    expect(
+      await ask(d, "Tom", {
+        kind: "circle",
+        slug: "cambridge",
+        gatheringId: "somewhere-else",
+      }),
+    ).toMatchObject({ gathering: { id: "cambridge-2026-12-11" } });
+  });
+});
+
 describe("share and friend links", () => {
   it("seats someone from a Circle's share link", async () => {
     const { d } = deps(WEEK_BEFORE);

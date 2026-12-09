@@ -1,6 +1,6 @@
 ---
-// The form on share and friend links: name, email, and the robot check. It
-// posts to the page it's on.
+// The form on share and friend links: name, email, anything the page adds
+// (e.g. a choice of evening), and the robot check. It posts to the page it's on.
 import { getEntry } from "astro:content";
 import Turnstile from "./Turnstile.astro";
 
@@ -58,6 +58,7 @@ const mailto = `mailto:${contactEmail}?subject=${encodeURIComponent(
     placeholder="Email"
     aria-label="Email"
   />
+  <slot />
   <Turnstile />
   {problem && (
     <p role="alert" class="text-sm">

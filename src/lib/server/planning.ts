@@ -1,5 +1,5 @@
 // Planning ahead: a Circle's dates for the next few months, including the ones
-// its rhythm hasn't opened yet (it opens each about six weeks ahead). A date
+// its rhythm hasn't opened yet (it opens each about three months ahead). A date
 // that isn't open yet isn't stored: it's worked out from the rhythm, the same
 // way the hourly job will open it. Skipping one ahead of time stores it as
 // skipped under the id the rhythm would give it, so the job never opens it.

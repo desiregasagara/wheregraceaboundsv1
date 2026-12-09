@@ -57,11 +57,13 @@ describe("planning ahead", () => {
       // No April.
       ["2027-05-14", "planned"],
     ]);
-    const [, january, february] = await planAhead(db, await cambridge(), NOW);
-    expect(february!.opens).toBe("around 1 January");
+    const [, january, , march] = await planAhead(db, await cambridge(), NOW);
+    // 13 weeks before.
+    expect(march!.opens).toBe("around 11 December");
     expect(january).toMatchObject({
       when: "Friday 8 January, 7pm",
-      opensOn: "2026-11-27",
+      opensOn: "2026-10-09",
+      // Due already: the hourly job opens it.
       opens: "within the hour",
       capacity: 14,
       locationLabel: "The usual place",
@@ -70,25 +72,30 @@ describe("planning ahead", () => {
 
   it("skips a date ahead of time, so the rhythm never opens it, and brings it back", async () => {
     const c = await cambridge();
-    expect(await skipAhead(db, c, "2027-02-12", NOW, ACTOR)).toEqual({
+    expect(await skipAhead(db, c, "2027-05-14", NOW, ACTOR)).toEqual({
       ok: true,
     });
-    expect((await plan())[2]).toEqual(["2027-02-12", "skipped"]);
-    // Six weeks before, the hourly job leaves it alone.
-    await openRhythmDates(db, new Date("2027-01-05T12:00:00Z"));
+    expect((await plan())[4]).toEqual(["2027-05-14", "skipped"]);
+    // Once it's in range, the hourly job leaves it alone.
+    await openRhythmDates(db, new Date("2027-03-01T12:00:00Z"));
     expect(
       await db
         .prepare(
-          "SELECT status FROM gatherings WHERE id = 'cambridge-2027-02-12'",
+          "SELECT status FROM gatherings WHERE id = 'cambridge-2027-05-14'",
         )
         .first(),
     ).toEqual({ status: "cancelled" });
 
     // Brought back while still far off, it's planned again.
-    expect(await unskip(db, c, "cambridge-2027-02-12", NOW, ACTOR)).toEqual({
+    expect(await unskip(db, c, "cambridge-2027-05-14", NOW, ACTOR)).toEqual({
       ok: true,
     });
-    expect((await plan())[2]).toEqual(["2027-02-12", "planned"]);
+    expect((await plan())[4]).toEqual(["2027-05-14", "planned"]);
+
+    // Brought back once it's due to be open, it opens.
+    await skipAhead(db, c, "2027-01-08", NOW, ACTOR);
+    await unskip(db, c, "cambridge-2027-01-08", NOW, ACTOR);
+    expect((await plan())[1]).toEqual(["2027-01-08", "open"]);
   });
 
   it("opens a date early, at the location chosen", async () => {

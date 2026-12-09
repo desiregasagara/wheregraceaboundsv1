@@ -687,7 +687,12 @@ public pages and emails, the default rhythm, and the Pair materials.
   evening offers the same Circle's next date. Each gathering has one
   `capacity`; a seat is given in a single database statement, so two people can't
   take the last chair. A Pair may seat someone past capacity, after a warning. No
-  seat counts are shown publicly.
+  seat counts are shown publicly; an evening may say "Filling up" (three or
+  fewer chairs left, or three quarters taken) or "Full: join the waitlist".
+- **Booking ahead.** Guests can choose from the next three evenings: on the
+  homepage a night in the city (the shuffle still picks the Circle), on a share
+  link one of that Circle's dates. A place on one night doesn't stop someone
+  booking another.
 - **Approve first-timers (optional, per Circle).** When on, a newcomer from the
   website is `pending` until the Pair taps yes; invited guests and people who've
   come before aren't held.
@@ -703,7 +708,7 @@ public pages and emails, the default rhythm, and the Pair materials.
   marked are taken to have come; the Pair can untick no-shows. Past gatherings are
   imported from sign-in sheets (6.2).
 - **Rhythm.** A Circle's rhythm (e.g. second Friday, 19:00) opens each next date
-  by itself, about six weeks ahead, copying the usual home and capacity. The Pair
+  by itself, about three months ahead (13 weeks), copying the usual home and capacity. The Pair
   can skip a date or change it. New Circles start with Sanity's second-Friday
   schedule as their rhythm; the homepage keeps that schedule for now.
 - **Commissioning.** A Pair who has hosted at least three gatherings can commission
@@ -864,6 +869,21 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   layout, replies to the Pair; 3 a day per date); HQ sees "HQ admin" in the
   workspace; a regular is now 3 of the city's last 10 nights
   (`0005_regulars.sql`).
+- **Booking ahead, step 1** (2026-12-09): dates open about three months ahead;
+  guests choose from the next three evenings (homepage and share links), marked
+  "Filling up" or "Full" without numbers; confirmation emails link an "add to
+  calendar" file (date, time and area, never the address). **Step 2, to do:**
+  - A "Still coming?" email a week before for anyone who booked more than
+    three weeks ahead, with one-tap keep or cancel.
+  - **Chairs kept back.** Only part of each date (about two thirds) can be
+    booked from the homepage more than six weeks ahead. The rest is held for
+    **personal invites** (share links, friend links, Seat a guest), which are
+    most of how people come, and for newcomers nearer the time; it opens to
+    everyone at six weeks. Each person holds at most two future dates.
+
+  **Step 3, to do:** move from Eventbrite: bring existing bookings across, and
+  decide whether an Eventbrite listing stays, pointing to the site.
+
 - **Plan ahead** (2026-12-08): a page with the next six months of dates,
   including those the rhythm will open later; skip one in advance, bring it
   back, or open it early to choose where it meets. The Circle page always shows
