@@ -1,0 +1,77 @@
+---
+// A host's one tap from their email: /host?t=<signed token>. "Looks good" for
+// a date at their home, or, the morning after, happy to host again or ready
+// for a rest. Opening the link only asks (email scanners open links); the
+// button records it, for the Pair to see. No sign-in, ever.
+import { env } from "cloudflare:workers";
+import SmallPage from "../components/SmallPage.astro";
+import { recordHostAnswer } from "../lib/server/host-emails";
+import { readHostToken } from "../lib/server/links";
+import { formText, placeDeps } from "../lib/server/requests";
+import { describeLocal } from "../lib/time";
+
+export const prerender = false;
+
+const deps = placeDeps(Astro.locals);
+let token = Astro.url.searchParams.get("t") ?? "";
+if (Astro.request.method === "POST")
+  token = formText(await Astro.request.formData(), "t");
+const answer = await readHostToken(deps.linkSecret, token);
+const g = answer
+  ? await env.DB.prepare(
+      `SELECT g.starts_at AS startsAt, c.timezone, c.pair_names AS pairNames
+         FROM gatherings g JOIN circles c ON c.id = g.circle_id WHERE g.id = ?`,
+    )
+      .bind(answer.gatheringId)
+      .first<{ startsAt: string; timezone: string; pairNames: string }>()
+  : null;
+let done = false;
+if (Astro.request.method === "POST" && answer && g) {
+  done = await recordHostAnswer(
+    env.DB,
+    answer.gatheringId,
+    answer.action,
+    new Date(),
+  );
+}
+const when = g ? describeLocal(g.startsAt, g.timezone) : "";
+const ask = {
+  ok: {
+    question: `The evening at your home on ${when}?`,
+    button: "Looks good",
+    thanks: `Thank you. ${g?.pairNames} will look after the rest, and we'll email you two days before with who's coming.`,
+  },
+  again: {
+    question: "Happy to host again?",
+    button: "Yes, happy to host again",
+    thanks: `Thank you. ${g?.pairNames} will be in touch about another evening.`,
+  },
+  rest: {
+    question: "Ready for a rest?",
+    button: "Yes, a rest for now",
+    thanks: `Thank you for all you've given. Rest well; ${g?.pairNames} won't ask until you're ready.`,
+  },
+}[answer?.action ?? "ok"];
+---
+
+<SmallPage title="Your home">
+  {!answer || !g ? (
+    <p>
+      This link doesn't work any more. If you need anything, reply to any of our
+      emails.
+    </p>
+  ) : done ? (
+    <>
+      <h1 class="text-4xl">Thank you.</h1>
+      <p class="mt-4">{ask.thanks}</p>
+    </>
+  ) : (
+    <>
+      <h1 class="text-4xl">{ask.question}</h1>
+      <form method="post" class="mt-8">
+        <input type="hidden" name="t" value={token} />
+        <button class="btn-primary">{ask.button}</button>
+      </form>
+    </>
+  )}
+</SmallPage>

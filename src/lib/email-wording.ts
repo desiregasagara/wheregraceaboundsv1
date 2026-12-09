@@ -6,8 +6,9 @@
 //
 // A message is paragraphs, split by a blank line. Filled in where they fit:
 // {name} (first name), {date} (e.g. Friday 11 December), {when} (with the
-// time), {weekday} (e.g. Friday), {circle}, {pairNames}, {city}, and {was}
-// (a moved date's old time).
+// time), {weekday} (e.g. Friday), {circle}, {pairNames}, {city}, {was} (a
+// moved date's old time), and in hosts' emails {chairs} and {guests} (e.g.
+// "9 people are").
 
 export const EMAIL_WORDING = {
   /** Who guest emails are signed by, under "With love,". */
@@ -57,6 +58,21 @@ export const EMAIL_WORDING = {
   declinedMessage:
     "Thank you for wanting to join us on {when}. There isn't a place this time, but we'd love to see you at a future gathering.",
 
+  hostDateSubject: "An evening at your home on {date}",
+  hostDateHeading: "Thank you for opening your home",
+  hostDateMessage:
+    "{pairNames} have set an evening at your home on {when}, for up to {chairs} guests.\n\nThere's nothing else for you to do: guests are sent the address two days before, and we'll email you then with who's coming.",
+
+  hostBriefSubject: "Who's coming on {weekday}",
+  hostBriefHeading: "Who's coming",
+  hostBriefMessage:
+    "{guests} coming on {when}.\n\n{pairNames} will arrive 15 minutes early, look after anyone running late, and bring the evening to a close on time, so you can simply enjoy it.",
+
+  hostThanksSubject: "Thank you for last night",
+  hostThanksHeading: "Thank you",
+  hostThanksMessage:
+    "Thank you for opening your home last night. Evenings like this happen because of people like you.\n\nHow are you feeling about hosting again? Resting for a while is just as good an answer.",
+
   interestSubject: "We'll let you know when there's a seat near you",
   interestHeading: "We'll let you know",
   interestMessage:
@@ -78,6 +94,9 @@ export const EDITABLE_EMAILS = [
   ["skipped", "Date skipped"],
   ["declined", "Not this time"],
   ["interest", "No Circle in their city yet"],
+  ["hostDate", "To the host: a date at their home"],
+  ["hostBrief", "To the host: two days before"],
+  ["hostThanks", "To the host: the morning after"],
 ] as const;
 
 /** The standard wording with any non-empty Sanity fields on top. */

@@ -100,6 +100,12 @@ export type GatheringRow = {
   pending: number;
   /** Seated guests whose attendance hasn't been marked yet (past gatherings). */
   unmarked: number;
+  /** Whose home it is, if it's someone's (the location's host). */
+  hostName: string | null;
+  /** When the host tapped "Looks good", if they have. */
+  hostOkAt: string | null;
+  /** The morning after: "again" (happy to host again) or "rest". */
+  hostAnswer: "again" | "rest" | null;
 };
 
 const gatheringColumns = `g.id, g.starts_at AS startsAt, g.status, g.capacity,
@@ -110,7 +116,9 @@ const gatheringColumns = `g.id, g.starts_at AS startsAt, g.status, g.capacity,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed' AND r.source = 'public') AS seatedWebsite,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'waitlist') AS waitlist,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'pending') AS pending,
-  (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed' AND r.attended IS NULL) AS unmarked`;
+  (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed' AND r.attended IS NULL) AS unmarked,
+  CASE WHEN g.location_id IS NOT NULL THEN l.host_name ELSE dl.host_name END AS hostName,
+  g.host_ok_at AS hostOkAt, g.host_answer AS hostAnswer`;
 
 /** A gathering with its location, or else its Circle's default location. */
 const gatheringFrom = `gatherings g
@@ -533,6 +541,16 @@ export async function changeGathering(
     }
   }
 
+  if (locationId !== before.locationId || startsAt !== before.startsAt) {
+    // A new place or time: its host hears about it, and is briefed, afresh.
+    await db
+      .prepare(
+        `UPDATE gatherings SET host_note_sent_at = NULL, host_ok_at = NULL,
+                host_brief_sent_at = NULL WHERE id = ?`,
+      )
+      .bind(gatheringId)
+      .run();
+  }
   if (locationId !== before.locationId) {
     // Anyone who already has the location gets the new one.
     await db

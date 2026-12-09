@@ -895,6 +895,9 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   including those the rhythm will open later; skip one in advance, bring it
   back, or add one by hand. The Circle page shows the next three, however far
   off.
+- **Hosts, zero sign-in** (2026-12-09): a location's host gets three emails
+  per evening (set, two days before, the morning after), with one-tap
+  answers the Pair sees; first names only, never guests' contact details.
 - **A minimal Circle page** (2026-12-09): one view of the next gathering (when,
   where with "Change", how many, the guest list and messaging); the next dates
   as a plain list; the invite link; links to the rest. Set-once things (the

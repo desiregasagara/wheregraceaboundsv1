@@ -290,6 +290,19 @@ const badgeClass: Record<string, string> = {
     </details>
   )}
 
+  {g.hostName && (
+    <p class="mt-3 text-sm text-muted-foreground">
+      {g.hostName}'s home
+      {g.hostAnswer === "again"
+        ? " · happy to host again"
+        : g.hostAnswer === "rest"
+          ? " · ready for a rest"
+          : g.hostOkAt
+            ? " · they've said it looks good"
+            : " · they've been told about it"}
+    </p>
+  )}
+
   {pending.length > 0 && (
     <section id="approve" class="mt-8 scroll-mt-4">
       <h2 class="text-2xl">Waiting for your yes</h2>

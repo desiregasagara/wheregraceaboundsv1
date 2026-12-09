@@ -28,6 +28,11 @@ import { textToHtml } from "./email-layout";
 import { EMAIL_WORDING } from "../email-wording";
 import { seatFromOpenedChairs, type Deps } from "./places";
 import { sendStillComing } from "./still-coming";
+import {
+  sendHostBriefs,
+  sendHostDateEmails,
+  sendHostThanks,
+} from "./host-emails";
 
 const ALERT_EVERY_HOURS = 6;
 const HOURLY_STALE_AFTER_HOURS = 3;
@@ -164,6 +169,19 @@ export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
           pause: () => new Promise((resolve) => setTimeout(resolve, 600)),
           loadWording,
         }),
+    },
+    {
+      // Hosts: a date set at their home, two days before, the morning after.
+      name: "host-emails",
+      run: async () => {
+        const { deps, settle } = jobDeps(env, now);
+        const sent =
+          (await sendHostDateEmails(deps)) +
+          (await sendHostBriefs(deps)) +
+          (await sendHostThanks(deps));
+        await settle();
+        return sent;
+      },
     },
     {
       name: "still-coming-emails",

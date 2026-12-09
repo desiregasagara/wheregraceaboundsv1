@@ -14,6 +14,7 @@ import {
   waitlistedEmail,
 } from "./guest-emails";
 import type { RenderedEmail } from "./email-layout";
+import { hostBriefEmail, hostDateEmail, hostThanksEmail } from "./host-emails";
 
 const SITE = "https://www.wheregraceabounds.com";
 const place = {
@@ -30,6 +31,13 @@ const place = {
     other: `${SITE}/calendar/example.ics`,
   },
   concernEmail: "hello@wheregraceabounds.com",
+};
+
+const host = {
+  hostName: "Stephen Okafor",
+  startsAt: place.startsAt,
+  timeZone: place.timeZone,
+  pairNames: place.pairNames,
 };
 
 export function emailPreviews(
@@ -53,6 +61,21 @@ export function emailPreviews(
     moved: movedEmail({ ...place, oldStartsAt: "2027-01-01T19:00:00Z" }, w),
     skipped: skippedEmail({ ...place, siteUrl: SITE }, w),
     declined: declinedEmail({ ...place, siteUrl: SITE }, w),
+    hostDate: hostDateEmail({ ...host, chairs: 14, okUrl: `${SITE}/host` }, w),
+    hostBrief: hostBriefEmail(
+      {
+        ...host,
+        firstNames: ["Ada", "Ben", "Chioma", "Dev", "Esther"],
+        firstTimers: 2,
+        regulars: 1,
+        pairPhone: "07700 900123",
+      },
+      w,
+    ),
+    hostThanks: hostThanksEmail(
+      { ...host, againUrl: `${SITE}/host`, restUrl: `${SITE}/host` },
+      w,
+    ),
     interest: interestEmail(
       { name: place.name, city: "Ely", concernEmail: place.concernEmail },
       w,

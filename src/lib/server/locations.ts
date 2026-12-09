@@ -1,10 +1,11 @@
 // Locations: each Circle's list of places it meets. A gathering points to one (or, with
 // none chosen, the default). Addresses are private: emailed only to seated
-// guests, two days before, and deleted when a location is removed or the
-// Circle rests.
+// guests, two days before, and deleted (with its host's name and email) when
+// a location is removed or the Circle rests.
 
 import { dbTime } from "../time";
 import { audit, problem, type Problem } from "./audit";
+import { looksLikeEmail, normalizeEmail } from "./auth";
 import { sendAddressesSoon, type Deps } from "./places";
 import type { Circle } from "./workspace";
 
@@ -19,6 +20,11 @@ export type Location = {
   upcoming: number;
   /** When it was last used, if ever. */
   lastUsed: string | null;
+  /** Whose home it is, if it's someone's: they get the host emails. */
+  hostName: string | null;
+  hostEmail: string | null;
+  /** What the host last said the morning after: "again" or "rest". */
+  hostAnswer: "again" | "rest" | null;
 };
 
 /** Gatherings that meet at a location (chosen, or by default). */
@@ -34,7 +40,10 @@ export async function listLocations(
   const { results } = await db
     .prepare(
       `SELECT l.id, l.label, l.address, l.arrival_notes AS arrivalNotes, l.capacity,
-              l.is_default AS isDefault,
+              l.is_default AS isDefault, l.host_name AS hostName, l.host_email AS hostEmail,
+              (SELECT g.host_answer FROM gatherings g
+                WHERE g.host_answer IS NOT NULL AND ${meetsAt}
+                ORDER BY g.host_answer_at DESC LIMIT 1) AS hostAnswer,
               (SELECT COUNT(*) FROM gatherings g
                 WHERE g.status = 'open' AND g.starts_at > ?2 AND ${meetsAt}) AS upcoming,
               (SELECT MAX(g.starts_at) FROM gatherings g
@@ -54,6 +63,9 @@ export type LocationInput = {
   arrivalNotes: string;
   capacity: string;
   isDefault: boolean;
+  /** Whose home it is (optional); their email gets the host emails. */
+  hostName?: string;
+  hostEmail?: string;
 };
 
 /**
@@ -84,6 +96,14 @@ export async function saveLocation(
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 200) {
     return problem("Chairs must be a number from 1 to 200.");
   }
+  const hostName = input.hostName?.trim() || null;
+  const hostEmail = input.hostEmail?.trim()
+    ? normalizeEmail(input.hostEmail)
+    : null;
+  if ((hostName?.length ?? 0) > 80)
+    return problem("The host's name can be up to 80 characters.");
+  if (hostEmail && !looksLikeEmail(hostEmail))
+    return problem("Please check the host's email address.");
 
   let savedId: number;
   let changed = false;
@@ -98,9 +118,10 @@ export async function saveLocation(
     if (!before) return problem("That location isn't there any more.");
     await db
       .prepare(
-        "UPDATE locations SET label = ?, address = ?, arrival_notes = ?, capacity = ? WHERE id = ?",
+        `UPDATE locations SET label = ?, address = ?, arrival_notes = ?, capacity = ?,
+                host_name = ?, host_email = ? WHERE id = ?`,
       )
-      .bind(label, address, arrivalNotes, capacity, id)
+      .bind(label, address, arrivalNotes, capacity, hostName, hostEmail, id)
       .run();
     changed =
       before.address !== address || before.arrivalNotes !== arrivalNotes;
@@ -108,10 +129,19 @@ export async function saveLocation(
   } else {
     savedId = (await db
       .prepare(
-        `INSERT INTO locations (circle_id, label, address, arrival_notes, capacity)
-         VALUES (?, ?, ?, ?, ?) RETURNING id`,
+        `INSERT INTO locations (circle_id, label, address, arrival_notes, capacity,
+                                host_name, host_email)
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       )
-      .bind(circle.id, label, address, arrivalNotes, capacity)
+      .bind(
+        circle.id,
+        label,
+        address,
+        arrivalNotes,
+        capacity,
+        hostName,
+        hostEmail,
+      )
       .first<{ id: number }>())!.id;
   }
   if (input.isDefault) {
@@ -179,7 +209,8 @@ export async function removeLocation(
   }
   const changed = await db
     .prepare(
-      `UPDATE locations SET address = NULL, arrival_notes = NULL, is_default = 0, archived_at = ?
+      `UPDATE locations SET address = NULL, arrival_notes = NULL, host_name = NULL,
+              host_email = NULL, is_default = 0, archived_at = ?
         WHERE id = ? AND circle_id = ? AND archived_at IS NULL`,
     )
     .bind(dbTime(now), id, circle.id)
@@ -198,7 +229,8 @@ export async function forgetLocations(
 ) {
   await db
     .prepare(
-      `UPDATE locations SET address = NULL, arrival_notes = NULL, is_default = 0,
+      `UPDATE locations SET address = NULL, arrival_notes = NULL, host_name = NULL,
+              host_email = NULL, is_default = 0,
               archived_at = COALESCE(archived_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
         WHERE circle_id = ?`,
     )

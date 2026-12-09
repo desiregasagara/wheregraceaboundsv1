@@ -42,6 +42,8 @@ if (Astro.request.method === "POST") {
         arrivalNotes: formText(form, "arrivalNotes"),
         capacity: formText(form, "capacity"),
         isDefault: form.has("isDefault"),
+        hostName: formText(form, "hostName"),
+        hostEmail: formText(form, "hostEmail"),
       },
       viewer.email,
     );
@@ -94,6 +96,13 @@ const locations = await listLocations(env.DB, circle, new Date());
               {l.lastUsed &&
                 ` · last used ${describeLocalDate(l.lastUsed, circle.timezone)}`}
             </span>
+            {l.hostName && (
+              <span class="block text-sm text-muted-foreground">
+                {l.hostName}'s home
+                {l.hostAnswer === "again" && " · happy to host again"}
+                {l.hostAnswer === "rest" && " · ready for a rest"}
+              </span>
+            )}
           </summary>
           <form method="post" class="mt-4 grid gap-4">
             <input type="hidden" name="action" value="save" />
@@ -132,6 +141,29 @@ const locations = await listLocations(env.DB, circle, new Date());
                 class="field"
               />
             </label>
+            <fieldset class="grid gap-3 text-sm">
+              <legend class="mb-1">Whose home is it? (optional)</legend>
+              <input
+                name="hostName"
+                value={l.hostName ?? ""}
+                class="field"
+                placeholder="Their name"
+                aria-label="Host's name"
+              />
+              <input
+                type="email"
+                name="hostEmail"
+                value={l.hostEmail ?? ""}
+                class="field"
+                placeholder="Their email"
+                aria-label="Host's email"
+              />
+              <span class="text-xs text-muted-foreground">
+                They never sign in. They get three short emails about each
+                evening there: when it's set, who's coming two days before
+                (first names only), and a thank-you the morning after.
+              </span>
+            </fieldset>
             <label class="flex items-center gap-3 text-sm">
               <input
                 type="checkbox"
@@ -204,6 +236,27 @@ const locations = await listLocations(env.DB, circle, new Date());
           class="field"
         />
       </label>
+      <fieldset class="grid gap-3 text-sm">
+        <legend class="mb-1">Whose home is it? (optional)</legend>
+        <input
+          name="hostName"
+          class="field"
+          placeholder="Their name"
+          aria-label="Host's name"
+        />
+        <input
+          type="email"
+          name="hostEmail"
+          class="field"
+          placeholder="Their email"
+          aria-label="Host's email"
+        />
+        <span class="text-xs text-muted-foreground">
+          They never sign in. They get three short emails about each evening
+          there: when it's set, who's coming two days before (first names only),
+          and a thank-you the morning after.
+        </span>
+      </fieldset>
       <label class="flex items-center gap-3 text-sm">
         <input
           type="checkbox"

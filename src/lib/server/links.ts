@@ -108,3 +108,33 @@ export async function readUpdatesToken(
   const expected = await sign(secret, `updates:${match[1]}`);
   return sameText(match[2]!, expected) ? Number(match[1]) : null;
 }
+
+/** What a host can tap in their emails (src/pages/host.astro). */
+export const HOST_ACTIONS = ["ok", "again", "rest"] as const;
+export type HostAction = (typeof HOST_ACTIONS)[number];
+
+/** A host's one-tap link for one gathering and one answer. */
+export async function hostToken(
+  secret: string,
+  gatheringId: string,
+  action: HostAction,
+): Promise<string> {
+  return `${action}~${gatheringId}~${await sign(secret, `host:${action}:${gatheringId}`)}`;
+}
+
+export async function readHostToken(
+  secret: string,
+  token: string,
+): Promise<{ gatheringId: string; action: HostAction } | null> {
+  const match = /^(ok|again|rest)~([a-z0-9-]{1,100})~([0-9a-f]{32})$/.exec(
+    token.trim(),
+  );
+  if (!match) return null;
+  const [, action, gatheringId] = match as unknown as [
+    string,
+    HostAction,
+    string,
+  ];
+  const expected = await sign(secret, `host:${action}:${gatheringId}`);
+  return sameText(match[3]!, expected) ? { gatheringId, action } : null;
+}

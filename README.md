@@ -256,6 +256,15 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   Each guest gets their own email in the branded layout
   (`src/lib/server/email-layout.ts`), greeted by name and signed from the Pair,
   with replies going to whoever sent it. Up to 3 messages a day per date.
+- **Hosts** (`src/lib/server/host-emails.ts`, migration `0010_hosts.sql`): a
+  location can say whose home it is (name and email). The host never signs
+  in: the hourly job sends them three short emails about each evening there:
+  when it's set ("Looks good"), two days before (headcount and first names
+  only, who's new or a regular, and that the Pair handles late arrivals and
+  closes on time), and the morning after ("Happy to host again" or "Ready
+  for a rest"). Taps go through signed links and a confirm page (`/host`);
+  the Pair sees the answers on the date and Locations pages. Removing a
+  location or resting deletes the host's details with the address.
 - **Locations:** the places the Circle meets, each with its private address,
   arrival notes and chairs, and one default for new dates. Locations change from
   one gathering to the next, so each date points to one. Changing an address

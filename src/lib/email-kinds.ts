@@ -18,6 +18,9 @@ export const EMAIL_KINDS: Record<string, string> = {
   apprentice_invite: "Invited to apprentice",
   host_invite: "Invited to host",
   commissioned: "Commissioned as a Pair",
+  host_date: "To the host: a date at their home",
+  host_brief: "To the host: two days before",
+  host_thanks: "To the host: the morning after",
   sign_in: "Sign-in link",
   hq_alert: "Alert to HQ",
 };
