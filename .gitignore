@@ -33,3 +33,6 @@ dist-ssr
 docs/session-notes/
 *.attendance.csv
 attendance-*.csv
+
+# Lists of real homes and the people who host: kept on the Locations page, never here.
+docs/*Locations*

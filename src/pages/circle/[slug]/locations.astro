@@ -91,6 +91,7 @@ const locations = await listLocations(env.DB, circle, new Date());
             )}
             <span class="block text-sm text-muted-foreground">
               {l.capacity} chairs
+              {!l.address?.trim() && " · no address yet"}
               {l.upcoming > 0 &&
                 ` · ${l.upcoming} upcoming ${l.upcoming === 1 ? "date" : "dates"}`}
               {l.lastUsed &&
@@ -98,7 +99,8 @@ const locations = await listLocations(env.DB, circle, new Date());
             </span>
             {l.hostName && (
               <span class="block text-sm text-muted-foreground">
-                {l.hostName}'s home
+                Hosted by {l.hostName}
+                {!l.hostEmail && " · no email, so they get no host emails"}
                 {l.hostAnswer === "again" && " · happy to host again"}
                 {l.hostAnswer === "rest" && " · ready for a rest"}
               </span>

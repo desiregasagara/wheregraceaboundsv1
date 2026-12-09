@@ -1,0 +1,124 @@
+---
+// HQ: everyone running a Circle in one place — each Circle's Pair and
+// apprentices, and the hosts whose homes (or rooms) it meets in.
+import { env } from "cloudflare:workers";
+import Admin from "../../components/Admin.astro";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+if (!viewer.isHq) {
+  return new Response("This page is for HQ only.", {
+    status: 403,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+
+type Circle = { id: string; slug: string; name: string; status: string };
+type Member = {
+  circleId: string;
+  name: string | null;
+  email: string;
+  role: "pair" | "apprentice";
+  acceptedAt: string | null;
+};
+type Host = {
+  circleId: string;
+  label: string;
+  hostName: string | null;
+  hostEmail: string | null;
+  hasAddress: number;
+  isDefault: number;
+};
+
+const [circles, members, hosts] = await env.DB.batch([
+  env.DB.prepare(
+    `SELECT id, slug, name, status FROM circles
+      WHERE status != 'closed' ORDER BY status = 'active' DESC, name`,
+  ),
+  env.DB.prepare(
+    `SELECT circle_id AS circleId, name, email, role, accepted_at AS acceptedAt
+       FROM circle_members ORDER BY role = 'pair' DESC, name`,
+  ),
+  env.DB.prepare(
+    `SELECT circle_id AS circleId, label, host_name AS hostName,
+            host_email AS hostEmail, address IS NOT NULL AND TRIM(address) != '' AS hasAddress,
+            is_default AS isDefault
+       FROM locations WHERE archived_at IS NULL
+      ORDER BY is_default DESC, label`,
+  ),
+]);
+const list = (circles!.results as Circle[]).map((c) => ({
+  ...c,
+  members: (members!.results as Member[]).filter((m) => m.circleId === c.id),
+  places: (hosts!.results as Host[]).filter((h) => h.circleId === c.id),
+}));
+---
+
+<Admin title="Pairs and hosts">
+  <h1 class="mt-8 text-4xl">Pairs and hosts</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    Who runs each Circle, and where it meets. Pairs add hosts on their
+    Locations page; addresses stay there and aren't shown here.
+  </p>
+
+  {list.map((c) => (
+    <section class="mt-10">
+      <h2 class="text-2xl">
+        <a href={`/circle/${c.slug}`} class="underline underline-offset-2">
+          {c.name}
+        </a>
+        {c.status !== "active" && (
+          <span class="ml-2 text-sm text-muted-foreground">({c.status})</span>
+        )}
+      </h2>
+
+      <h3 class="eyebrow mt-4 text-muted-foreground">Pair</h3>
+      {c.members.length === 0 ? (
+        <p class="mt-1 text-sm text-muted-foreground">No one yet.</p>
+      ) : (
+        <ul class="mt-1 divide-y border-y text-sm">
+          {c.members.map((m) => (
+            <li class="flex flex-wrap justify-between gap-x-4 py-2">
+              <span>
+                <strong>{m.name ?? m.email}</strong>
+                {m.role === "apprentice" && " · apprentice"}
+                {!m.acceptedAt && " · hasn't signed in yet"}
+              </span>
+              <a href={`mailto:${m.email}`} class="underline underline-offset-2">
+                {m.email}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3 class="eyebrow mt-4 text-muted-foreground">Hosts and places</h3>
+      {c.places.length === 0 ? (
+        <p class="mt-1 text-sm text-muted-foreground">No locations yet.</p>
+      ) : (
+        <ul class="mt-1 divide-y border-y text-sm">
+          {c.places.map((h) => (
+            <li class="flex flex-wrap justify-between gap-x-4 py-2">
+              <span>
+                <strong>{h.label}</strong>
+                {h.isDefault === 1 && " · usual"}
+                {h.hostName && ` · hosted by ${h.hostName}`}
+                {!h.hasAddress && " · no address yet"}
+              </span>
+              {h.hostEmail ? (
+                <a href={`mailto:${h.hostEmail}`} class="underline underline-offset-2">
+                  {h.hostEmail}
+                </a>
+              ) : (
+                <span class="text-muted-foreground">
+                  {h.hostName ? "no email" : ""}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  ))}
+</Admin>

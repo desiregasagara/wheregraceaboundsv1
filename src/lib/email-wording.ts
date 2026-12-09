@@ -66,7 +66,7 @@ export const EMAIL_WORDING = {
   hostBriefSubject: "Who's coming on {weekday}",
   hostBriefHeading: "Who's coming",
   hostBriefMessage:
-    "{guests} coming on {when}.\n\n{pairNames} will arrive 15 minutes early, look after anyone running late, and bring the evening to a close on time, so you can simply enjoy it.",
+    "{guests} coming on {when}.\n\n{pairNames} will arrive 15 minutes early, look after anyone running late, and bring the evening to a close on time, so you can simply enjoy it.\n\nOne small thing that helps: keep a card by the door with your full address and postcode, so anyone can read it out if they ever need to call 999.",
 
   hostThanksSubject: "Thank you for last night",
   hostThanksHeading: "Thank you",

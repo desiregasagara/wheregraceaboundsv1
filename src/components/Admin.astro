@@ -10,6 +10,7 @@ const { title } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, "");
 const links: [href: string, label: string][] = [
   ["/admin", "Overview"],
+  ["/admin/people", "Pairs and hosts"],
   ["/admin/emails", "Emails"],
 ];
 ---
