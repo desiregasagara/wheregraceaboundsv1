@@ -31,7 +31,17 @@ export type Block =
   /** A link that isn't the main action, written out as a sentence. */
   | { link: string; url: string }
   /** Quieter text, e.g. "Something worrying you? Email …". */
-  | { small: string };
+  | { small: string }
+  /** A few links on one line: "Add it to your calendar: Google · Outlook". */
+  | { links: { label: string; url: string }[]; intro: string }
+  /**
+   * How it ends: a closing ("With love,") and who it's from, "The team at
+   * Where Grace Abounds" unless said. Added by render if an email has none.
+   */
+  | { signOff: string; by?: string };
+
+/** Who every automated email is signed by, unless a person signs it. */
+export const TEAM = "The team at Where Grace Abounds";
 
 export type EmailContent = {
   subject: string;
@@ -39,7 +49,15 @@ export type EmailContent = {
   preheader?: string;
   heading?: string;
   blocks: Block[];
+  /** Signed by a person (a Pair's own message or invitation), not the team. */
+  personal?: boolean;
 };
+
+/** The blocks, ending with the team's sign-off unless it's signed already. */
+const withSignOff = (content: EmailContent): Block[] =>
+  content.personal || content.blocks.some((b) => "signOff" in b)
+    ? content.blocks
+    : [...content.blocks, { signOff: "With love," }];
 
 export type RenderedEmail = { subject: string; text: string; html: string };
 
@@ -54,7 +72,13 @@ const body = `font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:
 
 /** The plain-text version. */
 export function toText(content: EmailContent): string {
-  const parts = content.blocks.map((block) => {
+  const parts = withSignOff(content).map((block) => {
+    if ("signOff" in block) return `${block.signOff}\n${block.by ?? TEAM}`;
+    if ("links" in block)
+      return [
+        block.intro,
+        ...block.links.map((l) => `${l.label}: ${l.url}`),
+      ].join("\n");
     if ("p" in block) return block.p;
     if ("lines" in block) return block.lines.join("\n");
     if ("button" in block) return `${block.button}:\n${block.url}`;
@@ -66,8 +90,20 @@ export function toText(content: EmailContent): string {
 
 /** The HTML version: tables and inline styles, which every email app understands. */
 export function toHtml(content: EmailContent): string {
-  const blocks = content.blocks
+  const blocks = withSignOff(content)
     .map((block) => {
+      if ("signOff" in block) {
+        return `<p style="${body}">${escape(block.signOff)}<br>${escape(block.by ?? TEAM)}</p>`;
+      }
+      if ("links" in block) {
+        const links = block.links
+          .map(
+            (l) =>
+              `<a href="${escape(l.url)}" style="color:${BRAND.green}">${escape(l.label)}</a>`,
+          )
+          .join(" &middot; ");
+        return `<p style="${body}">${escape(block.intro)} ${links}</p>`;
+      }
       if ("p" in block) {
         return `<p style="${body}">${escape(block.p).replace(/\n/g, "<br>")}</p>`;
       }

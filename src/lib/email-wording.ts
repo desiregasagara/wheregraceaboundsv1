@@ -10,49 +10,52 @@
 // (a moved date's old time).
 
 export const EMAIL_WORDING = {
+  /** Who guest emails are signed by, under "With love,". */
+  signature: "The team at Where Grace Abounds",
+
   seatedSubject: "Your seat for {date}",
   seatedHeading: "There's a chair for you",
   seatedMessage:
-    "There's a chair for you at {circle} on {when}. Your hosts for the evening are {pairNames}, and they're looking forward to meeting you.\n\nThe location stays a secret until two days before, when we'll email it to you.",
+    "There's a chair for you at a secret cosy location on {when}. Your hosts for the evening are {pairNames}, and they're looking forward to meeting you.\n\nWe'll email you the location two days before.",
 
   waitlistedSubject: "You're on the waitlist for {date}",
   waitlistedHeading: "You're on the waitlist",
   waitlistedMessage:
-    "{circle} is full for {when}, so you're on the waitlist. If a chair opens up, it's yours, and we'll email you straight away.",
+    "The evening on {when} is full, so you're on the waitlist. If a chair opens up, it's yours, and we'll email you straight away.",
 
   pendingSubject: "Thank you for asking to come on {date}",
   pendingHeading: "Thank you for asking",
   pendingMessage:
-    "Thank you for asking to join {circle} on {when}. {pairNames}, your hosts for the evening, like to welcome each new guest themselves. We'll email you as soon as they have.",
+    "Thank you for asking to join us on {when}. {pairNames}, your hosts for the evening, like to welcome each new guest themselves. We'll email you as soon as they have.",
 
   promotedSubject: "A chair is yours for {date}",
   promotedHeading: "A chair is yours",
   promotedMessage:
-    "Good news: there's now a chair for you at {circle} on {when}.\n\nYour hosts for the evening are {pairNames}.",
+    "Good news: there's now a chair for you at a secret cosy location on {when}.\n\nYour hosts for the evening are {pairNames}.",
 
   stillComingSubject: "Still coming on {date}?",
   stillComingHeading: "Still coming?",
   stillComingMessage:
-    "You have a chair at {circle} on {when}, and we hope you can still come.\n\nIf you can't, please let us know, so someone else can have your chair. If you're coming, there's nothing to do: we'll email you the location two days before.",
+    "You have a chair on {when}, and we hope you can still come.\n\nIf you can't, please let us know, so someone else can have your chair. If you're coming, there's nothing to do: we'll email you the location two days before.",
 
   addressSubject: "Where we're meeting on {weekday}",
   addressHeading: "Here's where we're meeting",
   addressMessage: "Here's where we're meeting on {when}:",
 
-  movedSubject: "{circle} has moved to {date}",
+  movedSubject: "Your gathering has moved to {date}",
   movedHeading: "A change of date",
   movedMessage:
-    "{circle}'s gathering has moved from {was} to {when}. Your place is kept.",
+    "Your gathering has moved from {was} to {when}. Your place is kept.",
 
-  skippedSubject: "{circle} isn't meeting on {date}",
+  skippedSubject: "The gathering on {date} isn't going ahead",
   skippedHeading: "This one isn't going ahead",
   skippedMessage:
-    "We're sorry: {circle}'s gathering on {when} isn't going ahead. We'd love to see you at the next one.",
+    "We're sorry: the gathering on {when} isn't going ahead. We'd love to see you at the next one.",
 
   declinedSubject: "About {date}",
   declinedHeading: "Not this time",
   declinedMessage:
-    "Thank you for wanting to join {circle} on {when}. There isn't a place this time, but we'd love to see you at a future gathering.",
+    "Thank you for wanting to join us on {when}. There isn't a place this time, but we'd love to see you at a future gathering.",
 
   interestSubject: "We'll let you know when there's a seat near you",
   interestHeading: "We'll let you know",

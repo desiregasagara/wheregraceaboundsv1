@@ -30,9 +30,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   // The site's own country (Site settings); the form only asks for a city.
   const { country } = (await getEntry("site", "main"))!.data;
-  const outcome = await requestPlace(placeDeps(locals), {
+  const deps = placeDeps(locals);
+  const keepPosted = form.has("keepPosted");
+  const outcome = await requestPlace(deps, {
     name,
     email: formText(form, "email"),
+    keepPosted,
     via: {
       kind: "city",
       city: formText(form, "city"),
@@ -41,5 +44,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
     },
   });
   const status = outcome.outcome === "invalid" ? 400 : 200;
-  return Response.json(rsvpResult(outcome, wording, name), { status });
+  // With Kit's API key set, the mailing list is joined from our own email:
+  // the page then doesn't send them to Kit itself (no second email).
+  const emailed = ["seated", "waitlisted", "pending", "interest"].includes(
+    outcome.outcome,
+  );
+  return Response.json(
+    {
+      ...rsvpResult(outcome, wording, name),
+      updatesByEmail: Boolean(deps.updatesByEmail && keepPosted && emailed),
+    },
+    { status },
+  );
 };

@@ -377,7 +377,7 @@ describe("changing a date", () => {
     ).toEqual({ ok: true });
     await settle();
     expect(sent[0]!.subject).toBe(
-      "Cambridge has moved to Saturday 12 December",
+      "Your gathering has moved to Saturday 12 December",
     );
     expect(sent[0]!.text).toContain(
       "from Friday 11 December, 7pm to Saturday 12 December, 6:30pm",
@@ -662,7 +662,7 @@ describe("skipping a date", () => {
     await settle();
     expect(await statusOf("Ada")).toBe("cancelled");
     expect(sent[0]!.subject).toBe(
-      "Cambridge isn't meeting on Friday 11 December",
+      "The gathering on Friday 11 December isn't going ahead",
     );
   });
 });

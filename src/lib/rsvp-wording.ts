@@ -56,21 +56,21 @@ export const RSVP_WORDING = {
   checkDetailsText: "Please check your name and email address.",
 
   // A Circle's share link (/c/<slug>).
-  shareHeading: "Join {circle}",
+  shareHeading: "You're invited",
   shareIntro: "{pairNames} would love you to join.",
   shareNoDate:
     "No date is open just now. Leave your details and we'll email you when the next one is.",
   // A friend's link (/g/<gathering>).
   friendHeading: "{inviter} has saved you a chair",
-  friendIntro: "Join them at {circle} on {when}.",
+  friendIntro: "Join them at a secret cosy location on {when}.",
   friendLaterIntro:
-    "That evening has passed, but there's a chair for you at {circle}'s next one, on {when}.",
+    "That evening has passed, but there's a chair for you at the next one, on {when}.",
   formButton: "Pull up a chair",
 
   // Cancelling (/cancel).
   cancelHeading: "Can't make it?",
   cancelText:
-    "This gives up your place at {circle} on {when}, so someone else can have your chair.",
+    "This gives up your place on {when}, so someone else can have your chair.",
   cancelButton: "Give up my chair",
   cancelDoneHeading: "Thank you for letting us know.",
   cancelDoneText: "We'll pass your chair on. We hope to see you another time.",

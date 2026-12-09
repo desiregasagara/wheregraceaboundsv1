@@ -105,7 +105,7 @@ describe("asking for a place from the homepage", () => {
       replyTo: "pair@example.com",
     });
     expect(sent[0]!.text).toContain(
-      "The location stays a secret until two days before",
+      "We'll email you the location two days before.",
     );
     expect(sent[0]!.text).toMatch(/\/g\/cambridge-2026-12-11\?from=/);
     expect(sent[0]!.text).toContain(
@@ -250,7 +250,7 @@ describe("booking ahead", () => {
     });
     await settle();
     expect(sent[0]!.text).toContain(
-      "Add it to your calendar\nhttps://www.example.com/calendar/cambridge-2027-01-08.ics",
+      "Google: https://www.example.com/calendar/add/google/cambridge-2027-01-08",
     );
   });
 
@@ -589,5 +589,36 @@ describe("still coming?", () => {
     await january("Ada");
     const { d } = deps(new Date("2027-01-07T12:00:00Z"));
     expect(await sendStillComing(d)).toBe(0);
+  });
+});
+
+describe("updates from our own email", () => {
+  it("asks those who ticked the box, only when it's set up", async () => {
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    const withKit = { ...d, updatesByEmail: true };
+    await requestPlace(withKit, {
+      name: "Ada",
+      email: "ada@example.com",
+      via: { kind: "city", city: "Cambridge" },
+      keepPosted: true,
+    });
+    await requestPlace(withKit, {
+      name: "Ben",
+      email: "ben@example.com",
+      via: { kind: "city", city: "Cambridge" },
+    });
+    await requestPlace(d, {
+      name: "Cy",
+      email: "cy@example.com",
+      via: { kind: "city", city: "Ely" },
+      keepPosted: true,
+    });
+    await settle();
+    const text = (to: string) => sent.find((e) => e.to === to)!.text;
+    expect(text("ada@example.com")).toMatch(
+      /Yes, send me the occasional update\nhttps:\/\/www\.example\.com\/updates\?t=\d+-/,
+    );
+    expect(text("ben@example.com")).not.toContain("/updates?t=");
+    expect(text("cy@example.com")).not.toContain("/updates?t=");
   });
 });

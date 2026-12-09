@@ -1,0 +1,75 @@
+---
+// The "yes, send me the occasional update" link in guest emails:
+// /updates?t=<signed token>. Opening it only asks: email scanners open links,
+// so only pressing the button adds someone to the mailing list (in Kit, as
+// already confirmed, so Kit sends nothing of its own).
+import { env } from "cloudflare:workers";
+import SmallPage from "../components/SmallPage.astro";
+import { subscribe, kitSettings } from "../lib/server/kit";
+import { readUpdatesToken } from "../lib/server/links";
+import { formText, placeDeps } from "../lib/server/requests";
+
+export const prerender = false;
+
+const deps = placeDeps(Astro.locals);
+let token = Astro.url.searchParams.get("t") ?? "";
+let state: "ask" | "done" | "failed" = "ask";
+
+if (Astro.request.method === "POST")
+  token = formText(await Astro.request.formData(), "t");
+const personId = await readUpdatesToken(deps.linkSecret, token);
+const person = personId
+  ? await env.DB.prepare("SELECT name, email, city FROM people WHERE id = ?")
+      .bind(personId)
+      .first<{ name: string; email: string | null; city: string | null }>()
+  : null;
+const kit = kitSettings(env);
+
+if (Astro.request.method === "POST" && person?.email && kit) {
+  try {
+    await subscribe(kit, {
+      email: person.email,
+      firstName: person.name.trim().split(/\s+/)[0] ?? person.name,
+      city: person.city,
+    });
+    state = "done";
+  } catch (err) {
+    console.error("Adding to the mailing list failed", err);
+    state = "failed";
+  }
+}
+---
+
+<SmallPage title="The occasional update">
+  {!person?.email || !kit ? (
+    <p>
+      This link doesn't work any more. You can tick "Send me the occasional
+      update" when you next sign up, or email hello@wheregraceabounds.com.
+    </p>
+  ) : state === "done" ? (
+    <>
+      <h1 class="text-4xl">You're on the list.</h1>
+      <p class="mt-4">
+        We'll send you the occasional update. Every one has a link to step away
+        whenever you like.
+      </p>
+    </>
+  ) : (
+    <>
+      <h1 class="text-4xl">The occasional update?</h1>
+      <p class="mt-4">
+        News from Where Grace Abounds now and then, to {person.email}. You can
+        step away anytime.
+      </p>
+      {state === "failed" && (
+        <p role="alert" class="mt-4 text-sm">
+          That didn't work just now. Please try again in a moment.
+        </p>
+      )}
+      <form method="post" class="mt-8">
+        <input type="hidden" name="t" value={token} />
+        <button class="btn-primary">Yes, send me updates</button>
+      </form>
+    </>
+  )}
+</SmallPage>

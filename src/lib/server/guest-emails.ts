@@ -61,20 +61,42 @@ export type PlaceEmailData = {
   pairNames: string;
   cancelUrl: string;
   friendUrl: string;
-  /** The "add to calendar" file (/calendar/<gathering>.ics). */
-  calendarUrl: string;
+  /** "Add to calendar" links: Google, Outlook, and a file for the rest. */
+  calendar: { google: string; outlook: string; other: string };
+  /** For someone who ticked "send me updates": the link to say yes. */
+  updatesUrl?: string | undefined;
   concernEmail: string;
 };
 
 /** The "add to calendar" line: the date and area, never the address. */
-const calendarLink = (d: PlaceEmailData): Block => ({
-  link: "Add it to your calendar",
-  url: d.calendarUrl,
+const calendarLink = (
+  d: PlaceEmailData,
+  intro = "Add it to your calendar:",
+): Block => ({
+  intro,
+  links: [
+    { label: "Google", url: d.calendar.google },
+    { label: "Outlook", url: d.calendar.outlook },
+    { label: "Apple and others", url: d.calendar.other },
+  ],
 });
 
 /** The close of every guest email. */
-const signOff = (concernEmail: string, closing = "With love,"): Block[] => [
-  { p: `${closing}\nWhere Grace Abounds` },
+/** "Yes, send me updates", for someone who ticked the box on the homepage. */
+const updatesLink = (url: string | undefined): Block[] =>
+  url
+    ? [
+        { p: "You asked for the occasional update from the community." },
+        { link: "Yes, send me the occasional update", url },
+      ]
+    : [];
+
+const signOff = (
+  concernEmail: string,
+  closing = "With love,",
+  by: string = EMAIL_WORDING.signature,
+): Block[] => [
+  { signOff: closing, by },
   { small: `Something worrying you? Email ${concernEmail}.` },
 ];
 
@@ -100,7 +122,8 @@ export function seatedEmail(
         link: "Can't come any more? Let us know, so someone else can have your chair.",
         url: d.cancelUrl,
       },
-      ...signOff(d.concernEmail),
+      ...updatesLink(d.updatesUrl),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }
@@ -122,7 +145,8 @@ export function waitlistedEmail(
         link: "Changed your mind? You can leave the waitlist here.",
         url: d.cancelUrl,
       },
-      ...signOff(d.concernEmail),
+      ...updatesLink(d.updatesUrl),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }
@@ -141,7 +165,8 @@ export function pendingEmail(
       { p: `Hi ${v["name"]},` },
       ...message(w.pendingMessage, v),
       { link: "Changed your mind? You can withdraw here.", url: d.cancelUrl },
-      ...signOff(d.concernEmail),
+      ...updatesLink(d.updatesUrl),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }
@@ -169,7 +194,7 @@ export function promotedEmail(
         link: "Can't come after all? Let us know, so someone else can have your chair.",
         url: d.cancelUrl,
       },
-      ...signOff(d.concernEmail),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }
@@ -192,7 +217,7 @@ export function stillComingEmail(
       ...message(w.stillComingMessage, v),
       { button: "I can't come any more", url: d.cancelUrl },
       calendarLink(d),
-      ...signOff(d.concernEmail),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }
@@ -203,6 +228,7 @@ export function interestEmail(
     name: string;
     city: string;
     concernEmail: string;
+    updatesUrl?: string | undefined;
   },
   w: EmailWording = EMAIL_WORDING,
 ) {
@@ -218,7 +244,8 @@ export function interestEmail(
         small:
           "If you'd rather we didn't keep your details, reply and say so, and we'll remove them.",
       },
-      ...signOff(d.concernEmail),
+      ...updatesLink(d.updatesUrl),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }
@@ -305,7 +332,7 @@ export function addressEmail(
         link: "Can't come any more? Let us know, so someone else can have your chair.",
         url: data.cancelUrl,
       },
-      ...signOff(data.concernEmail, "See you there,"),
+      ...signOff(data.concernEmail, "See you there,", w.signature),
     ],
   });
 }
@@ -330,7 +357,7 @@ export function declinedEmail(
       { p: `Hi ${v["name"]},` },
       ...message(w.declinedMessage, v),
       { button: "Sign up for another date", url: d.siteUrl },
-      ...signOff(d.concernEmail),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }
@@ -350,12 +377,12 @@ export function movedEmail(
     blocks: [
       { p: `Hi ${v["name"]},` },
       ...message(w.movedMessage, v),
-      { ...calendarLink(d), link: "Update your calendar" },
+      calendarLink(d, "Update your calendar:"),
       {
         link: "Can't make the new time? Let us know, so someone else can have your chair.",
         url: d.cancelUrl,
       },
-      ...signOff(d.concernEmail),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }
@@ -380,7 +407,7 @@ export function skippedEmail(
       { p: `Hi ${v["name"]},` },
       ...message(w.skippedMessage, v),
       { button: "See the next gathering", url: d.siteUrl },
-      ...signOff(d.concernEmail),
+      ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });
 }

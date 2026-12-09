@@ -87,3 +87,24 @@ export async function readFriendToken(
   const expected = await sign(secret, `friend:${match[1]}:${gatheringId}`);
   return sameText(match[2]!, expected) ? Number(match[1]) : null;
 }
+
+/**
+ * The "yes, send me updates" link in a guest's email, for one person: it
+ * leads to a page whose button adds them to the mailing list (updates.astro).
+ */
+export async function updatesToken(
+  secret: string,
+  personId: number,
+): Promise<string> {
+  return `${personId}-${await sign(secret, `updates:${personId}`)}`;
+}
+
+export async function readUpdatesToken(
+  secret: string,
+  token: string,
+): Promise<number | null> {
+  const match = /^(\d{1,12})-([0-9a-f]{32})$/.exec(token.trim());
+  if (!match) return null;
+  const expected = await sign(secret, `updates:${match[1]}`);
+  return sameText(match[2]!, expected) ? Number(match[1]) : null;
+}

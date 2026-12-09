@@ -12,7 +12,11 @@ const place = {
   pairNames: "Des & Yolanda",
   cancelUrl: "https://example.com/cancel",
   friendUrl: "https://example.com/g/x",
-  calendarUrl: "https://example.com/calendar/x.ics",
+  calendar: {
+    google: `https://example.com/calendar/add/google/example`,
+    outlook: `https://example.com/calendar/add/outlook/example`,
+    other: `https://example.com/calendar/example.ics`,
+  },
   concernEmail: "hello@example.com",
 };
 

@@ -30,15 +30,21 @@ export const emailWording = defineType({
   title: "Email wording",
   type: "document",
   description: PLACEHOLDERS,
-  groups: EDITABLE_EMAILS.map(([name, title], i) => ({
-    name,
-    title,
-    ...(i === 0 && { default: true }),
-  })),
-  fields: EDITABLE_EMAILS.flatMap(([name]) => [
-    field(`${name}Subject` as EmailWordingKey, "Subject", name),
-    field(`${name}Heading` as EmailWordingKey, "Heading", name),
-    field(`${name}Message` as EmailWordingKey, "Message", name),
-  ]),
+  groups: [
+    ...EDITABLE_EMAILS.map(([name, title], i) => ({
+      name,
+      title,
+      ...(i === 0 && { default: true }),
+    })),
+    { name: "signOff", title: "Sign-off" },
+  ],
+  fields: [
+    ...EDITABLE_EMAILS.flatMap(([name]) => [
+      field(`${name}Subject` as EmailWordingKey, "Subject", name),
+      field(`${name}Heading` as EmailWordingKey, "Heading", name),
+      field(`${name}Message` as EmailWordingKey, "Message", name),
+    ]),
+    field("signature", "Signed by (under “With love,”)", "signOff"),
+  ],
   preview: { prepare: () => ({ title: "Email wording" }) },
 });

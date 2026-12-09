@@ -21,6 +21,7 @@ export function placeDeps(locals: App.Locals): Deps {
     send: (email, key) => sendEmail(email, settings, key),
     later: (work) => locals.cfContext.waitUntil(work),
     loadWording: loadEmailWording,
+    updatesByEmail: Boolean(env.KIT_API_KEY),
   };
 }
 

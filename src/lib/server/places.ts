@@ -29,6 +29,7 @@ import {
   friendToken,
   readCancelToken,
   readFriendToken,
+  updatesToken,
 } from "./links";
 import {
   cancelByToken,
@@ -41,6 +42,7 @@ import {
   fillFromWaitlist,
 } from "./seats";
 import { EMAIL_WORDING, type EmailWording } from "../email-wording";
+import { calendarLinks } from "../calendar";
 
 export type Deps = {
   db: D1Database;
@@ -54,7 +56,19 @@ export type Deps = {
   later: (work: Promise<unknown>) => void;
   /** HQ's email wording from Sanity; without it, the standard wording. */
   loadWording?: () => Promise<EmailWording>;
+  /**
+   * The mailing list is joined through our own email (Kit's API key is set):
+   * a guest who ticked "updates" gets a link in their email, and Kit sends
+   * nothing of its own.
+   */
+  updatesByEmail?: boolean;
 };
+
+/** The "yes, send me updates" link for someone who asked for updates, if used. */
+async function updatesUrlFor(deps: Deps, personId: number, asked: boolean) {
+  if (!asked || !deps.updatesByEmail) return undefined;
+  return `${deps.siteUrl}/updates?t=${await updatesToken(deps.linkSecret, personId)}`;
+}
 
 /** The email wording to use: HQ's from Sanity, or the standard wording. */
 export const wordingFor = async (deps: Pick<Deps, "loadWording">) =>
@@ -87,6 +101,8 @@ export type PlaceRequest = {
   email: string;
   phone?: string | undefined;
   via: Via;
+  /** They ticked "send me the occasional update" (the homepage form). */
+  keepPosted?: boolean;
 };
 
 export type GatheringSummary = {
@@ -230,7 +246,7 @@ export async function placeEmailData(
     pairNames: g.pairNames,
     cancelUrl: `${deps.siteUrl}/cancel?t=${cancel}`,
     friendUrl: `${deps.siteUrl}/g/${g.id}?from=${friend}`,
-    calendarUrl: `${deps.siteUrl}/calendar/${g.id}.ics`,
+    calendar: calendarLinks(deps.siteUrl, g.id),
     concernEmail: deps.concernEmail,
   };
 }
@@ -420,7 +436,16 @@ export async function requestPlace(
         {
           to: request.email.trim().toLowerCase(),
           ...interestEmail(
-            { name, city: place, concernEmail: deps.concernEmail },
+            {
+              name,
+              city: place,
+              concernEmail: deps.concernEmail,
+              updatesUrl: await updatesUrlFor(
+                deps,
+                personId,
+                request.keepPosted === true,
+              ),
+            },
             await wordingFor(deps),
           ),
         },
@@ -470,7 +495,14 @@ export async function requestPlace(
     return { outcome: "already", gathering: summary(g) };
 
   const to = request.email.trim().toLowerCase();
-  const data = await placeEmailData(deps, { ...result, personId, name }, g);
+  const data = {
+    ...(await placeEmailData(deps, { ...result, personId, name }, g)),
+    updatesUrl: await updatesUrlFor(
+      deps,
+      personId,
+      request.keepPosted === true,
+    ),
+  };
   const pairReply = g.pairEmails[0];
   const email = {
     seated: seatedEmail,

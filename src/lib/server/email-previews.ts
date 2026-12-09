@@ -24,7 +24,11 @@ const place = {
   pairNames: "Des & Yolanda",
   cancelUrl: `${SITE}/cancel`,
   friendUrl: `${SITE}/g/example`,
-  calendarUrl: `${SITE}/calendar/example.ics`,
+  calendar: {
+    google: `${SITE}/calendar/add/google/example`,
+    outlook: `${SITE}/calendar/add/outlook/example`,
+    other: `${SITE}/calendar/example.ics`,
+  },
   concernEmail: "hello@wheregraceabounds.com",
 };
 

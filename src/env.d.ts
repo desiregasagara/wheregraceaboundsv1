@@ -20,6 +20,10 @@ interface Env {
   TURNSTILE_SECRET_KEY?: string;
   /** Checks that calls to /api/resend-webhook come from Resend. */
   RESEND_WEBHOOK_SECRET?: string;
+  /** Kit's API key (v4): mailing-list sign-ups confirmed from our email. */
+  KIT_API_KEY?: string;
+  /** Optional Kit tag for those sign-ups. */
+  KIT_TAG_ID?: string;
 }
 declare namespace Cloudflare {
   interface Env {
@@ -28,5 +32,7 @@ declare namespace Cloudflare {
     LINK_SECRET?: string;
     TURNSTILE_SECRET_KEY?: string;
     RESEND_WEBHOOK_SECRET?: string;
+    KIT_API_KEY?: string;
+    KIT_TAG_ID?: string;
   }
 }

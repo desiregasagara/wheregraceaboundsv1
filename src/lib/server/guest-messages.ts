@@ -93,6 +93,7 @@ export async function messageGuests(
       to: guest.email!,
       replyTo: actor,
       ...render({
+        personal: true,
         subject,
         preheader: paragraphs[0]!.slice(0, 120),
         heading: subject,

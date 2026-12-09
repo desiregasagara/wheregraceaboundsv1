@@ -1,9 +1,14 @@
 ---
 import type { CollectionEntry } from "astro:content";
 import Photo from "./Photo.astro";
+import SignupForm from "./SignupForm.astro";
 
-type Props = { closing: CollectionEntry<"home">["data"]["closing"] };
-const { closing } = Astro.props;
+type Props = {
+  closing: CollectionEntry<"home">["data"]["closing"];
+  /** The sign-up button's words (the hero's). */
+  button: string;
+};
+const { closing, button } = Astro.props;
 ---
 
 <section class="border-t border-border bg-card">
@@ -15,8 +20,10 @@ const { closing } = Astro.props;
     <p class="mx-auto mt-6 max-w-md text-lg text-muted-foreground">
       {closing.text}
     </p>
-    <a href="#join" data-focus-signup class="btn-primary mt-10">
-      {closing.button}
-    </a>
+    <!-- The sign-up form, once people know what they're signing up for. Every
+         "Pull up a chair" on the page scrolls here (#join). -->
+    <div id="join" class="mx-auto mt-10 max-w-xl scroll-mt-28 text-left">
+      <SignupForm source="Homepage" button={button} />
+    </div>
   </div>
 </section>

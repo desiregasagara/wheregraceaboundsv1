@@ -1,10 +1,9 @@
 ---
 // The opening: "Come as you are." slowly comes into focus, then the
-// introduction and sign-up form follow (focus-in and rise-after, in
+// introduction and one "Pull up a chair" button follow (focus-in and rise-after, in
 // styles.css). The hero photo in Sanity is only used for link previews (see
 // src/pages/index.astro).
 import type { CollectionEntry } from "astro:content";
-import SignupForm from "./SignupForm.astro";
 
 type Props = {
   hero: CollectionEntry<"home">["data"]["hero"];
@@ -23,8 +22,10 @@ const { hero, intro, nextGathering } = Astro.props;
   <div class="rise-after">
     <p class="mx-auto mt-10 max-w-xl text-lg text-muted-foreground">{intro}</p>
     <p class="eyebrow mt-6 text-primary">{nextGathering}</p>
-    <div id="join" class="mx-auto mt-8 max-w-xl scroll-mt-28 text-left">
-      <SignupForm source="Homepage" button={hero.signupButton} />
-    </div>
+    <!-- One action, after the idea: the form waits at the end of the page,
+         after what an evening is like (Closing.astro). -->
+    <a href="#join" data-focus-signup class="btn-primary mt-10">
+      {hero.signupButton}
+    </a>
   </div>
 </section>

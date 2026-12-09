@@ -11,7 +11,11 @@ const place = {
   pairNames: "Désiré & Yolanda",
   cancelUrl: "https://www.example.com/cancel?t=1-1-abc",
   friendUrl: "https://www.example.com/g/cambridge-2026-12-11?from=2-def",
-  calendarUrl: "https://www.example.com/calendar/cambridge-2026-12-11.ics",
+  calendar: {
+    google: `https://www.example.com/calendar/add/google/example`,
+    outlook: `https://www.example.com/calendar/add/outlook/example`,
+    other: `https://www.example.com/calendar/example.ics`,
+  },
   concernEmail: "hello@example.com",
 };
 
@@ -21,12 +25,20 @@ describe("the email layout", () => {
     expect(email.subject).toBe("Your seat for Friday 11 December");
     for (const words of [
       "Hi Priya,",
-      "There's a chair for you at Cambridge on Friday 11 December, 7pm.",
-      "The location stays a secret until two days before",
+      "There's a chair for you at a secret cosy location on Friday 11 December, 7pm.",
+      "We'll email you the location two days before.",
     ]) {
       expect(email.text).toContain(words);
       expect(email.html).toContain(words);
     }
+    // Calendar links for Google, Outlook and the rest.
+    expect(email.text).toContain(
+      "Add it to your calendar:\nGoogle: https://www.example.com/calendar/add/google/example",
+    );
+    expect(email.html).toContain("Apple and others</a>");
+    // Signed by the team, and never naming the Circle.
+    expect(email.text).toContain("With love,\nThe team at Where Grace Abounds");
+    expect(email.text).not.toContain("Cambridge");
     // The friend link is the button; cancelling is a quieter link.
     expect(email.text).toContain(`Bring a friend:\n${place.friendUrl}`);
     expect(email.html).toContain(`href="${place.friendUrl}"`);

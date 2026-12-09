@@ -140,6 +140,7 @@ export async function makeApprentice(
         to: person.email,
         replyTo: actor,
         ...render({
+          personal: true,
           subject: `Would you journey with us at ${circle.name}?`,
           heading: "Would you journey with us?",
           blocks: [
@@ -186,6 +187,7 @@ export async function inviteToHost(
         to: person.email,
         replyTo: actor,
         ...render({
+          personal: true,
           subject: "Would you host a gathering?",
           heading: "Would you host a gathering?",
           blocks: [
@@ -333,6 +335,7 @@ export async function commission(
           to,
           replyTo: actor,
           ...render({
+            personal: true,
             subject: `You're commissioned: ${name}`,
             heading: "You're commissioned",
             blocks: [

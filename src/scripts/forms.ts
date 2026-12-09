@@ -26,7 +26,13 @@ export type Submission = { subject: string; fields: Record<string, string> };
 type KitSubmission = { form: KitForm; fields: KitFields };
 
 /** What the site says after a sign-up (src/lib/rsvp-result.ts). */
-export type RsvpReply = { outcome: string; heading: string; text: string };
+export type RsvpReply = {
+  outcome: string;
+  heading: string;
+  text: string;
+  /** Our email will ask them to confirm updates (see api/rsvp.ts). */
+  updatesByEmail?: boolean;
+};
 
 /** Replies that mean "please fix something and try again", not "it failed". */
 const TRY_AGAIN = new Set(["invalid", "check_failed"]);
@@ -87,7 +93,9 @@ export async function submitForm(
   options: Options = {},
 ): Promise<RsvpReply> {
   const reply = await submitRsvp(data);
-  if (!TRY_AGAIN.has(reply.outcome)) {
+  // With updatesByEmail, our own email asks them to confirm updates, so Kit
+  // isn't sent them here (it would send a second email of its own).
+  if (!TRY_AGAIN.has(reply.outcome) && !reply.updatesByEmail) {
     for (const { form, fields } of kitSubmissions(data, options)) {
       await submitToKit(form, fields).catch(console.error);
     }
@@ -226,9 +234,7 @@ function initSignupLinks() {
   for (const link of document.querySelectorAll("[data-focus-signup]")) {
     link.addEventListener("click", (event) => {
       const join = document.getElementById("join");
-      const input = join?.querySelector<HTMLInputElement>(
-        'input[name="first_name"]',
-      );
+      const input = join?.querySelector<HTMLInputElement>('input[name="city"]');
       if (!join || !input) return;
       // Scroll here rather than following the link, which would move the
       // cursor back to the link itself. The cursor goes in once the scroll

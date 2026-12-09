@@ -109,6 +109,21 @@ describe("submitForm", () => {
     ]);
   });
 
+  it("leaves Kit to our own email when the site says it'll ask them", async () => {
+    const calls = mockSite({
+      status: 200,
+      body: { ...seated, updatesByEmail: true },
+    });
+    await submitForm(
+      formData({
+        first_name: "Ada",
+        email: "ada@example.com",
+        keepPosted: "on",
+      }),
+    );
+    expect(calls().map((c) => c.url)).toEqual(["/api/rsvp"]);
+  });
+
   it("keeps the place if Kit fails", async () => {
     mockSite({ status: 200, body: seated }, [{ status: 500, body: {} }]);
     vi.spyOn(console, "error").mockImplementation(() => {});
