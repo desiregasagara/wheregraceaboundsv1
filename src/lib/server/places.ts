@@ -13,6 +13,7 @@ import { dbTime, describeLocal, describeLocalDate } from "../time";
 import { sendAddressEmails, ADDRESS_HOURS_BEFORE } from "./address-emails";
 import { looksLikeEmail } from "./auth";
 import type { Email } from "./email";
+import { logEmail } from "./email-log";
 import {
   interestEmail,
   pairApprovalEmail,
@@ -179,21 +180,14 @@ export async function deliver(
       email,
       rsvpId ? `${kind}-${rsvpId}-${dbTime(deps.now)}` : undefined,
     );
-    await deps.db
-      .prepare(
-        "INSERT INTO email_log (rsvp_id, kind, to_email, provider_id) VALUES (?, ?, ?, ?)",
-      )
-      .bind(rsvpId, kind, email.to, id)
-      .run();
+    await logEmail(deps.db, { kind, email, rsvpId, providerId: id }, deps.now);
   } catch (err) {
     console.error(`The "${kind}" email to ${email.to} failed`, err);
-    await deps.db
-      .prepare(
-        "INSERT INTO email_log (rsvp_id, kind, to_email, error) VALUES (?, ?, ?, ?)",
-      )
-      .bind(rsvpId, kind, email.to, String(err))
-      .run()
-      .catch(console.error);
+    await logEmail(
+      deps.db,
+      { kind, email, rsvpId, error: String(err) },
+      deps.now,
+    ).catch(console.error);
   }
 }
 

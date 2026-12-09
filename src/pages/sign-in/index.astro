@@ -14,6 +14,7 @@ import {
 import { sendEmail } from "../../lib/server/email";
 import { render } from "../../lib/server/email-layout";
 import { hqEmails, safeNext } from "../../lib/server/viewer";
+import { logEmail } from "../../lib/server/email-log";
 
 export const prerender = false;
 
@@ -38,28 +39,39 @@ if (Astro.request.method === "POST") {
         const link = new URL("/sign-in/continue", Astro.url.origin);
         link.searchParams.set("token", token);
         link.searchParams.set("next", next);
-        await sendEmail(
-          {
-            to: email,
-            ...render({
-              subject: "Your sign-in link for Where Grace Abounds",
-              preheader: `It works once, for ${LOGIN_LINK_MINUTES} minutes.`,
-              heading: "Sign in",
-              blocks: [
-                { p: "Here's your link to sign in to Where Grace Abounds." },
-                { button: "Sign in", url: link.href },
-                {
-                  small: `It works once, for the next ${LOGIN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
-                },
-              ],
-            }),
-          },
-          {
+        const message = {
+          to: email,
+          ...render({
+            subject: "Your sign-in link for Where Grace Abounds",
+            preheader: `It works once, for ${LOGIN_LINK_MINUTES} minutes.`,
+            heading: "Sign in",
+            blocks: [
+              { p: "Here's your link to sign in to Where Grace Abounds." },
+              { button: "Sign in", url: link.href },
+              {
+                small: `It works once, for the next ${LOGIN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+              },
+            ],
+          }),
+        };
+        let providerId: string | null = null;
+        let error: string | null = null;
+        try {
+          providerId = await sendEmail(message, {
             apiKey: env.RESEND_API_KEY,
             from: env.EMAIL_FROM,
             dev: import.meta.env.DEV,
-          },
-        ).catch((err: unknown) => console.error("Sign-in email failed", err));
+          });
+        } catch (err) {
+          console.error("Sign-in email failed", err);
+          error = String(err);
+        }
+        // Logged without its content: the link would sign someone in.
+        await logEmail(
+          env.DB,
+          { kind: "sign_in", email: message, providerId, error },
+          new Date(),
+        ).catch(console.error);
       }
     }
   }

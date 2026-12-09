@@ -6,6 +6,7 @@
 import { dbTime } from "../time";
 import { ADDRESS_HOURS_BEFORE } from "./address-emails";
 import type { Email } from "./email";
+import { logEmail } from "./email-log";
 import { pairDigestEmail } from "./guest-emails";
 import { roster, circleBySlug } from "./workspace";
 
@@ -61,7 +62,15 @@ export async function sendPairDigests(ctx: DigestContext): Promise<number> {
     const recipients = g.pairEmails?.split(",") ?? [];
     try {
       for (const to of recipients) {
-        await ctx.send({ to, ...email }, `pair-digest-${g.id}-${to}`);
+        const providerId = await ctx.send(
+          { to, ...email },
+          `pair-digest-${g.id}-${to}`,
+        );
+        await logEmail(
+          db,
+          { kind: "pair_digest", email: { to, ...email }, providerId },
+          now,
+        );
       }
       // Marked done even with nobody to email, so it isn't looked at again.
       await db

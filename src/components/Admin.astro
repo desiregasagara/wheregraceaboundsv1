@@ -1,0 +1,47 @@
+---
+// The layout for HQ's pages (/admin): the same plain look as the Pair
+// workspace, with a way between HQ's pages. Pages check the viewer is HQ.
+import Base from "../layouts/Base.astro";
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, "");
+const links: [href: string, label: string][] = [
+  ["/admin", "Overview"],
+  ["/admin/emails", "Emails"],
+];
+---
+
+<Base title={`${title} — HQ — Where Grace Abounds`} indexable={false}>
+  <main class="mx-auto min-h-screen max-w-3xl px-4 py-8 sm:py-12">
+    <nav class="flex items-center justify-between text-sm">
+      <div class="flex items-baseline gap-5">
+        <span class="eyebrow text-primary">HQ</span>
+        {links.map(([href, label]) => (
+          <a
+            href={href}
+            class:list={[
+              "underline-offset-2",
+              path === href || (href !== "/admin" && path.startsWith(href))
+                ? "font-medium"
+                : "underline",
+            ]}
+          >
+            {label}
+          </a>
+        ))}
+        <a href="/circle" class="underline underline-offset-2">
+          Circles
+        </a>
+      </div>
+      <form method="post" action="/sign-out">
+        <button type="submit" class="underline underline-offset-2">
+          Sign out
+        </button>
+      </form>
+    </nav>
+    <slot />
+  </main>
+</Base>

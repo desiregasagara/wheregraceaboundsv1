@@ -147,6 +147,21 @@ describe("the 48-hour address email", () => {
     );
     expect(email.text).not.toMatch(/home/i);
     expect(email.text).toContain("call or text 07700 900123");
+    // In the site's look, like every other email, and logged with what it said.
+    expect(email.html).toContain("1 Example Street");
+    expect(
+      await db
+        .prepare(
+          "SELECT kind, subject, html IS NOT NULL AS kept, content_until AS until FROM email_log",
+        )
+        .first(),
+    ).toEqual({
+      kind: "address",
+      subject: "Where we're meeting on Friday",
+      kept: 1,
+      // Six months at most.
+      until: "2027-06-10T20:00:00Z",
+    });
     expect(key).toBe(
       `address-${place.outcome === "seated" ? place.rsvpId : 0}-1`,
     );

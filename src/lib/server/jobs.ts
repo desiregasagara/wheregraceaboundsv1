@@ -23,6 +23,7 @@ import {
 } from "./gathering-jobs";
 import { linkSecret } from "./links";
 import { sendPairDigests } from "./pair-digest";
+import { forgetOldContent, logEmail } from "./email-log";
 
 const ALERT_EVERY_HOURS = 6;
 const HOURLY_STALE_AFTER_HOURS = 3;
@@ -37,14 +38,17 @@ export function emailSettings(env: Env): EmailSettings {
   };
 }
 
-/** Emails everyone in HQ_EMAILS. */
+/** Emails everyone in HQ_EMAILS, and logs it. */
 async function emailHq(env: Env, subject: string, text: string) {
   const settings = emailSettings(env);
   for (const to of parseEmailList(env.HQ_EMAILS)) {
-    await sendEmail(
-      { to, subject: `[Where Grace Abounds] ${subject}`, text },
-      settings,
-    );
+    const email = { to, subject: `[Where Grace Abounds] ${subject}`, text };
+    const providerId = await sendEmail(email, settings);
+    await logEmail(
+      env.DB,
+      { kind: "hq_alert", email, providerId },
+      new Date(),
+    ).catch(console.error);
   }
 }
 
@@ -112,6 +116,8 @@ export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
     },
     { name: "complete-finished", run: () => completeFinished(db, now) },
     { name: "clear-expired-sign-ins", run: () => clearExpiredSignIns(db, now) },
+    // Emails' content is kept 30 days (address emails 6 months).
+    { name: "forget-old-email-content", run: () => forgetOldContent(db, now) },
   ];
 
   for (const job of jobs) {

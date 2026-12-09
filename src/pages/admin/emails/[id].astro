@@ -1,0 +1,84 @@
+---
+// One email from HQ's log: who it went to, when, whether it was sent, what
+// it was about, and (while it's kept) exactly what it said.
+import { env } from "cloudflare:workers";
+import Admin from "../../../components/Admin.astro";
+import { kindLabel } from "../../../lib/email-kinds";
+import { emailById } from "../../../lib/server/email-log";
+import { describeLocal } from "../../../lib/time";
+
+export const prerender = false;
+
+if (!Astro.locals.viewer?.isHq) {
+  return new Response("This page is for HQ only.", { status: 403 });
+}
+const e = await emailById(env.DB, Number(Astro.params["id"]));
+if (!e) return new Response("Not found", { status: 404 });
+const when = (utc: string) =>
+  describeLocal(utc.replace(" ", "T").replace(/Z?$/, "Z"), "Europe/London");
+---
+
+<Admin title={e.subject ?? kindLabel(e.kind)}>
+  <p class="mt-8 text-sm">
+    <a href="/admin/emails" class="underline underline-offset-2">
+      ← Emails
+    </a>
+  </p>
+  <h1 class="mt-4 text-3xl">{e.subject ?? kindLabel(e.kind)}</h1>
+
+  <dl class="mt-6 grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
+    <dt class="text-muted-foreground">To</dt>
+    <dd>{e.to}</dd>
+    <dt class="text-muted-foreground">Sent</dt>
+    <dd>{when(e.createdAt)}</dd>
+    <dt class="text-muted-foreground">Kind</dt>
+    <dd>{kindLabel(e.kind)}</dd>
+    {e.circleName && (
+      <>
+        <dt class="text-muted-foreground">About</dt>
+        <dd>
+          <a
+            href={`/circle/${e.circleSlug}/${e.gatheringId}`}
+            class="underline underline-offset-2"
+          >
+            {e.circleName}, {e.gatheringId}
+          </a>
+        </dd>
+      </>
+    )}
+    <dt class="text-muted-foreground">Status</dt>
+    <dd class:list={[!e.sent && "font-medium text-primary"]}>
+      {e.sent ? "Sent" : `Failed: ${e.error}`}
+    </dd>
+    {e.providerId && (
+      <>
+        <dt class="text-muted-foreground">Resend id</dt>
+        <dd class="break-all text-muted-foreground">{e.providerId}</dd>
+      </>
+    )}
+  </dl>
+
+  <section class="mt-8 border-t pt-6">
+    {e.html ? (
+      <>
+        <iframe
+          title="The email as it was sent"
+          srcdoc={e.html}
+          sandbox=""
+          class="h-[36rem] w-full border"
+        ></iframe>
+        <p class="mt-2 text-xs text-muted-foreground">
+          Kept until {when(e.contentUntil!)}.
+        </p>
+      </>
+    ) : e.text ? (
+      <pre class="whitespace-pre-wrap font-sans text-sm">{e.text}</pre>
+    ) : (
+      <p class="text-sm text-muted-foreground">
+        {e.kind === "sign_in"
+          ? "Sign-in emails aren't kept: their link would sign someone in."
+          : "What it said is no longer kept."}
+      </p>
+    )}
+  </section>
+</Admin>

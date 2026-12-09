@@ -11,6 +11,7 @@ import { dbTime } from "../time";
 import type { Email } from "./email";
 import { addressEmail } from "./guest-emails";
 import { cancelToken, friendToken } from "./links";
+import { logEmail, logStatement } from "./email-log";
 
 export const ADDRESS_HOURS_BEFORE = 48;
 /** At most this many emails per run; the rest go the next hour. */
@@ -100,7 +101,7 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
       guest.personId,
       guest.gatheringId,
     );
-    const { subject, text } = addressEmail({
+    const { subject, text, html } = addressEmail({
       ...guest,
       address: guest.address,
       cancelUrl: `${ctx.siteUrl}/cancel?t=${cancel}`,
@@ -108,11 +109,18 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
       concernEmail: ctx.concernEmail,
     });
     const replyTo = guest.pairEmails?.split(",")[0];
+    const email = {
+      to: guest.email,
+      subject,
+      text,
+      html,
+      ...(replyTo && { replyTo }),
+    };
 
     try {
       if (sent > 0) await ctx.pause?.();
       const providerId = await ctx.send(
-        { to: guest.email, subject, text, ...(replyTo && { replyTo }) },
+        email,
         // The email service ignores a repeat with the same key, so a guest
         // isn't emailed twice if marking them as sent fails.
         `address-${guest.rsvpId}-${guest.linkVersion}`,
@@ -123,24 +131,22 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
             "UPDATE rsvps SET address_sent_at = ? WHERE id = ? AND address_sent_at IS NULL",
           )
           .bind(dbTime(now), guest.rsvpId),
-        db
-          .prepare(
-            "INSERT INTO email_log (rsvp_id, kind, to_email, provider_id) VALUES (?, 'address', ?, ?)",
-          )
-          .bind(guest.rsvpId, guest.email, providerId),
+        logStatement(
+          db,
+          { kind: "address", email, rsvpId: guest.rsvpId, providerId },
+          now,
+        ),
       ]);
       sent++;
     } catch (err) {
       problems.add(
         `The address email to guest ${guest.rsvpId} failed: ${String(err)}`,
       );
-      await db
-        .prepare(
-          "INSERT INTO email_log (rsvp_id, kind, to_email, error) VALUES (?, 'address', ?, ?)",
-        )
-        .bind(guest.rsvpId, guest.email, String(err))
-        .run()
-        .catch(console.error);
+      await logEmail(
+        db,
+        { kind: "address", email, rsvpId: guest.rsvpId, error: String(err) },
+        now,
+      ).catch(console.error);
     }
   }
 

@@ -109,6 +109,14 @@ describe("asking for a place from the homepage", () => {
     expect(sent[0]!.text).toContain(
       "Your hosts for the evening are Désiré & Yolanda",
     );
+    // Logged with what it said, for HQ's email log.
+    expect(
+      await db
+        .prepare(
+          "SELECT kind, subject, html IS NOT NULL AS kept FROM email_log WHERE kind = 'seated'",
+        )
+        .first(),
+    ).toEqual({ kind: "seated", subject: sent[0]!.subject, kept: 1 });
   });
 
   it("waitlists once the room is full", async () => {

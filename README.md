@@ -205,6 +205,16 @@ end it lists the city's regulars: people who came on at least 3 of the city's la
 10 gathering nights (the rule is the `attendance` view, in
 `migrations/0005_regulars.sql`).
 
+## HQ (`/admin`)
+
+HQ's pages, for the emails in `HQ_EMAILS`: an overview of cities, and
+**Emails** (`/admin/emails`), a simple sent-mail folder of everything the site
+sends (`src/lib/server/email-log.ts`). Search by recipient, filter by kind or
+failures, and open one to see it as it was sent. Every sender logs through
+`logEmail`. What an email said is kept 30 days, address emails (which hold the
+private address) 6 months, and sign-in links never; the hourly job then clears
+it, keeping who, what and when (migration `0007_email_log_content.sql`).
+
 ## The Pair workspace (`/circle`)
 
 Where each Circle's Pair runs their gatherings, made for a phone (it can be added

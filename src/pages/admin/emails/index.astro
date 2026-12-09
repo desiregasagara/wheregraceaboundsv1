@@ -1,0 +1,126 @@
+---
+// HQ's email log: every email the site has sent, newest first, like a simple
+// sent-mail folder. Search by recipient, filter by kind or failures, and open
+// one to see what it said (kept 30 days; address emails 6 months).
+import { env } from "cloudflare:workers";
+import Admin from "../../../components/Admin.astro";
+import { kindLabel } from "../../../lib/email-kinds";
+import {
+  emailKinds,
+  listEmails,
+  PAGE_SIZE,
+  type EmailFilter,
+} from "../../../lib/server/email-log";
+import { describeLocal } from "../../../lib/time";
+
+export const prerender = false;
+
+if (!Astro.locals.viewer?.isHq) {
+  return new Response("This page is for HQ only.", { status: 403 });
+}
+
+const params = Astro.url.searchParams;
+const status = params.get("status");
+const filter: EmailFilter = {
+  to: params.get("to") ?? "",
+  kind: params.get("kind") ?? "",
+  status: status === "sent" || status === "failed" ? status : "",
+  before: Number(params.get("before")) || null,
+};
+const [emails, kinds] = await Promise.all([
+  listEmails(env.DB, filter),
+  emailKinds(env.DB),
+]);
+const olderUrl = () => {
+  const next = new URLSearchParams(params);
+  next.set("before", String(emails.at(-1)!.id));
+  return `?${next}`;
+};
+const when = (utc: string) =>
+  describeLocal(utc.replace(" ", "T").replace(/Z?$/, "Z"), "Europe/London");
+---
+
+<Admin title="Emails">
+  <h1 class="mt-8 text-3xl">Emails</h1>
+  <p class="mt-1 text-sm text-muted-foreground">
+    Everything the site has sent. What each said is kept for 30 days (the
+    address emails for 6 months); after that, who it went to and when.
+  </p>
+
+  <form method="get" class="mt-6 flex flex-wrap items-end gap-4 text-sm">
+    <label class="min-w-48 flex-1">
+      <span class="sr-only">Recipient</span>
+      <input
+        name="to"
+        value={filter.to}
+        placeholder="Search by email"
+        class="field"
+        type="search"
+      />
+    </label>
+    <label>
+      <span class="sr-only">Kind</span>
+      <select name="kind" class="field !w-auto">
+        <option value="">Every kind</option>
+        {kinds.map((k) => (
+          <option value={k} selected={filter.kind === k}>
+            {kindLabel(k)}
+          </option>
+        ))}
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Status</span>
+      <select name="status" class="field !w-auto">
+        <option value="">Sent and failed</option>
+        <option value="failed" selected={filter.status === "failed"}>
+          Failed only
+        </option>
+      </select>
+    </label>
+    <button class="btn-primary btn-small">Show</button>
+  </form>
+
+  {emails.length === 0 ? (
+    <p class="mt-8 text-sm text-muted-foreground">No emails match.</p>
+  ) : (
+    <ul class="mt-6 divide-y border-y text-sm">
+      {emails.map((e) => (
+        <li>
+          <a href={`/admin/emails/${e.id}`} class="grid gap-0.5 py-3">
+            <span class="flex items-baseline justify-between gap-3">
+              <span class="min-w-0 truncate font-medium">{e.to}</span>
+              <span class="shrink-0 text-xs text-muted-foreground">
+                {when(e.createdAt)}
+              </span>
+            </span>
+            <span class="flex items-baseline justify-between gap-3">
+              <span class="min-w-0 truncate">
+                {e.subject ?? kindLabel(e.kind)}
+              </span>
+              {!e.sent && (
+                <span class="shrink-0 text-xs font-medium text-primary">
+                  Failed
+                </span>
+              )}
+            </span>
+            {(e.subject || e.circleName) && (
+              <span class="truncate text-xs text-muted-foreground">
+                {[e.subject && kindLabel(e.kind), e.circleName]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )}
+  {emails.length === PAGE_SIZE && (
+    <p class="mt-4 text-sm">
+      <a href={olderUrl()} class="underline underline-offset-2">
+        Older
+      </a>
+    </p>
+  )}
+</Admin>

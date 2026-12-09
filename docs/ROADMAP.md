@@ -913,6 +913,13 @@ and commissions the February Pair.
 
 ### 6.6 HQ and movement health · `BUILD`
 
+**Emails, step 1 (built 2026-12-09):** `/admin/emails`, a sent-mail folder of
+every email with search and filters, each viewable as sent; content kept 30
+days (address emails 6 months, sign-in links never). **Next:** email wording in
+Sanity with previews on `/admin` (step 2); delivered and bounced status from
+Resend, a warning when an address email bounces, and Resend (step 3). The
+privacy notice (6.7) needs a line about the email log.
+
 `/admin`: start a Circle; pause one; edit members; sign someone out everywhere;
 resend an address; when each job last ran; the change log. **Health:** the family
 tree with generations; active Circles; gatherings held; how many guests come back;
