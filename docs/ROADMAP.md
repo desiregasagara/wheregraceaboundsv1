@@ -113,8 +113,8 @@ needing attention.
 | 6.3 | Circles: guests and invitations            | BUILD | Built; to try on staging                    |
 | 6.4 | Circles: hourly jobs                       | BUILD | Built, except the Pair's email (with 6.5)   |
 | 6.5 | Circles: Pair workspace                    | BUILD | Built; to try on staging                    |
-| 6.6 | Circles: HQ and movement health            | BUILD | Not started                                 |
-| 6.7 | Circles: privacy, safeguarding, guides     | BUILD | Not started                                 |
+| 6.6 | Circles: HQ and movement health            | BUILD | Emails built; the rest not started          |
+| 6.7 | Circles: privacy, safeguarding, guides     | BUILD | Privacy notice updated; rest not started    |
 | 6.8 | Circles: safety nets (CI, updates, alerts) | BUILD | Built; GitHub and Cloudflare settings to do |
 
 **Order:** Phase 0 → 1 → 2. After that, Phases 3, 4 and 5 can run in any order or in
@@ -919,7 +919,7 @@ days (address emails 6 months, sign-in links never). **Next:** email wording in
 Sanity with previews on `/admin` (step 2, built 2026-12-09: subject, heading
 and message of the nine guest emails); step 3, built 2026-12-09: delivered and bounced status from
 Resend, a warning when an address email bounces, and Resend (step 3). The
-privacy notice (6.7) needs a line about the email log.
+privacy notice covers the email log (2026-12-09).
 
 `/admin`: start a Circle; pause one; edit members; sign someone out everywhere;
 resend an address; when each job last ran; the change log. **Health:** the family
@@ -929,6 +929,14 @@ without a Circle, passed to the nearest Pair. **Done when:** HQ can see the whol
 network on one page.
 
 ### 6.7 Privacy, safeguarding and guides · `BUILD` (founder approves)
+
+**Privacy notice updated 2026-12-09** (Sanity text page `/privacy`): places
+and attendance, regulars, who brought whom, past sign-in sheets, what Pairs
+see, Turnstile and the sign-in cookie, Resend, and how long each thing is kept
+(email copies 30 days, address emails 6 months, saved locations until removed
+or resting). **Still to do:** the founder approves it; the lawful basis,
+including for attendance as special category data (below); telling people from
+past sheets in their first email; safeguarding.
 
 - **Attendance at a Christian gathering can reveal religious belief**, which UK
   GDPR treats as special category data. Keep only what's listed here; Pairs see
