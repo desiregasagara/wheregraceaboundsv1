@@ -75,4 +75,21 @@ describe("the email layout", () => {
     expect(email.text).toContain("1 Example Street\nCambridge CB1 1AA");
     expect(email.html).toContain("1 Example Street<br>Cambridge CB1 1AA");
   });
+
+  it("signs off after the main text, with small notes below as footnotes", () => {
+    const email = render({
+      subject: "Sign in",
+      blocks: [
+        { p: "Here's your link." },
+        { button: "Sign in", url: "https://www.example.com/s" },
+        { small: "It works once." },
+      ],
+    });
+    expect(email.text.indexOf("With love,")).toBeLessThan(
+      email.text.indexOf("It works once."),
+    );
+    expect(email.html.indexOf("With love,")).toBeLessThan(
+      email.html.indexOf("It works once."),
+    );
+  });
 });

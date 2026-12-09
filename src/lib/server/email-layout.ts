@@ -53,11 +53,25 @@ export type EmailContent = {
   personal?: boolean;
 };
 
-/** The blocks, ending with the team's sign-off unless it's signed already. */
-const withSignOff = (content: EmailContent): Block[] =>
-  content.personal || content.blocks.some((b) => "signOff" in b)
-    ? content.blocks
-    : [...content.blocks, { signOff: "With love," }];
+/**
+ * The blocks, signed by the team unless it's signed already. The sign-off
+ * follows the last of the main text: small notes just before it move below
+ * it, as footnotes, so it isn't set larger than the line above it.
+ */
+const withSignOff = (content: EmailContent): Block[] => {
+  const blocks =
+    content.personal || content.blocks.some((b) => "signOff" in b)
+      ? [...content.blocks]
+      : [...content.blocks, { signOff: "With love," }];
+  const at = blocks.findIndex((b) => "signOff" in b);
+  if (at < 0) return blocks;
+  let start = at;
+  while (start > 0 && "small" in blocks[start - 1]!) start--;
+  if (start === at) return blocks;
+  const [signOff] = blocks.splice(at, 1);
+  blocks.splice(start, 0, signOff!);
+  return blocks;
+};
 
 export type RenderedEmail = { subject: string; text: string; html: string };
 
