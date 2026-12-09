@@ -231,31 +231,34 @@ export type Night = {
 };
 
 /**
- * The "which evening?" options: the soonest first (the default, an empty
- * value), then each evening, marked "filling up" or "full" without numbers.
- * Free of DOM details so it can be tested.
+ * The "which evening?" options: each of the (two) evenings, marked "filling
+ * up" or "full" without numbers, with the first that isn't full chosen. Free
+ * of DOM details so it can be tested.
  */
 export function nightOptions(
   nights: Night[],
-  words: { soonest: string; filling: string; full: string },
-): { text: string; value: string }[] {
+  words: { filling: string; full: string },
+): { options: { text: string; value: string }[]; chosen: string } {
   const mark = (n: Night) =>
     n.fullness === "full"
       ? ` · ${words.full}`
       : n.fullness === "filling"
         ? ` · ${words.filling}`
         : "";
-  return [
-    { text: words.soonest, value: "" },
-    ...nights.map((n) => ({ text: `${n.label}${mark(n)}`, value: n.night })),
-  ];
+  return {
+    options: nights.map((n) => ({
+      text: `${n.label}${mark(n)}`,
+      value: n.night,
+    })),
+    chosen:
+      (nights.find((n) => n.fullness !== "full") ?? nights[0])?.night ?? "",
+  };
 }
 
 /**
  * The optional choices once a city is typed: "where in the city?" (only for a
  * city with two or more areas, defaulting to "anywhere", shuffled between its
- * Circles) and "which evening?" (its next few, defaulting to the soonest with
- * a chair). Choosing an area asks again for that area's evenings.
+ * Circles) and "which evening?" (its next two, the first with a chair chosen). Choosing an area asks again for that area's evenings.
  */
 function initAreaChoice(form: HTMLFormElement) {
   const city = form.querySelector<HTMLInputElement>('input[name="city"]');
@@ -278,19 +281,25 @@ function initAreaChoice(form: HTMLFormElement) {
     wrap.hidden = true;
     select.replaceChildren(option("", ""));
   };
-  // Hidden, the evening is the soonest (an empty night).
+  // Hidden, the evening is the soonest with a chair (an empty night).
   const showNights = (nights: Night[]) => {
     if (!nightWrap || !nightSelect) return;
-    const chosen = nightSelect.value;
-    const options = nightOptions(nights, {
-      soonest: nightSelect.dataset["soonest"] ?? "",
+    // Worth asking only when there are two evenings to choose between.
+    if (nights.length < 2) {
+      nightWrap.hidden = true;
+      nightSelect.replaceChildren(option("", ""));
+      return;
+    }
+    const before = nightSelect.value;
+    const { options, chosen } = nightOptions(nights, {
       filling: nightSelect.dataset["filling"] ?? "",
       full: nightSelect.dataset["full"] ?? "",
     });
     nightSelect.replaceChildren(...options.map((o) => option(o.text, o.value)));
-    if (options.some((o) => o.value === chosen)) nightSelect.value = chosen;
-    // Worth asking only when there's more than one evening to choose from.
-    nightWrap.hidden = nights.length < 2;
+    nightSelect.value = options.some((o) => o.value === before)
+      ? before
+      : chosen;
+    nightWrap.hidden = false;
   };
   const ask = async (name: string, area = "") => {
     const res = await fetch(

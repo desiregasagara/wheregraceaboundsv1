@@ -36,11 +36,6 @@ export const rsvpWording = defineType({
     ),
     field("areaAnywhere", "Homepage: “anywhere” choice", "results"),
     field("nightLabel", "Choosing an evening: question", "results"),
-    field(
-      "nightSoonest",
-      "Homepage: “soonest” choice (the default)",
-      "results",
-    ),
     field("fillingUp", "An evening that's filling up", "results"),
     field("fullWaitlist", "An evening that's full", "results"),
     field("seatedHeading", "Seated: heading", "results"),

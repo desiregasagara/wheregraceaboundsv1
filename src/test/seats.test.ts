@@ -517,10 +517,10 @@ describe("evenings to choose from", () => {
     await seatNew("romsey-dec");
     await seatNew("romsey-jan");
     await seatNew("romsey-jan");
+    // Only the next two nights: choosing between more is harder.
     expect(await nightsOfCity(db, "Cambridge", "GB", null, NOW)).toEqual([
       { night: "2026-12-11", label: "Friday 11 December", fullness: "room" },
       { night: "2026-12-18", label: "Friday 18 December", fullness: "filling" },
-      { night: "2027-01-08", label: "Friday 8 January", fullness: "full" },
     ]);
     // One area: Romsey's evenings only. (Circles here have no area set.)
     expect(await nightsOfCity(db, "Cambridge", "GB", "Romsey", NOW)).toEqual(

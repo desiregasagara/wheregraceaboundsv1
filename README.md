@@ -301,9 +301,10 @@ each evening feels fresh, and locations change from one gathering to the next.
   earliest one's waitlist. Someone already booked in the city is told so (on
   the same night, if they chose one).
 - **Booking ahead.** Once a city is typed, the homepage form offers "Which
-  evening?": the soonest (the default) or one of the next three nights
+  evening?" between the next two nights (the first with a chair is chosen)
   (`nightsOfCity`, from `/api/areas`); the shuffle then picks among that night's
-  Circles. Share links offer the Circle's next three dates (`datesOfCircle`).
+  Circles. Share links offer the Circle's next two dates (`datesOfCircle`). Never more
+  than two: choosing between more is harder.
   Evenings are marked "Filling up" or "Full: join the waitlist", never with
   numbers. Confirmation emails link `/calendar/<gathering>.ics`, an "add to
   calendar" file with the date, time and area, never the address.

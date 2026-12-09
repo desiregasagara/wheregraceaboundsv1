@@ -195,8 +195,11 @@ export function fullness(seated: number, capacity: number): Fullness {
   return "room";
 }
 
-/** How many evenings ahead guests can choose from. */
-export const CHOICES = 3;
+/**
+ * How many evenings guests choose between: two, so the choice stays easy
+ * (more options make deciding harder, and fewer people decide).
+ */
+export const CHOICES = 2;
 
 export type NightChoice = {
   /** The night, e.g. "2027-01-08", as the RSVP form sends it back. */

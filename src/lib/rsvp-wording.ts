@@ -12,10 +12,9 @@ export const RSVP_WORDING = {
   // one area; "anywhere" (shuffled between the city's Circles) is the default.
   areaLabel: "Where in {city}?",
   areaAnywhere: "Anywhere in {city}, mix it up",
-  // Choosing an evening, on the homepage and share links. Labels say how full
-  // an evening is without numbers.
+  // Choosing between the next two evenings, on the homepage and share links.
+  // Labels say how full an evening is without numbers.
   nightLabel: "Which evening?",
-  nightSoonest: "The soonest with a chair",
   fillingUp: "Filling up",
   fullWaitlist: "Full: join the waitlist",
   keepPostedLabel:
@@ -49,7 +48,7 @@ export const RSVP_WORDING = {
 
   // A Circle's share link (/c/<slug>).
   shareHeading: "Join {circle}",
-  shareIntro: "{pairNames} would love you to join them on {when}.",
+  shareIntro: "{pairNames} would love you to join.",
   shareNoDate:
     "No date is open just now. Leave your details and we'll email you when the next one is.",
   // A friend's link (/g/<gathering>).

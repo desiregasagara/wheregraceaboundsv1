@@ -689,7 +689,7 @@ public pages and emails, the default rhythm, and the Pair materials.
   take the last chair. A Pair may seat someone past capacity, after a warning. No
   seat counts are shown publicly; an evening may say "Filling up" (three or
   fewer chairs left, or three quarters taken) or "Full: join the waitlist".
-- **Booking ahead.** Guests can choose from the next three evenings: on the
+- **Booking ahead.** Guests choose between the next two evenings, never more: on the
   homepage a night in the city (the shuffle still picks the Circle), on a share
   link one of that Circle's dates. A place on one night doesn't stop someone
   booking another.
@@ -870,7 +870,7 @@ the second Pair (6.5 part 2), or have HQ add the Circle.
   workspace; a regular is now 3 of the city's last 10 nights
   (`0005_regulars.sql`).
 - **Booking ahead, step 1** (2026-12-09): dates open about three months ahead;
-  guests choose from the next three evenings (homepage and share links), marked
+  guests choose between the next two evenings (homepage and share links), marked
   "Filling up" or "Full" without numbers; confirmation emails link an "add to
   calendar" file (date, time and area, never the address). **Step 2, to do:**
   - A "Still coming?" email a week before for anyone who booked more than

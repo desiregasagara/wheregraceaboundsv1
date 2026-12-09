@@ -175,7 +175,9 @@ describe("mailtoLink", () => {
 });
 
 describe("choosing an evening", () => {
-  it("offers the soonest first, then each evening, marked without numbers", () => {
+  const words = { filling: "Filling up", full: "Full" };
+
+  it("offers the two evenings, marked without numbers, the first chosen", () => {
     expect(
       nightOptions(
         [
@@ -189,19 +191,31 @@ describe("choosing an evening", () => {
             label: "Friday 8 January",
             fullness: "filling",
           },
+        ],
+        words,
+      ),
+    ).toEqual({
+      options: [
+        { text: "Friday 11 December", value: "2026-12-11" },
+        { text: "Friday 8 January · Filling up", value: "2027-01-08" },
+      ],
+      chosen: "2026-12-11",
+    });
+  });
+
+  it("chooses the later evening when the first is full", () => {
+    expect(
+      nightOptions(
+        [
           {
-            night: "2027-02-12",
-            label: "Friday 12 February",
+            night: "2026-12-11",
+            label: "Friday 11 December",
             fullness: "full",
           },
+          { night: "2027-01-08", label: "Friday 8 January", fullness: "room" },
         ],
-        { soonest: "The soonest", filling: "Filling up", full: "Full" },
-      ),
-    ).toEqual([
-      { text: "The soonest", value: "" },
-      { text: "Friday 11 December", value: "2026-12-11" },
-      { text: "Friday 8 January · Filling up", value: "2027-01-08" },
-      { text: "Friday 12 February · Full", value: "2027-02-12" },
-    ]);
+        words,
+      ).chosen,
+    ).toBe("2027-01-08");
   });
 });

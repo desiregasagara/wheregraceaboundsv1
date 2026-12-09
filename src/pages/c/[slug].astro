@@ -61,6 +61,9 @@ const mark = (d: (typeof dates)[number]) =>
     : d.fullness === "filling"
       ? wording.fillingUp
       : null;
+// The first date with a chair is chosen to start with.
+const chosen = (dates.find((d) => d.fullness !== "full") ?? dates[0])
+  ?.gatheringId;
 const heading = circle
   ? fill(wording.shareHeading, { circle: circle.name })
   : "";
@@ -98,13 +101,13 @@ const intro = !circle
             <legend class="mb-2 text-sm font-medium">
               {wording.nightLabel}
             </legend>
-            {dates.map((d, i) => (
+            {dates.map((d) => (
               <label class="flex cursor-pointer items-baseline gap-3 rounded-lg border p-3 has-[:checked]:border-primary">
                 <input
                   type="radio"
                   name="gathering"
                   value={d.gatheringId}
-                  checked={i === 0}
+                  checked={d.gatheringId === chosen}
                   class="accent-primary"
                 />
                 <span>
