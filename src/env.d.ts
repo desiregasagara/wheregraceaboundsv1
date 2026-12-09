@@ -18,6 +18,8 @@ interface Env {
   LINK_SECRET?: string;
   /** Checks the "not a robot" answer on RSVP forms. */
   TURNSTILE_SECRET_KEY?: string;
+  /** Checks that calls to /api/resend-webhook come from Resend. */
+  RESEND_WEBHOOK_SECRET?: string;
 }
 declare namespace Cloudflare {
   interface Env {
@@ -25,5 +27,6 @@ declare namespace Cloudflare {
     RESEND_API_KEY?: string;
     LINK_SECRET?: string;
     TURNSTILE_SECRET_KEY?: string;
+    RESEND_WEBHOOK_SECRET?: string;
   }
 }

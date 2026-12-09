@@ -4,7 +4,13 @@
 import { env } from "cloudflare:workers";
 import Admin from "../../../components/Admin.astro";
 import { kindLabel } from "../../../lib/email-kinds";
-import { emailById } from "../../../lib/server/email-log";
+import {
+  emailById,
+  isProblem,
+  statusLabel,
+} from "../../../lib/server/email-log";
+import { resendEmail } from "../../../lib/server/email-resend";
+import { placeDeps } from "../../../lib/server/requests";
 import { textToHtml } from "../../../lib/server/email-layout";
 import { describeLocal } from "../../../lib/time";
 
@@ -13,7 +19,20 @@ export const prerender = false;
 if (!Astro.locals.viewer?.isHq) {
   return new Response("This page is for HQ only.", { status: 403 });
 }
-const e = await emailById(env.DB, Number(Astro.params["id"]));
+const id = Number(Astro.params["id"]);
+let problem: string | null = null;
+if (Astro.request.method === "POST") {
+  const result = await resendEmail(placeDeps(Astro.locals), id);
+  // Redirect, so reloading the page doesn't send it a third time.
+  if (result.ok)
+    return Astro.redirect(
+      `/admin/emails/${id}?resent=${encodeURIComponent(result.note)}`,
+      303,
+    );
+  problem = result.problem;
+}
+const note = Astro.url.searchParams.get("resent");
+const e = await emailById(env.DB, id);
 if (!e) return new Response("Not found", { status: 404 });
 // Shown as the guest saw it: in the site's look, even if only text was kept.
 const shown =
@@ -52,16 +71,46 @@ const when = (utc: string) =>
       </>
     )}
     <dt class="text-muted-foreground">Status</dt>
-    <dd class:list={[!e.sent && "font-medium text-primary"]}>
-      {e.sent ? "Sent" : `Failed: ${e.error}`}
+    <dd class:list={[isProblem(e) && "font-medium text-primary"]}>
+      {statusLabel(e)}
+      {!e.sent && `: ${e.error}`}
+      {e.statusAt && (
+        <span class="font-normal text-muted-foreground">
+          {" "}
+          · {when(e.statusAt)}
+        </span>
+      )}
+      {e.statusDetail && (
+        <span class="block font-normal text-muted-foreground">
+          {e.statusDetail}
+        </span>
+      )}
     </dd>
     {e.providerId && (
       <>
-        <dt class="text-muted-foreground">Resend id</dt>
+        <dt class="text-muted-foreground">Email service id</dt>
         <dd class="break-all text-muted-foreground">{e.providerId}</dd>
       </>
     )}
   </dl>
+
+  {(note || problem) && (
+    <p
+      role={problem ? "alert" : "status"}
+      class:list={["mt-6 text-sm", problem && "text-primary"]}
+    >
+      {note ?? problem}
+    </p>
+  )}
+  {e.kind !== "sign_in" && (
+    <form
+      method="post"
+      class="mt-6"
+      data-confirm={`Send this to ${e.to} again?`}
+    >
+      <button class="btn-primary btn-small">Resend</button>
+    </form>
+  )}
 
   <section class="mt-8 border-t pt-6">
     {shown ? (
@@ -88,6 +137,13 @@ const when = (utc: string) =>
 </Admin>
 
 <script>
+  // Ask before sending anything again.
+  const resend = document.querySelector<HTMLFormElement>("form[data-confirm]");
+  resend?.addEventListener("submit", (event) => {
+    if (!confirm(resend.dataset["confirm"] ?? "Send again?"))
+      event.preventDefault();
+  });
+
   // Fit the frame to the email, so it reads like the email itself. The frame
   // allows same-origin (to read its height) but never scripts.
   const frame = document.querySelector<HTMLIFrameElement>("[data-email]");

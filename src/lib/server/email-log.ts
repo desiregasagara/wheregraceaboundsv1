@@ -79,6 +79,10 @@ export type LoggedEmail = {
   subject: string | null;
   sent: boolean;
   error: string | null;
+  /** From Resend: delivered, delayed, bounced or complained (spam). */
+  status: string | null;
+  statusAt: string | null;
+  statusDetail: string | null;
   createdAt: string;
   circleName: string | null;
   circleSlug: string | null;
@@ -89,7 +93,7 @@ export type EmailFilter = {
   /** Part of the recipient's address. */
   to?: string;
   kind?: string;
-  status?: "sent" | "failed" | "";
+  status?: "failed" | "bounced" | "";
   /** Newest first, a page at a time. */
   before?: number | null;
 };
@@ -97,7 +101,8 @@ export type EmailFilter = {
 export const PAGE_SIZE = 50;
 
 const columns = `e.id, e.kind, e.to_email AS "to", e.subject, e.error IS NULL AS sent,
-  e.error, e.created_at AS createdAt, c.name AS circleName, c.slug AS circleSlug,
+  e.error, e.status, e.status_at AS statusAt, e.status_detail AS statusDetail,
+  e.created_at AS createdAt, c.name AS circleName, c.slug AS circleSlug,
   g.id AS gatheringId`;
 const joins = `email_log e
   LEFT JOIN rsvps r ON r.id = e.rsvp_id
@@ -115,7 +120,8 @@ export async function listEmails(
       `SELECT ${columns} FROM ${joins}
         WHERE (?1 IS NULL OR instr(lower(e.to_email), ?1) > 0)
           AND (?2 IS NULL OR e.kind = ?2)
-          AND (?3 IS NULL OR (?3 = 'failed') = (e.error IS NOT NULL))
+          AND (?3 IS NULL OR (?3 = 'failed' AND e.error IS NOT NULL)
+               OR (?3 = 'bounced' AND e.status IN ('bounced', 'complained')))
           AND (?4 IS NULL OR e.id < ?4)
         ORDER BY e.id DESC LIMIT ?5`,
     )
@@ -138,12 +144,29 @@ export async function emailKinds(db: D1Database): Promise<string[]> {
   return results.map((r) => r.kind);
 }
 
+/** What an email's status says, in words: "Failed", "Bounced", ... */
+export function statusLabel(e: Pick<LoggedEmail, "sent" | "status">) {
+  if (!e.sent) return "Failed";
+  return (
+    {
+      delivered: "Delivered",
+      delayed: "Delayed",
+      bounced: "Bounced",
+      complained: "Marked as spam",
+    }[e.status ?? ""] ?? "Sent"
+  );
+}
+
+/** Whether an email's status needs attention. */
+export const isProblem = (e: Pick<LoggedEmail, "sent" | "status">) =>
+  !e.sent || e.status === "bounced" || e.status === "complained";
+
 /** One email, with its content if it's still kept. */
 export async function emailById(db: D1Database, id: number) {
   return db
     .prepare(
       `SELECT ${columns}, e.html, e.text, e.content_until AS contentUntil,
-              e.provider_id AS providerId
+              e.provider_id AS providerId, e.rsvp_id AS rsvpId
          FROM ${joins} WHERE e.id = ?`,
     )
     .bind(id)
@@ -153,6 +176,7 @@ export async function emailById(db: D1Database, id: number) {
         text: string | null;
         contentUntil: string | null;
         providerId: string | null;
+        rsvpId: number | null;
       }
     >();
 }

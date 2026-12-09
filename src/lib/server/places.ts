@@ -242,6 +242,7 @@ export function sendAddressesSoon(deps: Deps) {
       siteUrl: deps.siteUrl,
       concernEmail: deps.concernEmail,
       now: deps.now,
+      ...(deps.loadWording && { loadWording: deps.loadWording }),
     }).catch((err: unknown) =>
       // The hourly job tries again, and tells HQ if it keeps failing.
       console.error("Sending the address straight away failed", err),

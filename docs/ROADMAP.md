@@ -917,7 +917,7 @@ and commissions the February Pair.
 every email with search and filters, each viewable as sent; content kept 30
 days (address emails 6 months, sign-in links never). **Next:** email wording in
 Sanity with previews on `/admin` (step 2, built 2026-12-09: subject, heading
-and message of the nine guest emails); delivered and bounced status from
+and message of the nine guest emails); step 3, built 2026-12-09: delivered and bounced status from
 Resend, a warning when an address email bounces, and Resend (step 3). The
 privacy notice (6.7) needs a line about the email log.
 

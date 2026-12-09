@@ -7,7 +7,9 @@ import Admin from "../../../components/Admin.astro";
 import { kindLabel } from "../../../lib/email-kinds";
 import {
   emailKinds,
+  isProblem,
   listEmails,
+  statusLabel,
   PAGE_SIZE,
   type EmailFilter,
 } from "../../../lib/server/email-log";
@@ -24,7 +26,7 @@ const status = params.get("status");
 const filter: EmailFilter = {
   to: params.get("to") ?? "",
   kind: params.get("kind") ?? "",
-  status: status === "sent" || status === "failed" ? status : "",
+  status: status === "failed" || status === "bounced" ? status : "",
   before: Number(params.get("before")) || null,
 };
 const [emails, kinds] = await Promise.all([
@@ -80,9 +82,12 @@ const when = (utc: string) =>
     <label>
       <span class="sr-only">Status</span>
       <select name="status" class="field !w-auto">
-        <option value="">Sent and failed</option>
+        <option value="">Any status</option>
         <option value="failed" selected={filter.status === "failed"}>
-          Failed only
+          Failed to send
+        </option>
+        <option value="bounced" selected={filter.status === "bounced"}>
+          Bounced or spam
         </option>
       </select>
     </label>
@@ -106,11 +111,16 @@ const when = (utc: string) =>
               <span class="min-w-0 truncate">
                 {e.subject ?? kindLabel(e.kind)}
               </span>
-              {!e.sent && (
-                <span class="shrink-0 text-xs font-medium text-primary">
-                  Failed
-                </span>
-              )}
+              <span
+                class:list={[
+                  "shrink-0 text-xs",
+                  isProblem(e)
+                    ? "font-medium text-primary"
+                    : "text-muted-foreground",
+                ]}
+              >
+                {statusLabel(e)}
+              </span>
             </span>
             {(e.subject || e.circleName) && (
               <span class="truncate text-xs text-muted-foreground">

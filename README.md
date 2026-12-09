@@ -222,6 +222,17 @@ an email can't lose them. Changes reach emails once the site rebuilds after
 publishing. The Studio shows the new document after `npm run deploy` in
 `studio/`.
 
+**Delivery status.** Resend calls `/api/resend-webhook` when an email is
+delivered, delayed, bounces or is marked as spam; each call's signature is
+checked (`src/lib/server/resend-webhook.ts`, migration `0008_email_status.sql`).
+The log shows the status, and a bounce on an email about an upcoming
+gathering emails its Pair. **Resend** on an email sends it again; an address
+email is sent again as the location is now, once it's due. To set it up: in
+Resend → Webhooks, add `https://www.wheregraceabounds.com/api/resend-webhook`
+(and the staging address) for the delivered, delayed, bounced and complained
+events, then save each webhook's signing secret as the Worker secret
+`RESEND_WEBHOOK_SECRET`. Until then the endpoint answers "Not set up".
+
 ## The Pair workspace (`/circle`)
 
 Where each Circle's Pair runs their gatherings, made for a phone (it can be added

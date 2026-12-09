@@ -13,6 +13,7 @@ export const EMAIL_KINDS: Record<string, string> = {
   pair_approval: "To the Pair: a newcomer to say yes to",
   pair_cancellation: "To the Pair: someone can't come",
   pair_message: "From the Pair",
+  pair_bounce: "To the Pair: a guest's email bounced",
   apprentice_invite: "Invited to apprentice",
   host_invite: "Invited to host",
   commissioned: "Commissioned as a Pair",
