@@ -324,9 +324,11 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
 - **A gathering:** where, when and how many first (choose one of the Circle's
   locations; its chairs fill in and can be changed for that date); who's coming,
   with _first time_, _returning_ and _regular_ badges and who brought them;
-  approve or decline newcomers; remove someone who can't come (the chair passes
-  on); the waitlist; **Seat a guest**, with a warning before adding a chair past
-  capacity; recording who came, and adding anyone who came but wasn't on the
+  approve or decline newcomers; remove someone who can't come (the chair
+  passes on); the waitlist; **Seat a guest**, with a warning before adding a
+  chair past capacity, and a choice whether the site emails them (unticking
+  "Email them their seat and the location" sends them nothing about the
+  evening, `rsvps.quiet`, migration 0016; Message guests still reaches them); recording who came, and adding anyone who came but wasn't on the
   list; **Message guests** (below); skipping the date (guests are told).
 - **Message guests:** the Pair writes a subject and message to everyone with a
   chair (after the evening, everyone who came), and the waitlist if they choose.

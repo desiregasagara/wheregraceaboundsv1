@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Email } from "../lib/server/email";
+import { sendAddressEmails } from "../lib/server/address-emails";
 import { sendPairDigests } from "../lib/server/pair-digest";
 import { requestPlace, type Deps } from "../lib/server/places";
 import {
@@ -979,5 +980,67 @@ describe("the Pair's email two days before", () => {
       "https://www.example.com/circle/cambridge/cam-dec",
     );
     expect(await sendPairDigests(ctx)).toBe(0);
+  });
+});
+
+describe("seating a guest without emailing them", () => {
+  // The day before, inside the 48 hours when the address goes out.
+  const DAY_BEFORE = new Date("2026-12-10T12:00:00Z");
+
+  it("sends them nothing, even the address, but keeps their email and reaches them by message", async () => {
+    const { d, sent, settle } = deps(DAY_BEFORE);
+    const result = await requestPlace(d, {
+      name: "Quinn",
+      email: "quinn@example.com",
+      via: { kind: "pair", gatheringId: "cam-dec", quiet: true },
+    });
+    expect(result.outcome).toBe("seated");
+    await settle();
+    await sendAddressEmails({ ...d, pause: async () => {} });
+    expect(sent.filter((e) => e.to === "quinn@example.com")).toEqual([]);
+    expect(
+      await db
+        .prepare(
+          "SELECT p.email, r.quiet FROM rsvps r JOIN people p ON p.id = r.person_id WHERE p.name = 'Quinn'",
+        )
+        .first(),
+    ).toEqual({ email: "quinn@example.com", quiet: 1 });
+
+    // The date moves: everyone else is told; they aren't.
+    await changeGathering(
+      d,
+      await cambridge(),
+      "cam-dec",
+      { date: "2026-12-11", time: "19:30", capacity: "3", locationId: "" },
+      ACTOR,
+    );
+    await settle();
+    expect(sent.filter((e) => e.to === "quinn@example.com")).toEqual([]);
+
+    // The Pair's own message still reaches them.
+    expect(
+      await messageGuests(
+        d,
+        await cambridge(),
+        "cam-dec",
+        { subject: "See you", message: "Tomorrow!", includeWaitlist: false },
+        ACTOR,
+      ),
+    ).toMatchObject({ ok: true });
+    await settle();
+    expect(sent.map((e) => e.to)).toContain("quinn@example.com");
+  });
+
+  it("emails them as usual when asked to", async () => {
+    const { d, sent, settle } = deps(DAY_BEFORE);
+    await requestPlace(d, {
+      name: "Rae",
+      email: "rae@example.com",
+      via: { kind: "pair", gatheringId: "cam-dec" },
+    });
+    await settle();
+    expect(
+      sent.filter((e) => e.to === "rae@example.com").length,
+    ).toBeGreaterThan(0);
   });
 });

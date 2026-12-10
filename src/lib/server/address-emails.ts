@@ -84,7 +84,7 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
          JOIN circles c ON c.id = g.circle_id
          LEFT JOIN locations l ON l.id = g.location_id
          LEFT JOIN locations dl ON dl.circle_id = c.id AND dl.is_default = 1 AND dl.archived_at IS NULL
-        WHERE r.status = 'confirmed' AND r.address_sent_at IS NULL
+                WHERE r.status = 'confirmed' AND r.address_sent_at IS NULL AND NOT r.quiet
           AND p.email IS NOT NULL
           AND g.status IN ('open', 'closed')
           AND g.starts_at > ?1 AND g.starts_at <= ?2

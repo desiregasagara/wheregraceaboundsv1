@@ -38,7 +38,7 @@ export async function sendStillComing(
          JOIN people p ON p.id = r.person_id
         WHERE r.status = 'confirmed' AND r.still_coming_sent_at IS NULL
           AND c.status != 'paused'
-          AND r.address_sent_at IS NULL AND p.email IS NOT NULL
+                    AND r.address_sent_at IS NULL AND p.email IS NOT NULL AND NOT r.quiet
           AND g.status = 'open' AND g.starts_at > ?1 AND g.starts_at <= ?2
           AND julianday(g.starts_at) - julianday(r.created_at) > ?3
         ORDER BY g.starts_at, r.id`,

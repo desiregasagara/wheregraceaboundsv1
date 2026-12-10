@@ -128,8 +128,16 @@ export type Via =
    * already, `instead` is the same Circle's next gathering.
    */
   | { kind: "friend"; gatheringId: string; token: string; instead?: string }
-  /** The Pair seats someone they invited ("Seat a guest"). */
-  | { kind: "pair"; gatheringId: string; pastCapacity?: boolean };
+  /**
+   * The Pair seats someone they invited ("Seat a guest"). Quiet: they're
+   * told nothing by email (the Pair has told them, or will).
+   */
+  | {
+      kind: "pair";
+      gatheringId: string;
+      pastCapacity?: boolean;
+      quiet?: boolean;
+    };
 
 export type PlaceRequest = {
   name: string;
@@ -535,6 +543,7 @@ export async function requestPlace(
       personId,
       source,
       pastCapacity: via.kind === "pair" && via.pastCapacity === true,
+      quiet: via.kind === "pair" && via.quiet === true,
       invitedByPersonId:
         invitedByPersonId === personId ? null : invitedByPersonId,
     },
@@ -546,6 +555,9 @@ export async function requestPlace(
     sendUpdatesOnly(deps, request, personId, name);
     return { outcome: "already", gathering: summary(g) };
   }
+  // A quiet place: the Pair is telling them themselves.
+  if (via.kind === "pair" && via.quiet)
+    return { outcome: result.outcome, gathering: summary(g) };
 
   const to = request.email.trim().toLowerCase();
   const data = {
@@ -666,10 +678,16 @@ export async function cancelPlace(
 }
 
 /** Who holds a place, with what their emails need. */
+/**
+ * Who holds a place, with the email the site may write to about it: none
+ * for a quiet place (the Pair chose not to email them), so no automatic
+ * email (moved, skipped, a chair opened up...) reaches them.
+ */
 export async function placeHolder(db: D1Database, rsvpId: number) {
   return db
     .prepare(
-      `SELECT r.id AS rsvpId, r.link_version AS linkVersion, p.id AS personId, p.name, p.email
+      `SELECT r.id AS rsvpId, r.link_version AS linkVersion, p.id AS personId, p.name,
+              CASE WHEN r.quiet THEN NULL ELSE p.email END AS email
          FROM rsvps r JOIN people p ON p.id = r.person_id WHERE r.id = ?`,
     )
     .bind(rsvpId)
@@ -682,10 +700,6 @@ export async function placeHolder(db: D1Database, rsvpId: number) {
     }>();
 }
 
-/**
- * Tells someone a chair is now theirs (off the waitlist, or approved by the
- * Pair), and sends the location at once if it's within 48 hours.
- */
 /**
  * Two days before a gathering, its kept chairs open to the website (see
  * keptChairs): anyone waiting who can now have one is seated and told.
@@ -711,6 +725,10 @@ export async function seatFromOpenedChairs(deps: Deps): Promise<number> {
   return seated;
 }
 
+/**
+ * Tells someone a chair is now theirs (off the waitlist, or approved by the
+ * Pair), and sends the location at once if it's within 48 hours.
+ */
 export async function notifyPromoted(deps: Deps, g: Details, rsvpId: number) {
   const promoted = await placeHolder(deps.db, rsvpId);
   if (!promoted?.email) return;

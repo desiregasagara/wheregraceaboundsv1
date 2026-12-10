@@ -50,6 +50,7 @@ let full: {
   name: string;
   email: string;
   phone: string;
+  tell: boolean;
   seated: number;
   capacity: number;
 } | null = null;
@@ -86,13 +87,17 @@ if (Astro.request.method === "POST") {
       name: formText(form, "name"),
       email: formText(form, "email"),
       phone: formText(form, "phone"),
+      tell: form.has("tell"),
     };
     const outcome = await requestPlace(deps, {
-      ...guest,
+      name: guest.name,
+      email: guest.email,
+      phone: guest.phone,
       via: {
         kind: "pair",
         gatheringId,
         pastCapacity: formText(form, "pastCapacity") === "1",
+        quiet: !guest.tell,
       },
     });
     if (outcome.outcome === "full")
@@ -103,7 +108,7 @@ if (Astro.request.method === "POST") {
       problem = "This gathering isn't taking guests any more.";
     else if (outcome.outcome === "already")
       problem = "They already have a place.";
-    else done = "seated";
+    else done = guest.tell ? "seated" : "seated_quiet";
   } else if (action === "walkin") {
     const result = await addWalkIn(
       env.DB,
@@ -449,7 +454,7 @@ const badgeClass: Record<string, string> = {
         <summary class="cursor-pointer text-lg">Seat a guest</summary>
         <p class="mt-2 text-sm text-muted-foreground">
           Someone you've invited. They're emailed their seat, and the location
-          two days before.
+          two days before, unless you'd rather tell them yourself.
         </p>
         {full ? (
           <form method="post" class="mt-4 grid gap-3">
@@ -462,6 +467,7 @@ const badgeClass: Record<string, string> = {
             <input type="hidden" name="name" value={full.name} />
             <input type="hidden" name="email" value={full.email} />
             <input type="hidden" name="phone" value={full.phone} />
+            {full.tell && <input type="hidden" name="tell" value="on" />}
             <div class="flex gap-4">
               <button class="btn-primary">Seat anyway</button>
               <a href={here} class="self-center text-sm underline">
@@ -494,6 +500,17 @@ const badgeClass: Record<string, string> = {
               placeholder="Phone (optional)"
               aria-label="Phone (optional)"
             />
+            <label class="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="tell" checked class="mt-1" />
+              <span>
+                Email them their seat and the location
+                <span class="block text-xs text-muted-foreground">
+                  Untick if you'll tell them yourself: the site won't email them
+                  about this evening. Their email is kept, so they count as a
+                  regular, and Message guests still reaches them.
+                </span>
+              </span>
+            </label>
             <button class="btn-primary">Seat them</button>
           </form>
         )}

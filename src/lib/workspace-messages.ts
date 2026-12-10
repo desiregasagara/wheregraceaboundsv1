@@ -2,6 +2,8 @@
 // redirect with ?m=<key> after a change, so reloading doesn't repeat it.
 const WORKSPACE_MESSAGES: Record<string, string> = {
   seated: "Seated. They've been emailed.",
+  seated_quiet:
+    "Seated. They haven't been emailed: over to you to let them know.",
   approved: "Said yes. They've been emailed.",
   declined: "Done. They've been told, kindly.",
   removed: "Removed. If someone was waiting, they have the chair.",
