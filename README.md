@@ -247,8 +247,11 @@ HQ's tools (`src/lib/server/hq.ts`), each recorded in the change log:
   person's changes under **Change** (role; email in every Circle; sign out
   everywhere; take off the team, which locks them out at once; a Circle always
   keeps one of its Pair) and **Add someone**; its latest changes; and, set
-  apart under "If something's wrong", walking with it longer or releasing it,
-  and pausing it.
+  apart under "When it needs more support", walking with it longer or
+  releasing it, pausing it, and **deleting** it (only one that has never met
+  and sent out no Circles, with no one booked; HQ types its name to confirm.
+  Its dates, places and team go with it. One that has met stays, since its
+  guests' history belongs to the city).
 - **Pause** a Circle, e.g. while a concern is looked into: it takes no new
   guests and opens no dates, its share link stops working, and nothing goes
   out about its coming evenings (the address email, "Still coming?", the
@@ -271,11 +274,17 @@ failures, and open one to see it as it was sent. Every sender logs through
 `logEmail`. What an email said is kept 30 days, address emails (which hold the
 private address) 6 months, and sign-in links never; the hourly job then clears
 it, keeping who, what and when (migration `0007_email_log_content.sql`).
-**Email wording** (`/admin/emails/wording`) previews the nine guest emails with
-made-up details. Their subject, heading and message are edited in the Studio
-(**Email wording**, `src/lib/email-wording.ts` holds the standard wording);
-the address, links, buttons and sign-off stay in code (`guest-emails.ts`), so
-an email can't lose them. Changes reach emails once the site rebuilds after
+**Email wording** (`/admin/emails/wording`) previews every email whose words
+HQ can change, with made-up details: guests', hosts', and Pairs' and their
+teams' (inviting a new Pair, an apprentice, a host or a team member; a bounced
+invitation; walking with a new Circle and its release). Their words (subject,
+heading, message, and for some what follows the button, or each warning sign)
+are edited in the Studio (**Email wording**, `src/lib/email-wording.ts` holds
+the standard wording, and which parts each email has); the address, links,
+buttons, safety contacts and sign-off stay in code (`guest-emails.ts`,
+`host-emails.ts`, `team-emails.ts`), so an email can't lose them. Sign-in
+links, email-address changes and HQ's alerts keep fixed wording: they're about
+security. Changes reach emails once the site rebuilds after
 publishing. The Studio shows the new document after `npm run deploy` in
 `studio/`.
 
@@ -346,10 +355,12 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   months of dates, including those the rhythm hasn't opened yet (worked out
   from the rhythm, not stored). A Pair can skip one in advance (stored as
   skipped under the id the rhythm would give it, so the hourly job never opens
-  it), bring it back, or add a date by hand. The overview shows the next three
-  dates, however far off. Dates open about three months ahead
+  it), bring it back, or add a date by hand. The overview shows the next date and
+  the one after it, however far off. Dates open about three months ahead
   (`OPEN_DAYS_AHEAD`).
-- **Settings:** names, area and phone, the rhythm that opens dates by itself and
+- **Settings:** where it meets (city, country, time zone: changeable until
+  its first gathering, and by HQ after; open dates keep their local time,
+  `src/lib/server/circle-place.ts`), names, area and phone, the rhythm that opens dates by itself and
   the months it skips, chairs for new dates (only when there's no usual
   location), approving newcomers, and resting (which deletes every location).
 - **Warnings:** a date within two weeks with no location yet is flagged on the
@@ -365,7 +376,9 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
     can't commission or make apprentices.
   - _Invite to host_: a short email from the Pair, replies to them.
   - _Commission a new Pair_: once the Circle has held 3 gatherings (HQ any
-    time). Their Circle starts _pending_ in the same city with the same rhythm,
+    time). They choose where it'll meet (city, country and time zone,
+    anywhere in the world; prefilled with their own). Their Circle starts
+    _pending_ with the same rhythm,
     recording this Circle as its parent, and goes live the first time one of the
     new Pair signs in. Commissioning is vouching: trust passes from Pair to Pair.
   - _Circles you started_: how each is doing (generation, gatherings held, how
@@ -392,7 +405,10 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   commission once their Circle has held 3 gatherings, like anyone, and walk
   with the new Circle in turn. HQ walks with any Circle whose parent is paused
   or has no Pair (flagged on `/admin`, and no one is emailed), and with the
-  ones HQ started. Concerns about someone's safety always go to HQ.
+  ones HQ started. A concern about someone's safety goes to the Pair who
+  commissioned the Circle (`safetyContact`), while walked with and after;
+  they bring HQ in as needed. HQ is the contact only for Circles with no such
+  Pair.
 
 - **Team** (`/circle/<slug>/team`, `src/lib/server/team.ts`): who leads the
   Circle, and how each invitation is going (sent, arrived, bounced). Whoever

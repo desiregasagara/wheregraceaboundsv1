@@ -9,10 +9,10 @@
 import { dbTime } from "../time";
 import { audit, problem, type Problem } from "./audit";
 import { looksLikeEmail, normalizeEmail, signInUrl } from "./auth";
-import { render } from "./email-layout";
 import { welcomeNewPair } from "./growth";
+import { teamAddedEmail } from "./team-emails";
 import { moveMemberEmail } from "./member-email";
-import { deliver, type Deps } from "./places";
+import { deliver, wordingFor, type Deps } from "./places";
 import type { Circle } from "./workspace";
 
 /** Emails that invite someone to sign in to a Circle's team. */
@@ -86,34 +86,28 @@ async function sendInvitation(
     });
     return;
   }
-  const as = member.role === "pair" ? "one of its Pair" : "an apprentice";
   deps.later(
-    deliver(
-      deps,
-      "member_added",
-      {
-        to: member.email,
-        replyTo: actor,
-        ...render({
-          subject: `You've been added to ${circle.name}`,
-          heading: `Welcome to ${circle.name}`,
-          blocks: [
+    (async () =>
+      deliver(
+        deps,
+        "member_added",
+        {
+          to: member.email,
+          replyTo: actor,
+          ...teamAddedEmail(
             {
-              p: member.name ? `Hi ${member.name.split(/\s+/)[0]},` : "Hello,",
-            },
-            {
-              p: `You've been added to ${circle.name} in ${circle.city}, as ${as}. You can see what's coming up, and help, in the Circle's workspace. Sign in with this email address, ${member.email}.`,
-            },
-            {
-              button: "Sign in to the workspace",
+              to: member.email,
+              name: member.name,
+              circle: circle.name,
+              city: circle.city,
+              role: member.role === "pair" ? "pair" : "apprentice",
               url: signInUrl(deps.siteUrl, member.email),
             },
-            { p: "Reply to this email if you weren't expecting it." },
-          ],
-        }),
-      },
-      null,
-    ),
+            await wordingFor(deps),
+          ),
+        },
+        null,
+      ))(),
   );
 }
 

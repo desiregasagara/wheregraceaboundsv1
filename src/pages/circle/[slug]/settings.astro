@@ -7,7 +7,13 @@ import Workspace from "../../../components/Workspace.astro";
 import { MONTHS, WEEKDAYS, WEEKS } from "../../../lib/schedule";
 import { circleForViewer } from "../../../lib/server/circle-access";
 import { formText, placeDeps } from "../../../lib/server/requests";
-import { saveInviteChairs, saveSettings } from "../../../lib/server/workspace";
+import {
+  canMovePlace,
+  saveInviteChairs,
+  saveSettings,
+} from "../../../lib/server/workspace";
+import PlaceFields from "../../../components/PlaceFields.astro";
+import { countryName } from "../../../lib/server/circle-place";
 import { listLocations } from "../../../lib/server/locations";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 
@@ -18,6 +24,9 @@ let circle = await circleForViewer(env.DB, viewer, Astro.params["slug"] ?? "");
 if (!circle) return new Response("Not found", { status: 404 });
 const here = `/circle/${circle.slug}/settings`;
 let problem: string | null = null;
+// Where it meets can change until its first gathering.
+// HQ can move one that has met too.
+const movable = viewer.isHq || (await canMovePlace(env.DB, circle.id));
 
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
@@ -44,6 +53,15 @@ if (Astro.request.method === "POST") {
           capacity: formText(form, "capacity"),
           approveFirstTimers: form.has("approveFirstTimers"),
           resting: form.has("resting"),
+          place:
+            movable && form.has("city")
+              ? {
+                  city: formText(form, "city"),
+                  country: formText(form, "country"),
+                  timezone: formText(form, "timezone"),
+                }
+              : undefined,
+          moveAfterMeeting: viewer.isHq,
         },
         viewer.email,
       );
@@ -77,6 +95,27 @@ const hint = "text-xs text-muted-foreground";
         <span class={name}>Name</span>
         <input required name="name" value={c.name} class="field" />
       </label>
+      {movable ? (
+        <div class="grid gap-4">
+          <PlaceFields
+            city={c.city}
+            country={c.country}
+            timezone={c.timezone}
+          />
+          <span class={hint}>
+            Where you'll meet. You can change this until your first gathering
+            (HQ can, after that).
+          </span>
+        </div>
+      ) : (
+        <p class="text-sm">
+          Meets in {c.city}, {countryName(c.country)}
+          <span class="block text-xs text-muted-foreground">
+            Times are in {c.timezone.replaceAll("_", " ")}. If you need to move
+            somewhere else, ask HQ.
+          </span>
+        </p>
+      )}
       <label class={field}>
         <span class={name}>
           Area <span class={hint}>(optional)</span>

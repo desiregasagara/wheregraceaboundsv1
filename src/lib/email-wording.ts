@@ -1,14 +1,21 @@
-// The words of the emails guests get, which HQ can change in Sanity (Studio →
-// Email wording). An empty field there uses the standard wording here, so a
-// blank field never breaks an email. Only the words are editable: the address,
-// links, buttons and sign-off stay in code (guest-emails.ts), so an email
-// can't lose its cancel link or its address.
+// The words of the emails the site sends (to guests, hosts, and Pairs and
+// their teams), which HQ can change in Sanity (Studio → Email wording). An
+// empty field there uses the standard wording here, so a blank field never
+// breaks an email. Only the words are editable: the address, links, buttons,
+// safety contacts and sign-off stay in code (guest-emails.ts, host-emails.ts,
+// team-emails.ts), so an email can't lose its cancel link or its address.
+// Sign-in links, email-address changes and HQ's alerts stay in code: they're
+// about security, and must say exactly what happened.
 //
 // A message is paragraphs, split by a blank line. Filled in where they fit:
 // {name} (first name), {date} (e.g. Friday 11 December), {when} (with the
 // time), {weekday} (e.g. Friday), {circle}, {pairNames}, {city}, {was} (a
 // moved date's old time), and in hosts' emails {chairs} and {guests} (e.g.
-// "9 people are").
+// "9 people are"). In Pairs' and teams' emails: {mentor} (the Mentor Pair's
+// names), {mentorEmails}, {role} ("one of its Pair" or "an apprentice"),
+// {why} (why a Circle was released), {ending} (when walking with it ends),
+// {months} (how much longer it can be walked with) and {invited} (an email
+// address an invitation went to).
 
 export const EMAIL_WORDING = {
   /** Who guest emails are signed by, under "With love,". */
@@ -73,6 +80,71 @@ export const EMAIL_WORDING = {
   hostThanksMessage:
     "Thank you for opening your home last night. Evenings like this happen because of people like you.\n\nHow are you feeling about hosting again? Resting for a while is just as good an answer.",
 
+  newPairSubject: "{circle} is ready for you",
+  newPairHeading: "{circle} is ready for you",
+  newPairMessage:
+    "{mentor} are sending you out to lead a new Circle in {city}: {circle}. We're so glad you've said yes.\n\nIt's a simple, good thing: an open room, a warm welcome, and an evening together. Getting ready takes just a few minutes. Choose where and when you'll meet, then share your invite link with a few people you'd love to see there.",
+  newPairAfter:
+    "You won't be doing this on your own. {mentor} will walk with you through your first gatherings; just reply to this email to reach them, about anything.",
+
+  startedByHqSubject: "{circle} is ready for you",
+  startedByHqHeading: "{circle} is ready for you",
+  startedByHqMessage:
+    "We'd love you to lead a new Circle in {city}: {circle}. We're so glad you've said yes.\n\nIt's a simple, good thing: an open room, a warm welcome, and an evening together. Getting ready takes just a few minutes. Choose where and when you'll meet, then share your invite link with a few people you'd love to see there.",
+  startedByHqAfter:
+    "You won't be doing this on your own: we'll walk with you through your first gatherings. Just reply to this email to reach us, about anything.",
+
+  apprenticeSubject: "Would you journey with us at {circle}?",
+  apprenticeHeading: "Would you journey with us?",
+  apprenticeMessage:
+    "We've loved having you at {circle}, and we'd love you to be an apprentice with us: to help us host our evenings, side by side, and learn what it takes to lead one yourself, one day.\n\nThere's nothing to prepare. You'll be able to see who's coming and what's next, and lend a hand, from your phone.",
+  apprenticeAfter:
+    "No pressure at all: if you'd like to talk it over first, just reply.",
+
+  hostInviteSubject: "Would you host a gathering?",
+  hostInviteHeading: "Would you host a gathering?",
+  hostInviteMessage:
+    "It's been such a joy having you at {circle}. Would you consider hosting one of our gatherings? We'd look after the evening; you'd offer the space.\n\nJust reply to this email, and we'll talk it through.",
+
+  teamAddedSubject: "Welcome to the team at {circle}",
+  teamAddedHeading: "Welcome to the team at {circle}",
+  teamAddedMessage:
+    "You're now {role} at {circle}, in {city}. We're so glad to have you.\n\nYou'll be able to see who's coming and what's next, and lend a hand, from your phone.",
+  teamAddedAfter: "Not expecting this, or have a question? Just reply.",
+
+  inviteBounceSubject: "Your invitation to {invited} didn't arrive",
+  inviteBounceHeading: "That invitation didn't arrive",
+  inviteBounceMessage:
+    "Your invitation for {invited} to {circle} bounced, so they can't get in yet. The address may have a typo, or be one they no longer use.\n\nYou can correct it, or send it again, on its Team page.",
+
+  releasedSubject: "{circle} is yours to lead now",
+  releasedHeading: "You're leading on your own now",
+  releasedMessage:
+    "{why}, so {mentor} are no longer walking with you. You've found your feet: thank you for leading so faithfully.\n\nFrom now on you look after who leads {circle} yourselves, on its Team page: adding one of the Pair or an apprentice, or correcting someone's email.",
+  releasedAfter:
+    "{mentor} are still there to ask about anything, and the people to tell straight away if you're ever worried about someone's safety: {mentorEmails}.",
+
+  releasedMentorSubject: "You're no longer walking with {circle}",
+  releasedMentorHeading: "{circle} has been released",
+  releasedMentorMessage:
+    "{why}, so you're no longer walking with {pairNames} as their Mentor Pair. They look after their own team now, and can still ask you anything.\n\nYou'll keep seeing how {circle} is doing on your Making disciples page. If they need you longer, HQ can walk with them again.",
+
+  walkEndingSubject: "Your time as {circle}'s Mentor Pair is nearly done",
+  walkEndingHeading: "{circle} is nearly on its own",
+  walkEndingMessage:
+    "You'll stop walking with {pairNames} of {circle} {ending}.\n\nIf they're ready, there's nothing to do: you'll both be told, and they'll look after their own team from then. If they need you longer, you can walk with them {months} months more on its Team page.",
+
+  walkSignSubject: "How {circle} is doing",
+  walkSignHeading: "A note about {circle}",
+  walkSignNotSignedIn:
+    "{pairNames} haven't signed in yet, more than a week after you commissioned them. Their invitation may not have reached them: on its Team page you can see, correct their email, or send it again.",
+  walkSignNoDate:
+    "{circle} hasn't opened a date yet. It may be worth asking {pairNames} how they're getting on.",
+  walkSignQuiet:
+    "{circle} has no date open, and hasn't met for a few weeks. It may be worth asking {pairNames} how they are.",
+  walkSignFilling:
+    "{circle} has been full three times running. One of its regulars or apprentices may be ready to lead: worth talking over with {pairNames}.",
+
   interestSubject: "We'll let you know when there's a seat near you",
   interestHeading: "We'll let you know",
   interestMessage:
@@ -97,7 +169,41 @@ export const EDITABLE_EMAILS = [
   ["hostDate", "To the host: a date at their home"],
   ["hostBrief", "To the host: two days before"],
   ["hostThanks", "To the host: the morning after"],
+  ["newPair", "To a new Pair: sent out by a Pair"],
+  ["startedByHq", "To a new Pair: started by HQ"],
+  ["apprentice", "Invited to apprentice"],
+  ["hostInvite", "Invited to host"],
+  ["teamAdded", "Added to a Circle's team"],
+  ["inviteBounce", "To whoever invited them: it bounced"],
+  ["released", "To a new Pair: released"],
+  ["releasedMentor", "To a Mentor Pair: their Circle released"],
+  ["walkEnding", "To a Mentor Pair: walking with nearly done"],
+  ["walkSign", "To a Mentor Pair: a note about their Circle"],
 ] as const;
+
+/** The parts of each email HQ can reword: Subject, Heading, Message unless said. */
+const PARTS: Partial<Record<string, readonly string[]>> = {
+  newPair: ["Subject", "Heading", "Message", "After"],
+  startedByHq: ["Subject", "Heading", "Message", "After"],
+  apprentice: ["Subject", "Heading", "Message", "After"],
+  teamAdded: ["Subject", "Heading", "Message", "After"],
+  released: ["Subject", "Heading", "Message", "After"],
+  walkSign: ["Subject", "Heading", "NotSignedIn", "NoDate", "Quiet", "Filling"],
+};
+export const partsOf = (email: string) =>
+  PARTS[email] ?? ["Subject", "Heading", "Message"];
+
+/** What each part is called in the Studio. */
+export const PART_TITLES: Record<string, string> = {
+  Subject: "Subject",
+  Heading: "Heading",
+  Message: "Message",
+  After: "After the button",
+  NotSignedIn: "If its Pair haven't signed in after a week",
+  NoDate: "If it hasn't opened a date yet",
+  Quiet: "If it has no date open and hasn't met for a few weeks",
+  Filling: "If it's been full three times running",
+};
 
 /** The standard wording with any non-empty Sanity fields on top. */
 export function emailWording(

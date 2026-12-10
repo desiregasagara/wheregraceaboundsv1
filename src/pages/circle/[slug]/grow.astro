@@ -7,6 +7,7 @@ import { getCollection } from "astro:content";
 import { env } from "cloudflare:workers";
 import { REGULARS } from "../../../lib/regulars";
 import Workspace from "../../../components/Workspace.astro";
+import PlaceFields from "../../../components/PlaceFields.astro";
 import { cityKey } from "../../../lib/city";
 import { cityNights } from "../../../lib/server/workspace";
 import { describeLocalDate, localToUtc } from "../../../lib/time";
@@ -52,6 +53,9 @@ const base = `/circle/${circle.slug}`;
 const here = `${base}/grow`;
 const leads = leadsCircle(viewer, circle.slug);
 let problem: string | null = null;
+// What was typed into the commission form, kept if it needs correcting.
+let values: Record<string, string> = {};
+const v = (key: string, fallback = "") => values[key] ?? fallback;
 
 if (Astro.request.method === "POST" && leads) {
   const form = await Astro.request.formData();
@@ -69,15 +73,30 @@ if (Astro.request.method === "POST" && leads) {
   ) {
     return Astro.redirect(`${here}?m=host_invited`, 303);
   } else if (action === "commission") {
+    values = Object.fromEntries(
+      [
+        "name",
+        "area",
+        "city",
+        "country",
+        "timezone",
+        "pairNames",
+        "email1",
+        "email2",
+      ].map((k) => [k, formText(form, k)]),
+    );
     const result = await commission(
       deps,
       circle,
       {
-        name: formText(form, "name"),
-        area: formText(form, "area"),
-        pairNames: formText(form, "pairNames"),
-        email1: formText(form, "email1"),
-        email2: formText(form, "email2"),
+        name: values["name"]!,
+        area: values["area"]!,
+        city: values["city"]!,
+        country: values["country"]!,
+        timezone: values["timezone"]!,
+        pairNames: values["pairNames"]!,
+        email1: values["email1"]!,
+        email2: values["email2"]!,
       },
       viewer.email,
       viewer.isHq,
@@ -139,27 +158,14 @@ const guides = (await getCollection("guides")).filter((g) =>
       {canCommission ? (
         <>
           <p class="mt-1 text-sm text-muted-foreground">
-            Their Circle starts in {circle.city} with your rhythm, and goes live
-            when they first sign in. Pray about who first. You vouch for them:
-            as their Mentor Pair, you'll walk with them for its first{" "}
-            {RELEASE_AFTER_GATHERINGS} gatherings (or {WALK_WITH_MONTHS}{" "}
-            months), seeing all of it and looking after who leads it.
+            Pray about who first. You vouch for them: as their Mentor Pair,
+            you'll walk with them for their first {RELEASE_AFTER_GATHERINGS}{" "}
+            gatherings (or {WALK_WITH_MONTHS} months), seeing all of it and
+            looking after who leads it. They start with your rhythm, and can
+            change it.
           </p>
           <form method="post" class="mt-4 grid gap-4">
             <input type="hidden" name="action" value="commission" />
-            <label class="text-sm">
-              Their Circle's name
-              <input
-                required
-                name="name"
-                class="field"
-                placeholder="e.g. Mill Road"
-              />
-            </label>
-            <label class="text-sm">
-              Area (optional)
-              <input name="area" class="field" placeholder="e.g. Mill Road" />
-            </label>
             <label class="text-sm">
               Their names
               <input
@@ -167,15 +173,52 @@ const guides = (await getCollection("guides")).filter((g) =>
                 name="pairNames"
                 class="field"
                 placeholder="e.g. Ade & Jo"
+                value={v("pairNames")}
               />
             </label>
             <label class="text-sm">
               One of them's email
-              <input required type="email" name="email1" class="field" />
+              <input
+                required
+                type="email"
+                name="email1"
+                class="field"
+                value={v("email1")}
+              />
             </label>
             <label class="text-sm">
               The other's email (optional)
-              <input type="email" name="email2" class="field" />
+              <input
+                type="email"
+                name="email2"
+                class="field"
+                value={v("email2")}
+              />
+            </label>
+            <label class="text-sm">
+              A name for their Circle
+              <input
+                required
+                name="name"
+                class="field"
+                placeholder="e.g. Mill Road"
+                value={v("name")}
+              />
+            </label>
+            <p class="mt-2 text-sm font-medium">Where they'll meet</p>
+            <PlaceFields
+              city={v("city", circle.city)}
+              country={v("country", circle.country)}
+              timezone={v("timezone", circle.timezone)}
+            />
+            <label class="text-sm">
+              Area (optional, shown to guests)
+              <input
+                name="area"
+                class="field"
+                placeholder="e.g. Mill Road"
+                value={v("area")}
+              />
             </label>
             <button class="btn-primary">Commission them</button>
           </form>

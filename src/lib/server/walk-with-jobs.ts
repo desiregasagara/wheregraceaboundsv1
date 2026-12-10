@@ -22,9 +22,15 @@ import {
   tellReleased,
   EXTEND_MONTHS,
 } from "./discipling";
-import { render, type Block } from "./email-layout";
+import type { EmailWording } from "../email-wording";
 import { circlesHealth, type CircleHealth } from "./health";
-import { deliver, type Deps } from "./places";
+import { deliver, wordingFor, type Deps } from "./places";
+import {
+  signText,
+  walkEndingEmail,
+  walkSignEmail,
+  type SignKey,
+} from "./team-emails";
 
 /** How long before the date runs out its mentor is reminded. */
 export const REMIND_DAYS_BEFORE = 14;
@@ -123,23 +129,18 @@ export async function sendWalkWithEmails(deps: Deps) {
     if (!mentor) continue; // HQ's: /admin flags it.
     const byGatherings =
       !c.extendedAt && c.held >= RELEASE_AFTER_GATHERINGS - 1;
-    const when = byGatherings
-      ? `${c.name} has held ${c.held} of its ${RELEASE_AFTER_GATHERINGS} gatherings, so after its next one you'll no longer be walking with ${c.pairNames}.`
-      : `You'll no longer be walking with ${c.pairNames} of ${c.name} after ${describeLocalDate(c.walkWithUntil, c.timezone)}.`;
-    const email = render({
-      subject: `Your time as ${c.name}'s Mentor Pair is nearly done`,
-      heading: `${c.name} is nearly on its own`,
-      blocks: [
-        { p: when },
-        {
-          p: `If they're ready, there's nothing to do: you'll both be told, and they'll look after their own team from then. If they need you longer, you can walk with them ${EXTEND_MONTHS} months more on its Team page.`,
-        },
-        {
-          button: "Open its Team page",
-          url: `${deps.siteUrl}/circle/${c.slug}/team`,
-        },
-      ],
-    });
+    const email = walkEndingEmail(
+      {
+        circle: c.name,
+        pairNames: c.pairNames,
+        ending: byGatherings
+          ? `after its next gathering (it has held ${c.held} of its ${RELEASE_AFTER_GATHERINGS})`
+          : `after ${describeLocalDate(c.walkWithUntil, c.timezone)}`,
+        months: EXTEND_MONTHS,
+        teamUrl: `${deps.siteUrl}/circle/${c.slug}/team`,
+      },
+      await wordingFor(deps),
+    );
     for (const to of mentor.emails)
       await deliver(
         deps,
@@ -159,7 +160,7 @@ export async function sendWalkWithEmails(deps: Deps) {
   return sent;
 }
 
-type Sign = { key: string; text: string };
+type Sign = { key: SignKey; text: string };
 
 /** Warning signs about a Circle for the Pair walking with it, in words. */
 export function mentorSigns(
@@ -175,31 +176,21 @@ export function mentorSigns(
     | "keepsFilling"
   >,
   now: Date,
+  w?: EmailWording,
 ): Sign[] {
-  const signs: Sign[] = [];
+  const keys: SignKey[] = [];
   const ago = (at: string) => now.getTime() - new Date(at).getTime();
   if (c.status === "pending" && ago(c.createdAt) > NOT_SIGNED_IN_DAYS * DAY)
-    signs.push({
-      key: "not-signed-in",
-      text: `${c.pairNames} haven't signed in yet, more than a week after you commissioned them. Their invitation may not have reached them: on its Team page you can see, correct their email, or send it again.`,
-    });
+    keys.push("not-signed-in");
   if (
     c.status === "active" &&
     !c.nextAt &&
     ago(c.lastHeldAt ?? c.createdAt) > NO_DATE_DAYS * DAY
   )
-    signs.push({
-      key: "no-date",
-      text: c.held
-        ? `${c.name} has no date open, and hasn't met for over ${NO_DATE_DAYS / 7} weeks. It may be worth asking ${c.pairNames} how they are.`
-        : `${c.name} hasn't opened a date yet. It may be worth asking ${c.pairNames} how they're getting on.`,
-    });
-  if (c.status === "active" && c.keepsFilling)
-    signs.push({
-      key: "filling",
-      text: `${c.name} has been full three times running. One of its regulars or apprentices may be ready to lead: worth talking over with ${c.pairNames}.`,
-    });
-  return signs;
+    keys.push(c.held ? "quiet" : "no-date");
+  if (c.status === "active" && c.keepsFilling) keys.push("filling");
+  const v = { circle: c.name, pairNames: c.pairNames };
+  return keys.map((key) => ({ key, text: signText(key, v, w) }));
 }
 
 /** Emails each mentor the signs at a Circle they walk with they haven't heard of. */
@@ -231,17 +222,16 @@ async function sendMentorSigns(deps: Deps) {
     if (!fresh.length) continue;
     const mentor = await mentorOf(db, c.parentId);
     if (!mentor) continue;
-    const email = render({
-      subject: `How ${c.name} is doing`,
-      heading: `A note about ${c.name}`,
-      blocks: [
-        ...fresh.map((s): Block => ({ p: s.text })),
-        { button: `Open ${c.name}`, url: `${deps.siteUrl}/circle/${c.slug}` },
-        {
-          small: `You're told as ${c.name}'s Mentor Pair. Anything about someone's safety goes to HQ: ${deps.concernEmail}.`,
-        },
-      ],
-    });
+    const email = walkSignEmail(
+      {
+        circle: c.name,
+        pairNames: c.pairNames,
+        signs: fresh.map((f) => f.key),
+        circleUrl: `${deps.siteUrl}/circle/${c.slug}`,
+        concernEmail: deps.concernEmail,
+      },
+      await wordingFor(deps),
+    );
     for (const to of mentor.emails)
       await deliver(
         deps,

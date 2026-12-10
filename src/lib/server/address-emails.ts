@@ -93,7 +93,7 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
   for (const guest of results) {
     if (!guest.address?.trim()) {
       problems.add(
-        `${guest.circleName}'s gathering (${guest.gatheringId}) has no location, so its guests can't be told where to go. Choose one on the gathering's page in the Pair workspace.`,
+        `${guest.circleName}'s gathering (${guest.gatheringId}) has no location, so its guests can't be told where to go. Choose one on the gathering's page for that Circle.`,
       );
       continue;
     }

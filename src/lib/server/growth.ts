@@ -8,20 +8,17 @@
 import { cityKey } from "../city";
 import { describeLocalDate } from "../time";
 import { looksLikeEmail, normalizeEmail, signInUrl } from "./auth";
-import { render, type Block } from "./email-layout";
-import { deliver, type Deps } from "./places";
+import { apprenticeEmail, hostInviteEmail, newPairEmail } from "./team-emails";
+import { deliver, wordingFor, type Deps } from "./places";
 import { type Circle } from "./workspace";
 import { circlePeople } from "./people";
 import { audit, problem, type Problem } from "./audit";
+import { checkPlace } from "./circle-place";
 
 /** Gatherings a Circle must have held before its Pair can commission another. */
 export const COMMISSION_AFTER_GATHERINGS = 3;
 /** Full gatherings in a row before the "time to multiply?" prompt. */
 export const FULL_STREAK = 3;
-
-const signOff = (circle: Circle): Block => ({
-  p: `${circle.pairNames}\n${circle.name}, Where Grace Abounds`,
-});
 
 export type Candidate = {
   personId: number;
@@ -112,35 +109,25 @@ export async function makeApprentice(
     .run();
   if (!added.meta.changes) return false;
   deps.later(
-    deliver(
-      deps,
-      "apprentice_invite",
-      {
-        to: person.email,
-        replyTo: actor,
-        ...render({
-          personal: true,
-          subject: `Would you journey with us at ${circle.name}?`,
-          heading: "Would you journey with us?",
-          blocks: [
-            { p: `Hi ${person.name.split(/\s+/)[0]},` },
+    (async () =>
+      deliver(
+        deps,
+        "apprentice_invite",
+        {
+          to: person.email,
+          replyTo: actor,
+          ...apprenticeEmail(
             {
-              p: `We'd love you to be an apprentice with ${circle.name}: to help us host our gatherings, and learn what it takes to lead one yourself, one day.`,
-            },
-            {
-              p: `You can see what's coming up, and help, in your Circle's workspace. Sign in with this email address, ${person.email}.`,
-            },
-            {
-              button: "Sign in to the workspace",
+              to: person.email,
+              name: person.name,
+              circle,
               url: signInUrl(deps.siteUrl, person.email),
             },
-            { p: "Reply to this email if you'd like to talk it over first." },
-            signOff(circle),
-          ],
-        }),
-      },
-      null,
-    ),
+            await wordingFor(deps),
+          ),
+        },
+        null,
+      ))(),
   );
   await audit(
     deps.db,
@@ -162,28 +149,20 @@ export async function inviteToHost(
   const person = await oursWithEmail(deps.db, circle, personId);
   if (!person) return false;
   deps.later(
-    deliver(
-      deps,
-      "host_invite",
-      {
-        to: person.email,
-        replyTo: actor,
-        ...render({
-          personal: true,
-          subject: "Would you host a gathering?",
-          heading: "Would you host a gathering?",
-          blocks: [
-            { p: `Hi ${person.name.split(/\s+/)[0]},` },
-            {
-              p: `It's been such a joy having you at ${circle.name}. Would you consider hosting one of our gatherings? We'd look after the evening; you'd offer the space.`,
-            },
-            { p: "Just reply to this email, and we'll talk it through." },
-            signOff(circle),
-          ],
-        }),
-      },
-      null,
-    ),
+    (async () =>
+      deliver(
+        deps,
+        "host_invite",
+        {
+          to: person.email,
+          replyTo: actor,
+          ...hostInviteEmail(
+            { name: person.name, circle },
+            await wordingFor(deps),
+          ),
+        },
+        null,
+      ))(),
   );
   await audit(deps.db, actor, "host.invited", circle.id, person.email);
   return true;
@@ -218,6 +197,10 @@ export async function mayCommission(
 export type CommissionInput = {
   name: string;
   area: string;
+  /** Where they'll meet: anywhere in the world, not only near this Circle. */
+  city: string;
+  country: string;
+  timezone: string;
   pairNames: string;
   email1: string;
   email2: string;
@@ -301,7 +284,10 @@ export async function alreadyInvited(
   return null;
 }
 
-/** Welcomes a new Pair (commissioned, or started by HQ) to their workspace. */
+/**
+ * Welcomes a new Pair (commissioned, or started by HQ), in HQ's wording
+ * (team-emails.ts): a simple invitation to a good thing, from people they know.
+ */
 export function welcomeNewPair(
   deps: Deps,
   d: {
@@ -315,41 +301,27 @@ export function welcomeNewPair(
   },
 ) {
   deps.later(
-    deliver(
-      deps,
-      "commissioned",
-      {
-        to: d.to,
-        replyTo: d.replyTo,
-        ...render({
-          personal: true,
-          subject: `You're commissioned: ${d.name}`,
-          heading: "You're commissioned",
-          blocks: [
-            { p: `Dear ${d.pairNames},` },
+    (async () =>
+      deliver(
+        deps,
+        "commissioned",
+        {
+          to: d.to,
+          replyTo: d.replyTo,
+          ...newPairEmail(
             {
-              p: d.by
-                ? `${d.by} have commissioned you to lead a new Circle, ${d.name}, in ${d.city}. We're so glad.`
-                : `We'd love you to lead a new Circle, ${d.name}, in ${d.city}. We're so glad.`,
-            },
-            {
-              p: `Sign in to your workspace with this email address, ${d.to}; your Circle goes live the first time you do. From there you can set your rhythm, add your locations and share your link.`,
-            },
-            {
-              button: "Sign in to your workspace",
+              to: d.to,
+              circle: d.name,
+              pairNames: d.pairNames,
+              city: d.city,
+              mentor: d.by,
               url: signInUrl(deps.siteUrl, d.to),
             },
-            {
-              p: d.by
-                ? `${d.by} will walk with you through your first gatherings. Reply to this email to reach them.`
-                : "We'll walk with you through your first gatherings. Reply to this email to reach us.",
-            },
-            { p: "Where Grace Abounds" },
-          ],
-        }),
-      },
-      null,
-    ),
+            await wordingFor(deps),
+          ),
+        },
+        null,
+      ))(),
   );
 }
 
@@ -375,6 +347,8 @@ export async function commission(
   const checked = checkNewPair(input);
   if (!checked.ok) return checked;
   const { emails } = checked;
+  const place = checkPlace(input);
+  if (!place.ok) return place;
   const invited = await alreadyInvited(db, emails);
   if (invited) return invited;
   const name = input.name.trim();
@@ -387,7 +361,7 @@ export async function commission(
         `INSERT INTO circles (id, slug, name, area, city, city_key, country, timezone, pair_names,
                               parent_circle_id, rhythm_week, rhythm_weekday, rhythm_time,
                               rhythm_paused_months, capacity, status, created_by)
-         SELECT ?, ?, ?, ?, city, city_key, country, timezone, ?, id, rhythm_week, rhythm_weekday,
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, id, rhythm_week, rhythm_weekday,
                 rhythm_time, rhythm_paused_months, capacity, 'pending', ?
            FROM circles WHERE id = ?`,
       )
@@ -396,6 +370,10 @@ export async function commission(
         slug,
         name,
         input.area.trim() || null,
+        place.city,
+        place.cityKey,
+        place.country,
+        place.timezone,
         pairNames,
         actor,
         circle.id,
@@ -416,7 +394,7 @@ export async function commission(
       replyTo: actor,
       name,
       pairNames,
-      city: circle.city,
+      city: place.city,
       by: circle.pairNames,
     });
   }

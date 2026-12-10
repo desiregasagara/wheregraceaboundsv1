@@ -112,6 +112,9 @@ const audits = async (action: string) =>
 const newPair = {
   name: "Chesterton",
   area: "",
+  city: "Cambridge",
+  country: "GB",
+  timezone: "Europe/London",
   pairNames: "Kim & Lee",
   email1: "kim@example.com",
   email2: "lee@exmaple.com", // a typo
@@ -135,7 +138,7 @@ describe("an invitation's sign-in link", () => {
     );
     await settle();
     const kim = sent.find((e) => e.to === "kim@example.com")!;
-    expect(kim.text).toContain("this email address, kim@example.com");
+    expect(kim.text).toContain("we'll email a link to kim@example.com");
     expect(kim.html).toContain(
       "https://www.example.com/sign-in?email=kim%40example.com",
     );

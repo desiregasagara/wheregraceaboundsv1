@@ -6,6 +6,11 @@
 
 import { MONTHS, WEEKDAYS, WEEKS } from "../schedule";
 import {
+  checkPlace,
+  movePlaceStatements,
+  type PlaceInput,
+} from "./circle-place";
+import {
   dbTime,
   describeLocal,
   localDate,
@@ -836,7 +841,25 @@ export type SettingsInput = {
   pausedMonths: string[];
   approveFirstTimers: boolean;
   resting: boolean;
+  /**
+   * Where it meets (city, country, time zone): only until its first
+   * gathering is held, since guests and dates belong to the place after that.
+   */
+  place?: PlaceInput | undefined;
+  /** HQ can move a Circle that has met (its dates keep their local time). */
+  moveAfterMeeting?: boolean | undefined;
 };
+
+/** Whether a Circle's Pair can still change where it meets: until it first meets. */
+export async function canMovePlace(db: D1Database, circleId: string) {
+  const row = await db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM gatherings WHERE circle_id = ? AND status = 'completed'",
+    )
+    .bind(circleId)
+    .first<{ n: number }>();
+  return (row?.n ?? 0) === 0;
+}
 
 /**
  * Saves the Circle's settings. Resting removes the addresses of all its
@@ -880,6 +903,27 @@ export async function saveSettings(
     return problem("Chairs must be a number from 1 to 200.");
   }
   if (circle.status === "paused") return problem("HQ has paused this Circle.");
+
+  if (input.place) {
+    const place = checkPlace(input.place);
+    if (!place.ok) return place;
+    const moved =
+      place.city !== circle.city ||
+      place.country !== circle.country ||
+      place.timezone !== circle.timezone;
+    if (moved) {
+      if (!input.moveAfterMeeting && !(await canMovePlace(db, circle.id)))
+        return problem(
+          "Once a Circle has met, its place stays put. Ask HQ if it needs to move.",
+        );
+      await db.batch(await movePlaceStatements(db, circle, place, new Date()));
+      await audit(db, actor, "circle.moved", circle.id, circle.slug, {
+        city: place.city,
+        country: place.country,
+        timezone: place.timezone,
+      });
+    }
+  }
 
   const status = input.resting
     ? "resting"

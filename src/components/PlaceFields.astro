@@ -1,0 +1,64 @@
+---
+// Where a Circle meets: city, country and time zone, for starting a Circle
+// (HQ), commissioning one (a Pair) and Settings. Checked by checkPlace in
+// src/lib/server/circle-place.ts.
+import { COUNTRIES, TIME_ZONES } from "../lib/server/circle-place";
+
+interface Props {
+  city?: string | null;
+  country?: string | null;
+  timezone?: string | null;
+  /** "e.g. Cambridge". */
+  cityPlaceholder?: string;
+}
+const { city, country, timezone, cityPlaceholder = "e.g. Lagos" } = Astro.props;
+// Time zones grouped by region ("Africa", "America", ...), as people look.
+const groups = new Map<string, string[]>();
+for (const zone of TIME_ZONES) {
+  const [region] = zone.split("/");
+  groups.set(region!, [...(groups.get(region!) ?? []), zone]);
+}
+const label = (zone: string) =>
+  zone.split("/").slice(1).join(" / ").replaceAll("_", " ") || zone;
+---
+
+<div class="grid gap-4 sm:grid-cols-2">
+  <label class="text-sm">
+    City or town
+    <input
+      required
+      name="city"
+      maxlength="60"
+      class="field"
+      placeholder={cityPlaceholder}
+      value={city ?? ""}
+    />
+  </label>
+  <label class="text-sm">
+    Country
+    <select required name="country" class="field">
+      {COUNTRIES.map((c) => (
+        <option value={c.code} selected={c.code === country}>
+          {c.name}
+        </option>
+      ))}
+    </select>
+  </label>
+</div>
+<label class="text-sm">
+  Time zone
+  <select required name="timezone" class="field">
+    {[...groups].map(([region, zones]) => (
+      <optgroup label={region}>
+        {zones.map((z) => (
+          <option value={z} selected={z === timezone}>
+            {label(z)}
+          </option>
+        ))}
+      </optgroup>
+    ))}
+  </select>
+  <span class="mt-1 block text-xs text-muted-foreground">
+    Every date and time is shown in this zone.
+  </span>
+</label>

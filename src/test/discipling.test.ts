@@ -12,6 +12,7 @@ import {
 } from "../lib/server/circle-access";
 import {
   isWalking,
+  safetyContact,
   setWalkWith,
   walkEnds,
   walkWith,
@@ -33,7 +34,14 @@ import {
   JOB_ACTOR,
   sendWalkWithEmails,
 } from "../lib/server/walk-with-jobs";
-import { circleBySlug } from "../lib/server/workspace";
+import { circleBySlug, saveSettings } from "../lib/server/workspace";
+import {
+  EDITABLE_EMAILS,
+  EMAIL_WORDING,
+  emailWording,
+  partsOf,
+} from "../lib/email-wording";
+import { newPairEmail, walkSignEmail } from "../lib/server/team-emails";
 import { dbTime } from "../lib/time";
 import { testDatabase } from "./helpers/d1";
 
@@ -270,6 +278,9 @@ describe("who can see and change what", () => {
     const arbury = {
       name: "Arbury",
       area: "",
+      city: "Cambridge",
+      country: "GB",
+      timezone: "Europe/London",
       pairNames: "Bo",
       email1: "bo@example.com",
       email2: "",
@@ -322,7 +333,7 @@ describe("looking after a Circle's team", () => {
     await settle();
     expect(result).toEqual({ ok: true });
     expect(sent.map((e) => [e.to, e.subject, e.replyTo])).toEqual([
-      ["jo@example.com", "You've been added to Mill Road", "sam@example.com"],
+      ["jo@example.com", "Welcome to the team at Mill Road", "sam@example.com"],
     ]);
     expect(
       (await team(db, await circle("mill-road"))).map((m) => [
@@ -355,9 +366,9 @@ describe("looking after a Circle's team", () => {
     await settle();
     // Still waiting for its Pair, so they get the commissioning welcome.
     expect(sent.map((e) => [e.to, e.subject])).toEqual([
-      ["jo@example.com", "You're commissioned: Mill Road"],
+      ["jo@example.com", "Mill Road is ready for you"],
     ]);
-    expect(sent[0]!.text).toContain("Sam & Hannah have commissioned you");
+    expect(sent[0]!.text).toContain("Sam & Hannah are sending you out");
   });
 
   it("moves a used address for this Circle only, telling the old one", async () => {
@@ -414,9 +425,7 @@ describe("looking after a Circle's team", () => {
       ok: true,
     });
     await settle();
-    expect(sent.map((e) => e.subject)).toEqual([
-      "You're commissioned: Mill Road",
-    ]);
+    expect(sent.map((e) => e.subject)).toEqual(["Mill Road is ready for you"]);
     expect((await resendInvitation(d, mill, "ade@example.com", HQ)).ok).toBe(
       false,
     );
@@ -551,7 +560,9 @@ describe("the hourly walking-with emails", () => {
         "Your time as Mill Road's Mentor Pair is nearly done",
       ],
     ]);
-    expect(sent[0]!.text).toContain("after its next one");
+    expect(sent[0]!.text).toContain(
+      "after its next gathering (it has held 2 of its 3)",
+    );
     expect(sent[0]!.text).toContain("/circle/mill-road/team");
     expect(await run(later(1))).toEqual([]);
 
@@ -623,7 +634,7 @@ describe("mentorSigns", () => {
   };
   it("gives a Circle some time before it says anything", () => {
     expect(mentorSigns(base, later(20))).toEqual([]);
-    expect(mentorSigns(base, later(22)).map((s) => s.key)).toEqual(["no-date"]);
+    expect(mentorSigns(base, later(22)).map((s) => s.key)).toEqual(["quiet"]);
     expect(
       mentorSigns({ ...base, nextAt: dbTime(later(30)) }, later(22)),
     ).toEqual([]);
@@ -653,5 +664,185 @@ describe("walkEnds", () => {
     expect(walkEnds({ until, gatheringsLeft: 0 }, "Europe/London")).toContain(
       "released within the hour",
     );
+  });
+});
+
+describe("a new Circle anywhere in the world", () => {
+  it("can be commissioned in another country and time zone", async () => {
+    await goLive();
+    await held("mill", 3);
+    const { d, sent, settle } = deps();
+    const made = await commission(
+      d,
+      await circle("mill-road"),
+      {
+        name: "Yaba",
+        area: "",
+        city: "Lagos",
+        country: "ng",
+        timezone: "Africa/Lagos",
+        pairNames: "Tola & Femi",
+        email1: "tola@example.com",
+        email2: "",
+      },
+      "ade@example.com",
+      false,
+    );
+    expect(made).toEqual({ ok: true, slug: "yaba" });
+    await settle();
+    expect(await circle("yaba")).toMatchObject({
+      city: "Lagos",
+      country: "NG",
+      timezone: "Africa/Lagos",
+      parentCircleId: "mill",
+    });
+    expect(sent[0]!.text).toContain("a new Circle in Lagos");
+    expect(
+      await commission(
+        d,
+        await circle("mill-road"),
+        {
+          name: "Nowhere",
+          area: "",
+          city: "Lagos",
+          country: "ZZ",
+          timezone: "Africa/Lagos",
+          pairNames: "Bo",
+          email1: "bo@example.com",
+          email2: "",
+        },
+        "ade@example.com",
+        false,
+      ),
+    ).toEqual({ ok: false, problem: "Please choose the country." });
+  });
+
+  it("can be moved by its Pair until it first meets, keeping its dates' local time", async () => {
+    await goLive();
+    // Friday 15 January 2027, 7pm in London: 19:00 UTC.
+    await db
+      .prepare(
+        `INSERT INTO gatherings (id, circle_id, starts_at, capacity, status, created_by)
+         VALUES ('soon', 'mill', '2027-01-15T19:00:00Z', 10, 'open', 'hq')`,
+      )
+      .run();
+    const settings = (mill: Awaited<ReturnType<typeof circle>>) => ({
+      name: mill.name,
+      area: "",
+      pairNames: mill.pairNames,
+      pairPhone: "",
+      rhythmWeek: "",
+      rhythmWeekday: "",
+      rhythmTime: "",
+      capacity: "10",
+      pausedMonths: [],
+      approveFirstTimers: false,
+      resting: false,
+    });
+    const mill = await circle("mill-road");
+    expect(
+      await saveSettings(
+        db,
+        mill,
+        {
+          ...settings(mill),
+          place: {
+            city: "Toronto",
+            country: "CA",
+            timezone: "America/Toronto",
+          },
+        },
+        "ade@example.com",
+      ),
+    ).toEqual({ ok: true });
+    expect(await circle("mill-road")).toMatchObject({
+      city: "Toronto",
+      country: "CA",
+      timezone: "America/Toronto",
+    });
+    // Still 7pm, now in Toronto (UTC-5).
+    const soon = await db
+      .prepare("SELECT starts_at AS s FROM gatherings WHERE id = 'soon'")
+      .first<{ s: string }>();
+    expect(soon!.s).toBe("2027-01-16T00:00:00Z");
+
+    await held("mill", 1);
+    const moved = await circle("mill-road");
+    expect(
+      await saveSettings(
+        db,
+        moved,
+        {
+          ...settings(moved),
+          place: { city: "Ely", country: "GB", timezone: "Europe/London" },
+        },
+        "ade@example.com",
+      ),
+    ).toMatchObject({ ok: false, problem: expect.stringContaining("HQ") });
+  });
+
+  it("tells a Circle's team to take a safety concern to the Pair who commissioned it", async () => {
+    expect(await safetyContact(db, await circle("mill-road"), HQ)).toEqual({
+      names: "Sam & Hannah",
+      emails: ["hannah@example.com", "sam@example.com"],
+    });
+    // Released, it's still them.
+    await goLive();
+    const { d } = deps();
+    await setWalkWith(d, await circle("mill-road"), "release", HQ);
+    expect((await safetyContact(db, await circle("mill-road"), HQ)).names).toBe(
+      "Sam & Hannah",
+    );
+    // HQ's own Circles, and those whose parent is paused, tell HQ.
+    expect(await safetyContact(db, await circle("ely"), HQ)).toEqual({
+      names: "HQ",
+      emails: [HQ],
+    });
+  });
+});
+
+describe("the wording HQ sets in the Studio", () => {
+  it("reaches the Pairs' and teams' emails, and an empty field uses the standard wording", () => {
+    const w = emailWording({
+      newPairSubject: "Welcome to {circle}, sent by {mentor}",
+      walkSignQuiet: "{circle} is having a rest.",
+      releasedMessage: "  ",
+    });
+    const email = newPairEmail(
+      {
+        to: "ade@example.com",
+        circle: "Mill Road",
+        pairNames: "Ade & Jo",
+        city: "Lagos",
+        mentor: "Sam & Hannah",
+        url: "https://www.example.com/sign-in",
+      },
+      w,
+    );
+    expect(email.subject).toBe("Welcome to Mill Road, sent by Sam & Hannah");
+    expect(email.text).toContain("a new Circle in Lagos: Mill Road");
+    expect(email.text).toContain("Open Mill Road");
+    expect(email.text).toContain("no password");
+    expect(
+      walkSignEmail(
+        {
+          circle: "Mill Road",
+          pairNames: "Ade & Jo",
+          signs: ["quiet"],
+          circleUrl: "https://www.example.com/circle/mill-road",
+          concernEmail: HQ,
+        },
+        w,
+      ).text,
+    ).toContain("Mill Road is having a rest.");
+    expect(w.releasedMessage).toBe(EMAIL_WORDING.releasedMessage);
+  });
+
+  it("has standard wording for every part the Studio shows", () => {
+    for (const [name] of EDITABLE_EMAILS)
+      for (const part of partsOf(name))
+        expect(EMAIL_WORDING, `${name}${part}`).toHaveProperty(
+          `${name}${part}`,
+        );
   });
 });

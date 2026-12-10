@@ -8,7 +8,8 @@
 
 import { dbTime, describeLocal } from "../time";
 import { render } from "./email-layout";
-import { deliver, type Deps } from "./places";
+import { deliver, wordingFor, type Deps } from "./places";
+import { inviteBounceEmail } from "./team-emails";
 import { INVITATION_KINDS } from "./team";
 
 /** How far a signed timestamp may be from now (replay protection). */
@@ -197,21 +198,16 @@ async function tellInviterOfBounce(deps: Deps, to: string) {
     )
     .bind(to)
     .all<{ inviter: string; name: string; slug: string }>();
+  const wording = await wordingFor(deps);
   for (const r of results) {
-    const email = render({
-      subject: `Your invitation to ${to} didn't arrive`,
-      heading: "That invitation didn't arrive",
-      blocks: [
-        {
-          p: `Your invitation for ${to} to sign in to ${r.name} bounced, so they can't sign in yet. The address may have a typo, or be one they no longer use.`,
-        },
-        { p: "You can correct it, or send it again, on its Team page." },
-        {
-          button: "Open its Team page",
-          url: `${deps.siteUrl}/circle/${r.slug}/team`,
-        },
-      ],
-    });
+    const email = inviteBounceEmail(
+      {
+        invited: to,
+        circle: r.name,
+        teamUrl: `${deps.siteUrl}/circle/${r.slug}/team`,
+      },
+      wording,
+    );
     await deliver(
       deps,
       "invite_bounce",

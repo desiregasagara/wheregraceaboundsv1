@@ -6,6 +6,7 @@
 import { getEntry } from "astro:content";
 import { env } from "cloudflare:workers";
 import Admin from "../../../components/Admin.astro";
+import PlaceFields from "../../../components/PlaceFields.astro";
 import { startCircle } from "../../../lib/server/hq";
 import { formText, placeDeps } from "../../../lib/server/requests";
 
@@ -96,44 +97,20 @@ const months = schedule.pausedMonths?.length
         value={v("name")}
       />
     </label>
-    <div class="grid gap-4 sm:grid-cols-[1fr_1fr_6rem]">
-      <label class="text-sm">
-        City
-        <input
-          required
-          name="city"
-          maxlength="60"
-          class="field"
-          placeholder="e.g. Cambridge"
-          value={v("city")}
-        />
-      </label>
-      <label class="text-sm">
-        Area (optional, shown to guests)
-        <input
-          name="area"
-          maxlength="60"
-          class="field"
-          placeholder="e.g. Mill Road"
-          value={v("area")}
-        />
-      </label>
-      <label class="text-sm">
-        Country
-        <input
-          name="country"
-          maxlength="2"
-          class="field uppercase"
-          value={v("country", "GB")}
-        />
-      </label>
-    </div>
+    <PlaceFields
+      city={v("city")}
+      country={v("country", "GB")}
+      timezone={v("timezone", "Europe/London")}
+      cityPlaceholder="e.g. Cambridge"
+    />
     <label class="text-sm">
-      Time zone
+      Area (optional, shown to guests)
       <input
-        name="timezone"
+        name="area"
+        maxlength="60"
         class="field"
-        value={v("timezone", "Europe/London")}
+        placeholder="e.g. Mill Road"
+        value={v("area")}
       />
     </label>
     <label class="text-sm">

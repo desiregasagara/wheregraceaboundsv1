@@ -144,6 +144,9 @@ describe("commissioning a Pair", () => {
   const input = {
     name: "Mill Road",
     area: "Mill Road",
+    city: "Cambridge",
+    country: "GB",
+    timezone: "Europe/London",
     pairNames: "Ade & Jo",
     email1: "Ade@Example.com",
     email2: "jo@example.com",
@@ -166,7 +169,7 @@ describe("commissioning a Pair", () => {
       "ade@example.com",
       "jo@example.com",
     ]);
-    expect(sent[0]!.subject).toBe("You're commissioned: Mill Road");
+    expect(sent[0]!.subject).toBe("Mill Road is ready for you");
     // The family tree.
     expect(
       await db
@@ -241,6 +244,9 @@ describe("the mentoring view", () => {
       {
         name: "Mill Road",
         area: "",
+        city: "Cambridge",
+        country: "GB",
+        timezone: "Europe/London",
         pairNames: "Ade & Jo",
         email1: "ade@example.com",
         email2: "",

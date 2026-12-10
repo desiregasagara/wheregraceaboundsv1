@@ -16,6 +16,7 @@ import {
   pauseCircle,
   signedInCounts,
   signOutEverywhere,
+  deleteCircle,
   startCircle,
   unpauseCircle,
 } from "../lib/server/hq";
@@ -163,11 +164,11 @@ describe("starting a Circle", () => {
       "lee@example.com",
     ]);
     expect(sent[0]).toMatchObject({
-      subject: "You're commissioned: Ely Living Room",
+      subject: "Ely Living Room is ready for you",
       replyTo: HQ,
     });
     expect(sent[0]!.text).toContain("We'd love you to lead a new Circle");
-    expect(sent[0]!.text).toContain("Reply to this email to reach us.");
+    expect(sent[0]!.text).toContain("Just reply to this email to reach us");
     expect(await lastAudit()).toMatchObject({
       actor: HQ,
       action: "circle.started",
@@ -221,10 +222,10 @@ describe("starting a Circle", () => {
       [{ pairNames: "" }, "Please give the new Pair's names."],
       [{ email1: "nope", email2: "" }, "at least one email"],
       [{ email2: "kim@example.com" }, "two different emails"],
-      [{ city: "" }, "Please give the city."],
-      [{ city: "!!!" }, "Please give the city."],
-      [{ country: "GBR" }, "two-letter code"],
-      [{ timezone: "Mars/Olympus" }, "time zone isn't known"],
+      [{ city: "" }, "Please give the city"],
+      [{ city: "!!!" }, "Please give the city"],
+      [{ country: "GBR" }, "Please choose the country."],
+      [{ timezone: "Mars/Olympus" }, "Please choose the time zone."],
       [{ parentSlug: "nowhere" }, "isn't known"],
     ];
     for (const [change, message] of tries) {
@@ -381,10 +382,10 @@ describe("editing who leads a Circle", () => {
     });
     expect(sent[0]).toMatchObject({
       to: "ada@example.com",
-      subject: "You've been added to Romsey",
+      subject: "Welcome to the team at Romsey",
       replyTo: HQ,
     });
-    expect(sent[0]!.text).toContain("as an apprentice");
+    expect(sent[0]!.text).toContain("You're now an apprentice at Romsey");
     expect(sent[0]!.text).toContain("Hi Ada,");
     // Not twice; not without a real email or role.
     expect(
@@ -635,5 +636,59 @@ describe("the change log", () => {
     ).toBe("role: pair · emails: a, b");
     expect(describeDetail("not json")).toBe("not json");
     expect(describeDetail(null)).toBe("");
+  });
+});
+
+describe("deleting a Circle", () => {
+  it("deletes one that never got going, with its dates, places and team, after its name is typed", async () => {
+    const { d } = deps();
+    const started = await startCircle(d, start, RHYTHM, HQ);
+    expect(started.ok).toBe(true);
+    const slug = started.ok ? started.slug : "";
+    const made = (await circleBySlug(db, slug))!;
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO gatherings (id, circle_id, starts_at, capacity, status, created_by)
+           VALUES ('del-1', ?, '2099-01-01T19:00:00Z', 10, 'open', 'hq')`,
+        )
+        .bind(made.id),
+      db
+        .prepare(
+          "INSERT INTO locations (circle_id, label, address) VALUES (?, 'Home', '1 Lane')",
+        )
+        .bind(made.id),
+    ]);
+    expect(await deleteCircle(db, made, "wrong name", HQ)).toMatchObject({
+      ok: false,
+    });
+    expect(await deleteCircle(db, made, made.name.toUpperCase(), HQ)).toEqual({
+      ok: true,
+    });
+    expect(await circleBySlug(db, slug)).toBeNull();
+    const left = await db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM gatherings WHERE circle_id = ?1) +
+                (SELECT COUNT(*) FROM locations WHERE circle_id = ?1) +
+                (SELECT COUNT(*) FROM circle_members WHERE circle_id = ?1) AS n`,
+      )
+      .bind(made.id)
+      .first<{ n: number }>();
+    expect(left!.n).toBe(0);
+    const logged = await db
+      .prepare(
+        "SELECT action FROM audit_log WHERE subject = ? ORDER BY id DESC",
+      )
+      .bind(slug)
+      .first<{ action: string }>();
+    expect(logged!.action).toBe("circle.deleted");
+  });
+
+  it("keeps one that has met, has sent out Circles, or has people booked", async () => {
+    const romsey = (await circleBySlug(db, "romsey"))!;
+    expect(await deleteCircle(db, romsey, "Romsey", HQ)).toMatchObject({
+      ok: false,
+    });
+    expect(await circleBySlug(db, "romsey")).not.toBeNull();
   });
 });

@@ -13,6 +13,7 @@ import {
 } from "../../../lib/server/circle-access";
 import {
   EXTEND_MONTHS,
+  safetyContact,
   setWalkWith,
   walkEnds,
   walkWith,
@@ -41,6 +42,7 @@ const base = `/circle/${circle.slug}`;
 const here = `${base}/team`;
 const deps = placeDeps(Astro.locals);
 const walk = await walkWith(env.DB, circle, deps.now);
+const safety = await safetyContact(env.DB, circle, deps.concernEmail);
 const manages = managesTeam(viewer, circle.slug, walk.walking);
 // Walking with it longer, or releasing it: the Pair walking with it, or HQ.
 const guides =
@@ -132,13 +134,17 @@ const mentorNames = walk.mentor
         ? `${mentorNames}, its Mentor Pair, are walking with ${circle.name} ${walkEnds(walk, circle.timezone)}, and look after who leads it.`
         : `${circle.name} has no Mentor Pair just now, so HQ is walking with it, and looks after who leads it.`
       : `${circle.name}'s Pair look after who leads it.`}{" "}
-    A concern about someone's safety always goes to HQ, at{" "}
-    <a
-      href={`mailto:${deps.concernEmail}`}
-      class="underline underline-offset-2"
-    >
-      {deps.concernEmail}
-    </a>
+  </p>
+  <p class="mt-2 text-sm text-muted-foreground">
+    Worried about someone's safety? Tell {safety.names} straight away:{" "}
+    {safety.emails.map((e, i) => (
+      <>
+        {i > 0 && ", "}
+        <a href={`mailto:${e}`} class="underline underline-offset-2">
+          {e}
+        </a>
+      </>
+    ))}
     .
   </p>
 

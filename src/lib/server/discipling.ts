@@ -18,15 +18,19 @@
 // their Making disciples page. A Pair still walked with can commission a new Pair, on
 // the same terms as anyone (growth.ts), and walk with it in turn.
 //
+// A concern about someone's safety goes to the Pair who commissioned the
+// Circle, while it's walked with and after (safetyContact); they bring HQ in
+// as they need to. HQ is the contact only where there's no such Pair.
+//
 // HQ can do all of this for any Circle, and keeps what's bigger than one
-// Circle: concerns about someone's safety, pausing a Circle, signing someone
-// out everywhere, and Circles with no one to walk with them (one HQ started,
-// or whose parent is paused or has no Pair).
+// Circle: pausing a Circle, signing someone out everywhere, and Circles with
+// no one to walk with them (one HQ started, or whose parent is paused or has
+// no Pair).
 
 import { describeLocalDate, dbTime } from "../time";
 import { audit, problem, type Problem } from "./audit";
-import { render } from "./email-layout";
-import { deliver, type Deps } from "./places";
+import { deliver, wordingFor, type Deps } from "./places";
+import { releasedEmail, releasedMentorEmail } from "./team-emails";
 import type { Circle } from "./workspace";
 
 /** How long, at most, a commissioning Pair walk with a new Circle once it's live. */
@@ -112,6 +116,22 @@ export async function mentorOf(
         emails: parent.emails.split(",").sort(),
       }
     : null;
+}
+
+/**
+ * Who a Circle's team tell if they're worried about someone's safety: the
+ * Pair who commissioned it (its Mentor Pair, then and after), or HQ when
+ * there's no such Pair.
+ */
+export async function safetyContact(
+  db: D1Database,
+  circle: { parentCircleId: string | null },
+  concernEmail: string,
+): Promise<{ names: string; emails: string[] }> {
+  const mentor = await mentorOf(db, circle.parentCircleId);
+  return mentor
+    ? { names: mentor.pairNames, emails: mentor.emails }
+    : { names: "HQ", emails: [concernEmail] };
 }
 
 async function gatheringsHeld(db: D1Database, circleId: string) {
@@ -211,51 +231,30 @@ export async function tellReleased(
     date: `${circle.name}'s first months are behind it`,
     early: `${mentorDidIt ? by : "HQ"} released ${circle.name}`,
   }[reason];
-  const team = `${deps.siteUrl}/circle/${circle.slug}/team`;
-
-  const toPair = render({
-    subject: `${circle.name} is yours to lead now`,
-    heading: "You're leading on your own now",
-    blocks: [
-      {
-        p: `${why}, so ${mentor ? `${mentor.pairNames}, your Mentor Pair, are` : "HQ is"} no longer walking with you. You've found your feet: thank you for leading so faithfully.`,
-      },
-      {
-        p: `From now on you look after who leads ${circle.name} yourselves, on its Team page: adding one of the Pair or an apprentice, or correcting someone's email.`,
-      },
-      { button: "Open your Team page", url: team },
-      ...(mentor
-        ? [
-            {
-              p: `${mentor.pairNames} are still there to ask about anything: ${mentor.emails.join(", ")}.`,
-            },
-          ]
-        : []),
-      {
-        small: `Anything about someone's safety still goes to HQ: ${deps.concernEmail}.`,
-      },
-    ],
-  });
+  const wording = await wordingFor(deps);
+  const toPair = releasedEmail(
+    {
+      circle: circle.name,
+      why,
+      mentor,
+      teamUrl: `${deps.siteUrl}/circle/${circle.slug}/team`,
+      concernEmail: deps.concernEmail,
+    },
+    wording,
+  );
   for (const to of await pairEmails(deps.db, circle.id))
     await deliver(deps, "walk_with_released", { to, ...toPair }, null);
 
   if (!mentor || mentorDidIt) return;
-  const toMentor = render({
-    subject: `You're no longer walking with ${circle.name}`,
-    heading: `${circle.name} has been released`,
-    blocks: [
-      {
-        p: `${why}, so you're no longer walking with ${circle.pairNames} as their Mentor Pair. They look after their own team now, and can still ask you anything.`,
-      },
-      {
-        p: `You'll keep seeing how ${circle.name} is doing on your Making disciples page. If they need you longer, HQ can walk with them again.`,
-      },
-      {
-        button: "Open Making disciples",
-        url: `${deps.siteUrl}/circle/${mentor.slug}/grow`,
-      },
-    ],
-  });
+  const toMentor = releasedMentorEmail(
+    {
+      circle: circle.name,
+      pairNames: circle.pairNames,
+      why,
+      growUrl: `${deps.siteUrl}/circle/${mentor.slug}/grow`,
+    },
+    wording,
+  );
   for (const to of mentor.emails)
     await deliver(
       deps,

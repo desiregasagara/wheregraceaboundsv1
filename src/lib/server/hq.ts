@@ -5,6 +5,7 @@
 // change log. Every change is recorded in audit_log, like the Pairs' own.
 
 import { cityKey } from "../city";
+import { checkPlace } from "./circle-place";
 import { MONTHS, WEEKDAYS, WEEKS } from "../schedule";
 import { dbTime } from "../time";
 import { audit, problem, type Problem } from "./audit";
@@ -40,15 +41,6 @@ export type StartInput = {
   parentSlug: string;
 };
 
-const validTimeZone = (zone: string) => {
-  try {
-    new Intl.DateTimeFormat("en-GB", { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /**
  * Starts a Circle as HQ: pending until one of its Pair signs in, like a
  * commissioned one, and emailed the same welcome. With no parent it's a
@@ -67,15 +59,13 @@ export async function startCircle(
   if (!checked.ok) return checked;
   const invited = await alreadyInvited(db, checked.emails);
   if (invited) return invited;
-  const city = input.city.trim();
-  if (!city || city.length > 60 || !cityKey(city))
-    return problem("Please give the city.");
-  const country = (input.country.trim() || DEFAULT_COUNTRY).toUpperCase();
-  if (!/^[A-Z]{2}$/.test(country))
-    return problem("The country is a two-letter code, like GB.");
-  const timezone = input.timezone.trim() || "Europe/London";
-  if (!validTimeZone(timezone))
-    return problem("That time zone isn't known. Try one like Europe/London.");
+  const place = checkPlace({
+    city: input.city,
+    country: input.country || DEFAULT_COUNTRY,
+    timezone: input.timezone || "Europe/London",
+  });
+  if (!place.ok) return place;
+  const { city, country, timezone } = place;
   if (input.area.trim().length > 60)
     return problem("The area can be up to 60 characters.");
 
@@ -527,6 +517,8 @@ export const ACTIONS: Record<string, string> = {
   "circle.paused": "Circle paused",
   "circle.unpaused": "Circle unpaused",
   "circle.settings_saved": "Settings saved",
+  "circle.moved": "Where it meets changed",
+  "circle.deleted": "Deleted (it had never met)",
   "circle.invite_chairs": "Chairs kept for invites changed",
   "member.added": "Added to the team",
   "member.removed": "Taken off the team",
@@ -629,4 +621,65 @@ export function describeDetail(detail: string | null): string {
   } catch {
     return detail;
   }
+}
+
+/**
+ * Deletes a Circle that never got going, e.g. a commission made by mistake,
+ * or a Pair who never started: it has never met and sent out no Circles.
+ * One that has met stays, since its guests' history (who came, regulars)
+ * belongs to the city, and its children need their place in the family
+ * tree: pause it, or let it rest, instead. Anyone booked on one of its dates
+ * must be told first (pause it, skipping its upcoming dates). Its dates,
+ * locations (with their addresses) and team go with it; people who were
+ * passed to it are waiting again. HQ types its name to confirm.
+ */
+export async function deleteCircle(
+  db: D1Database,
+  circle: Circle,
+  confirmName: string,
+  actor: string,
+): Promise<{ ok: true } | Problem> {
+  if (confirmName.trim().toLowerCase() !== circle.name.trim().toLowerCase())
+    return problem(`To delete it, type its name, ${circle.name}.`);
+  const row = await db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM gatherings WHERE circle_id = ?1 AND status = 'completed') AS held,
+         (SELECT COUNT(*) FROM circles WHERE parent_circle_id = ?1) AS children,
+         (SELECT COUNT(*) FROM rsvps r JOIN gatherings g ON g.id = r.gathering_id
+           WHERE g.circle_id = ?1 AND g.status IN ('open', 'closed')
+             AND r.status IN ('confirmed', 'waitlist', 'pending')) AS booked`,
+    )
+    .bind(circle.id)
+    .first<{ held: number; children: number; booked: number }>();
+  if (row?.held)
+    return problem(
+      `${circle.name} has met, so it stays: its guests' history belongs to the city. Pause it instead.`,
+    );
+  if (row?.children)
+    return problem(
+      `${circle.name}'s Pair have sent out other Circles, so it stays in the family tree. Pause it instead.`,
+    );
+  if (row?.booked)
+    return problem(
+      `${row.booked} ${row.booked === 1 ? "person is" : "people are"} booked on its dates. Pause it first, ticking "skip its upcoming dates", so they're told.`,
+    );
+  const ofCircle = "SELECT id FROM gatherings WHERE circle_id = ?1";
+  await db.batch(
+    [
+      `UPDATE email_log SET rsvp_id = NULL
+        WHERE rsvp_id IN (SELECT id FROM rsvps WHERE gathering_id IN (${ofCircle}))`,
+      `DELETE FROM rsvps WHERE gathering_id IN (${ofCircle})`,
+      "DELETE FROM gatherings WHERE circle_id = ?1",
+      "DELETE FROM locations WHERE circle_id = ?1",
+      "DELETE FROM circle_members WHERE circle_id = ?1",
+      "UPDATE interest SET passed_to_circle_id = NULL, passed_at = NULL WHERE passed_to_circle_id = ?1",
+      "DELETE FROM circles WHERE id = ?1",
+    ].map((sql) => db.prepare(sql).bind(circle.id)),
+  );
+  await audit(db, actor, "circle.deleted", circle.id, circle.slug, {
+    name: circle.name,
+    pairNames: circle.pairNames,
+  });
+  return { ok: true };
 }

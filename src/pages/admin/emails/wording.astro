@@ -1,5 +1,6 @@
 ---
-// The emails guests get, as they look now with HQ's wording, using made-up
+// The emails the site sends (to guests, hosts, and Pairs and their teams),
+// as they look now with HQ's wording, using made-up
 // details. The words are changed in Sanity (Studio → Email wording); they
 // reach emails once the site rebuilds, a few minutes after publishing.
 import Admin from "../../../components/Admin.astro";
@@ -23,9 +24,11 @@ const STUDIO = "https://wheregraceabounds.sanity.studio/structure/emailWording";
   </p>
   <h1 class="mt-4 text-3xl">Email wording</h1>
   <p class="mt-1 text-sm text-muted-foreground">
-    The emails guests get, with made-up details. Change the subject, heading or
-    message of any of them in the Studio; the address, links and buttons are
-    added by the site. Changes reach emails a few minutes after you publish.
+    Every email the site sends to guests, hosts, and Pairs and their teams, with
+    made-up details. Change the words of any of them in the Studio; the address,
+    links, buttons and safety contacts are added by the site. Changes reach
+    emails a few minutes after you publish. Sign-in links and email-address
+    changes keep fixed wording, since they're about security.
   </p>
   <p class="mt-4">
     <a

@@ -20,7 +20,12 @@ import {
   leadsCircle,
   onlyMentors,
 } from "../../../lib/server/circle-access";
-import { isWalking, walkEnds, walkWith } from "../../../lib/server/discipling";
+import {
+  isWalking,
+  safetyContact,
+  walkEnds,
+  walkWith,
+} from "../../../lib/server/discipling";
 import { formText, placeDeps } from "../../../lib/server/requests";
 import {
   circleStory,
@@ -72,11 +77,11 @@ if (Astro.request.method === "POST") {
 const now = new Date();
 const upcoming = await upcomingGatherings(env.DB, circle, now);
 const next = upcoming[0];
-// The next three dates after this one, however far off, in order: open ones
-// and those the rhythm will open later (from the plan).
+// The one date after this one, however far off: open, or one the rhythm will
+// open later (from the plan). The rest are on All dates.
 const comingUp = (await planAhead(env.DB, circle, now))
   .filter((d) => d.state !== "skipped" && d.id !== next?.id)
-  .slice(0, 3);
+  .slice(0, 1);
 const needsWhere = new Set(
   datesWithoutLocation(upcoming, now).map((g) => g.id),
 );
@@ -141,7 +146,11 @@ const links = [
 const walk = await walkWith(env.DB, circle, now);
 const asMentor = onlyMentors(viewer, circle.slug);
 const ends = walkEnds(walk, circle.timezone);
-const concernEmail = placeDeps(Astro.locals).concernEmail;
+const safety = await safetyContact(
+  env.DB,
+  circle,
+  placeDeps(Astro.locals).concernEmail,
+);
 
 // Getting started: shown to its own team until all three are done.
 const steps = [
@@ -332,18 +341,21 @@ const todo: { text: string; href: string }[] = [
     <p class="mt-6 border-l-2 border-primary pl-4 text-sm">
       <strong>
         {walk.mentor
-          ? `${walk.mentor.pairNames} of ${walk.mentor.name}, your Mentor Pair, are walking with you ${ends}.`
-          : `HQ is walking with you ${ends}.`}
+          ? `${walk.mentor.pairNames}, your Mentor Pair, are walking with you through your first gatherings.`
+          : "HQ is walking with you through your first gatherings."}
       </strong>
       <span class="block text-muted-foreground">
-        {walk.mentor
-          ? `Ask them about anything, including who leads ${circle.name}: ${walk.mentor.emails.join(", ")}. `
-          : "Ask HQ about anything, including who leads it. "}
-        A concern about someone's safety always goes to HQ, at{" "}
-        <a href={`mailto:${concernEmail}`} class="underline underline-offset-2">
-          {concernEmail}
-        </a>
-        .
+        Ask them anything, any time:{" "}
+        {safety.emails.map((e, i) => (
+          <>
+            {i > 0 && ", "}
+            <a href={`mailto:${e}`} class="underline underline-offset-2">
+              {e}
+            </a>
+          </>
+        ))}
+        . And if you're ever worried about someone's safety, tell them straight
+        away.
       </span>
     </p>
   ) : null}
@@ -545,7 +557,7 @@ const todo: { text: string; href: string }[] = [
   {!(gettingStarted && comingUp.length === 0 && !next) && (
     <section class="mt-12" aria-labelledby="dates-heading">
       <h2 id="dates-heading" class="eyebrow text-muted-foreground">
-        Coming up
+        After that
       </h2>
       {comingUp.length > 0 && (
         <ul class="mt-3 divide-y border-y text-sm">
@@ -626,15 +638,35 @@ const todo: { text: string; href: string }[] = [
     </section>
   )}
 
+  {!asMentor && !walk.walking && (
+    <p class="mt-12 text-sm text-muted-foreground">
+      Worried about someone's safety? Tell {safety.names} straight away:{" "}
+      {safety.emails.map((e, i) => (
+        <>
+          {i > 0 && ", "}
+          <a href={`mailto:${e}`} class="underline underline-offset-2">
+            {e}
+          </a>
+        </>
+      ))}
+      .
+    </p>
+  )}
+
   <nav
     class="mt-12 flex flex-wrap gap-x-6 gap-y-2 border-t pt-6 text-sm"
     aria-label="More"
   >
-    {links.map(([href, label]) => (
-      <a href={`${base}/${href}`} class="underline underline-offset-2">
-        {label}
-      </a>
-    ))}
+    {links
+      .filter(
+        ([href]) =>
+          !gettingStarted || !["people", "past", "grow"].includes(href!),
+      )
+      .map(([href, label]) => (
+        <a href={`${base}/${href}`} class="underline underline-offset-2">
+          {label}
+        </a>
+      ))}
   </nav>
 </Workspace>
 
