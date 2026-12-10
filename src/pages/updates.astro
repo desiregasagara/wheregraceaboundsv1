@@ -1,8 +1,10 @@
 ---
 // The "yes, send me the occasional update" link in guest emails:
-// /updates?t=<signed token>. Opening it only asks: email scanners open links,
-// so only pressing the button adds someone to the mailing list (in Kit, as
-// already confirmed, so Kit sends nothing of its own).
+// /updates?t=<signed token>. Opening the link doesn't add anyone: email
+// scanners open links. In a browser the page then confirms by itself (a
+// script sends the form, which scanners that only fetch never run), so a
+// person taps once in their email; the button is there without scripts.
+// Added in Kit as already confirmed, so Kit sends nothing of its own.
 import { env } from "cloudflare:workers";
 import { firstName } from "../lib/text";
 import SmallPage from "../components/SmallPage.astro";
@@ -67,10 +69,18 @@ if (Astro.request.method === "POST" && person?.email && kit) {
           That didn't work just now. Please try again in a moment.
         </p>
       )}
-      <form method="post" class="mt-8">
+      <form method="post" class="mt-8" data-auto={state === "ask"}>
         <input type="hidden" name="t" value={token} />
         <button class="btn-primary">Yes, send me updates</button>
       </form>
+      <script is:inline>
+        const auto = document.querySelector("form[data-auto='true']");
+        if (auto) {
+          auto.querySelector("button").textContent = "Adding you…";
+          auto.querySelector("button").disabled = true;
+          auto.submit();
+        }
+      </script>
     </>
   )}
 </SmallPage>
