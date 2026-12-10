@@ -5,7 +5,7 @@
 
 import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 import { fill } from "../rsvp-wording";
-import { dayOf, describeLocal } from "../time";
+import { dayOf, describeLocal, localDate } from "../time";
 import { paragraphs, render, type Block } from "./email-layout";
 import { firstName } from "../text";
 
@@ -371,6 +371,14 @@ export function addressEmail(
   });
 }
 
+/** "last night" if it's the day after the evening (where it was), else "on Friday". */
+function eveningSince(d: { startsAt: string; timeZone: string; sentAt: Date }) {
+  const day = (at: Date) => Date.parse(localDate(at, d.timeZone));
+  const days = (day(d.sentAt) - day(new Date(d.startsAt))) / 86_400_000;
+  if (days === 1) return "last night";
+  return `on ${dayOf(describeLocal(d.startsAt, d.timeZone)).split(" ")[0]}`;
+}
+
 /**
  * The morning after, to someone who came: thank you, the evening's photos if
  * the Pair has added a link, and a way to come again (thanks-emails.ts).
@@ -385,10 +393,12 @@ export function thanksEmail(
     photosUrl: string | null;
     againUrl: string;
     concernEmail: string;
+    /** When it's sent: "last night" the morning after, else "on Friday". */
+    sentAt: Date;
   },
   w: EmailWording = EMAIL_WORDING,
 ) {
-  const v = valuesFor(d);
+  const v: Values = { ...valuesFor(d), evening: eveningSince(d) };
   return render({
     subject: fill(w.thanksSubject, v),
     preheader: d.photosUrl
@@ -404,7 +414,10 @@ export function thanksEmail(
             { button: "See the photos", url: d.photosUrl },
           ]
         : []),
-      { link: "Come again: choose your next evening", url: d.againUrl },
+      {
+        link: "Choose your next evening",
+        url: d.againUrl,
+      },
       ...signOff(
         d.concernEmail,
         "With love,",

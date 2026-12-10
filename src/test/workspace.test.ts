@@ -1128,7 +1128,8 @@ describe("thanking guests who came", () => {
     expect(thanked.map((e) => e.to)).not.toContain("ben@example.com");
     expect(thanked.map((e) => e.to)).not.toContain("cy@example.com");
     const ada = thanked.find((e) => e.to === "ada@example.com")!;
-    expect(ada.subject).toBe("Thank you for coming on Friday");
+    expect(ada.subject).toBe("Thank you for coming last night");
+    expect(ada.text).toContain("It was a gift to have you with us last night");
     expect(ada.text).toContain("See the photos");
     expect(ada.text).toContain("https://photos.app.goo.gl/abc");
     expect(ada.text).toContain("/c/cambridge");
@@ -1150,7 +1151,16 @@ describe("thanking guests who came", () => {
     await sendGuestThanks(d);
     const ada = sent.find((e) => e.to === "ada@example.com")!;
     expect(ada.text).not.toContain("See the photos");
-    expect(ada.text).toContain("It was so good to have you with us");
+    expect(ada.text).toContain("There's always a chair for you");
+  });
+
+  it("says which night when the thank-you goes out later, once who came is marked", async () => {
+    await seatAll();
+    const { d, sent } = deps(new Date("2026-12-14T09:00:00Z"));
+    await sendGuestThanks(d);
+    const ada = sent.find((e) => e.to === "ada@example.com")!;
+    expect(ada.subject).toBe("Thank you for coming on Friday");
+    expect(ada.text).toContain("with us on Friday");
   });
 
   it("doesn't thank anyone before the gathering is completed, or long after", async () => {

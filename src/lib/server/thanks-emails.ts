@@ -65,6 +65,7 @@ export async function sendGuestThanks(
             ...guest,
             againUrl: `${deps.siteUrl}/c/${guest.slug}`,
             concernEmail: deps.concernEmail,
+            sentAt: now,
           },
           wording,
         ),

@@ -96,6 +96,8 @@ export function emailPreviews(
         ...place,
         photosUrl: "https://photos.app.goo.gl/example",
         againUrl: `${SITE}/c/romsey`,
+        // The morning after.
+        sentAt: new Date("2027-01-09T09:00:00Z"),
       },
       w,
     ),

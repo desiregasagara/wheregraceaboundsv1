@@ -13,7 +13,7 @@ import {
 // links, buttons, safety contacts and the sign-off are added by the site, so
 // an email can't lose them. Previews: /admin/emails/wording on the site.
 const PLACEHOLDERS =
-  "Filled in where they fit: {name} (first name), {date} (e.g. Friday 11 December), {when} (with the time), {weekday} (e.g. Friday), {circle}, {pairNames}, {city}, {was} (a moved date's old time); for hosts, {chairs} and {guests}; for Pairs and their teams, {mentor} (their Mentor Pair), {mentorEmails}, {role}, {why} (why a Circle was released), {ending} (when walking with it ends), {months} and {invited} (the address an invitation went to). In a message, a blank line starts a new paragraph.";
+  "Filled in where they fit: {name} (first name), {date} (e.g. Friday 11 December), {when} (with the time), {weekday} (e.g. Friday), {circle}, {pairNames}, {city}, {was} (a moved date's old time); for hosts, {chairs} and {guests}; for Pairs and their teams, {mentor} (their Mentor Pair), {mentorEmails}, {role}, {why} (why a Circle was released), {ending} (when walking with it ends), {months} and {invited} (the address an invitation went to); in the thank-you, {evening} (“last night”, or “on Friday” if sent later). In a message, a blank line starts a new paragraph.";
 
 const field = (name: EmailWordingKey, title: string, group: string) => {
   const long = !/(Subject|Heading|signature)$/.test(name);

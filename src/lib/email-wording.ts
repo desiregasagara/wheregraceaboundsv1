@@ -15,7 +15,8 @@
 // names), {mentorEmails}, {role} ("one of its Pair" or "an apprentice"),
 // {why} (why a Circle was released), {ending} (when walking with it ends),
 // {months} (how much longer it can be walked with) and {invited} (an email
-// address an invitation went to).
+// address an invitation went to). In the thank-you: {evening} ("last night"
+// the morning after, or "on Friday" if it's sent later).
 
 export const EMAIL_WORDING = {
   /** Who guest emails are signed by, under "With love,". */
@@ -65,11 +66,11 @@ export const EMAIL_WORDING = {
   skippedMessage:
     "We're sorry: the gathering on {when} isn't going ahead. We'd love to see you at the next one.",
 
-  thanksSubject: "Thank you for coming on {weekday}",
+  thanksSubject: "Thank you for coming {evening}",
   thanksHeading: "Thank you for coming",
   thanksMessage:
-    "It was so good to have you with us on {date}. We hope you went home a little lighter.\n\nWe'd love to see you again, and you're always welcome to bring a friend.",
-  thanksPhotos: "Some photos from the evening, to remember it by:",
+    "It was a gift to have you with us {evening}. Thank you for being part of it.\n\nWe hope it was a place of rest and welcome for you. There's always a chair for you, whenever you'd like to come again, and friends are welcome too.",
+  thanksPhotos: "Here are some photos from the evening, to remember it by:",
 
   declinedSubject: "About {date}",
   declinedHeading: "Not this time",
