@@ -18,7 +18,7 @@
 import { cityKey } from "./city";
 import { localToUtc } from "./time";
 
-export type PlannedPerson = {
+type PlannedPerson = {
   name: string;
   email: string | null;
   broughtBy: string | null;
@@ -26,7 +26,7 @@ export type PlannedPerson = {
   attended: string[];
 };
 
-export type ImportPlan = {
+type ImportPlan = {
   /** Gathering dates (YYYY-MM-DD), oldest first. */
   dates: string[];
   people: PlannedPerson[];
@@ -34,7 +34,7 @@ export type ImportPlan = {
   warnings: string[];
 };
 
-export type ImportOptions = {
+type ImportOptions = {
   circleSlug: string;
   /** When gatherings started, local time, e.g. "19:00". */
   time: string;

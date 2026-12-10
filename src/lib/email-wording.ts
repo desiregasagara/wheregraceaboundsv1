@@ -193,7 +193,10 @@ const PARTS: Partial<Record<string, readonly string[]>> = {
 export const partsOf = (email: string) =>
   PARTS[email] ?? ["Subject", "Heading", "Message"];
 
-/** What each part is called in the Studio. */
+/**
+ * What each part is called in the Studio (studio/schemaTypes/emailWording.ts).
+ * @public
+ */
 export const PART_TITLES: Record<string, string> = {
   Subject: "Subject",
   Heading: "Heading",

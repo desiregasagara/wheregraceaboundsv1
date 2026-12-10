@@ -43,6 +43,7 @@ import {
 } from "./seats";
 import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 import { calendarLinks } from "../calendar";
+import { pairEmailsOf } from "./sql";
 
 export type Deps = {
   db: D1Database;
@@ -135,7 +136,7 @@ export type PlaceOutcome =
   | { outcome: "limit"; dates: string[] }
   | { outcome: "invalid"; problem: "name" | "email" | "city" | "link" };
 
-export type Details = GatheringSummary & {
+type Details = GatheringSummary & {
   timeZone: string;
   pairEmails: string[];
 };
@@ -149,8 +150,7 @@ export async function gatheringDetails(
     .prepare(
       `SELECT g.id, g.starts_at AS startsAt, c.timezone AS timeZone,
               c.name AS circleName, c.city, c.pair_names AS pairNames, c.area,
-              (SELECT group_concat(m.email) FROM circle_members m
-                WHERE m.circle_id = c.id AND m.role = 'pair') AS pairEmails
+              ${pairEmailsOf()} AS pairEmails
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
         WHERE g.id = ?`,
     )
@@ -196,7 +196,7 @@ const summary = ({
 export const DEFAULT_COUNTRY = "GB";
 
 /** How many upcoming dates someone booking themselves can hold at once. */
-export const MAX_FUTURE_PLACES = 2;
+const MAX_FUTURE_PLACES = 2;
 
 /** Sends an email and records it; a failure is logged, never thrown. */
 export async function deliver(
@@ -219,6 +219,21 @@ export async function deliver(
       deps.now,
     ).catch(console.error);
   }
+}
+
+/**
+ * Sends an email after the page has answered (deps.later), written in HQ's
+ * current wording (Studio → Email wording), and logs it like deliver.
+ */
+export function deliverLater(
+  deps: Deps,
+  kind: string,
+  write: (wording: EmailWording) => Email,
+  rsvpId: number | null = null,
+) {
+  deps.later(
+    (async () => deliver(deps, kind, write(await wordingFor(deps)), rsvpId))(),
+  );
 }
 
 /** The links and details every email about someone's place carries. */
@@ -545,7 +560,7 @@ export async function requestPlace(
   return { outcome: result.outcome, gathering: summary(g) };
 }
 
-export type PlaceForToken = {
+type PlaceForToken = {
   name: string;
   status: string;
   gathering: GatheringSummary;

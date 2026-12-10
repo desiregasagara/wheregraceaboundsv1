@@ -39,7 +39,7 @@ export type Schedule = {
   cancelledDates?: string[] | null | undefined;
 };
 
-export type Gathering = {
+type Gathering = {
   /** YYYY-MM-DD */
   isoDate: string;
   /** e.g. "Friday 13 November", the British way, as in emails */

@@ -1,5 +1,5 @@
 // What each kind of email in the log is, in words, for HQ's email log.
-export const EMAIL_KINDS: Record<string, string> = {
+const EMAIL_KINDS: Record<string, string> = {
   seated: "Seat confirmed",
   waitlisted: "On the waitlist",
   pending: "Waiting for the Pair's yes",

@@ -63,3 +63,16 @@ const isHq = Astro.locals.viewer?.isHq ?? false;
     <slot />
   </div>
 </Base>
+
+<script>
+  // Asks before sending any form marked data-confirm (taking someone off a
+  // team, skipping a date, deleting a Circle...), with its words.
+  for (const form of document.querySelectorAll<HTMLFormElement>(
+    "form[data-confirm]",
+  )) {
+    form.addEventListener("submit", (event) => {
+      if (!confirm(form.dataset["confirm"] ?? "Are you sure?"))
+        event.preventDefault();
+    });
+  }
+</script>

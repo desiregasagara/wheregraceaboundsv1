@@ -9,8 +9,8 @@ import { cityKey } from "../city";
 import { describeLocalDate } from "../time";
 import { looksLikeEmail, normalizeEmail, signInUrl } from "./auth";
 import { apprenticeEmail, hostInviteEmail, newPairEmail } from "./team-emails";
-import { deliver, wordingFor, type Deps } from "./places";
-import { type Circle } from "./workspace";
+import { deliverLater, type Deps } from "./places";
+import { gatheringsHeld, type Circle } from "./workspace";
 import { circlePeople } from "./people";
 import { audit, problem, type Problem } from "./audit";
 import { checkPlace } from "./circle-place";
@@ -20,7 +20,7 @@ export const COMMISSION_AFTER_GATHERINGS = 3;
 /** Full gatherings in a row before the "time to multiply?" prompt. */
 export const FULL_STREAK = 3;
 
-export type Candidate = {
+type Candidate = {
   personId: number;
   name: string;
   email: string;
@@ -58,7 +58,7 @@ export async function readyToLead(
   return results.filter((c) => ours.has(c.personId));
 }
 
-export type Member = {
+type Member = {
   email: string;
   name: string | null;
   role: "pair" | "apprentice";
@@ -108,27 +108,19 @@ export async function makeApprentice(
     .bind(circle.id, person.email, person.name, personId, actor)
     .run();
   if (!added.meta.changes) return false;
-  deps.later(
-    (async () =>
-      deliver(
-        deps,
-        "apprentice_invite",
-        {
-          to: person.email,
-          replyTo: actor,
-          ...apprenticeEmail(
-            {
-              to: person.email,
-              name: person.name,
-              circle,
-              url: signInUrl(deps.siteUrl, person.email),
-            },
-            await wordingFor(deps),
-          ),
-        },
-        null,
-      ))(),
-  );
+  deliverLater(deps, "apprentice_invite", (w) => ({
+    to: person.email,
+    replyTo: actor,
+    ...apprenticeEmail(
+      {
+        to: person.email,
+        name: person.name,
+        circle,
+        url: signInUrl(deps.siteUrl, person.email),
+      },
+      w,
+    ),
+  }));
   await audit(
     deps.db,
     actor,
@@ -148,36 +140,13 @@ export async function inviteToHost(
 ): Promise<boolean> {
   const person = await oursWithEmail(deps.db, circle, personId);
   if (!person) return false;
-  deps.later(
-    (async () =>
-      deliver(
-        deps,
-        "host_invite",
-        {
-          to: person.email,
-          replyTo: actor,
-          ...hostInviteEmail(
-            { name: person.name, circle },
-            await wordingFor(deps),
-          ),
-        },
-        null,
-      ))(),
-  );
+  deliverLater(deps, "host_invite", (w) => ({
+    to: person.email,
+    replyTo: actor,
+    ...hostInviteEmail({ name: person.name, circle }, w),
+  }));
   await audit(deps.db, actor, "host.invited", circle.id, person.email);
   return true;
-}
-
-/** How many gatherings the Circle has held. */
-/** Gatherings a Circle has held. */
-export async function gatheringsHeld(db: D1Database, circleId: string) {
-  const row = await db
-    .prepare(
-      "SELECT COUNT(*) AS n FROM gatherings WHERE circle_id = ? AND status = 'completed'",
-    )
-    .bind(circleId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
 }
 
 /**
@@ -194,7 +163,7 @@ export async function mayCommission(
   return (await gatheringsHeld(db, circle.id)) >= COMMISSION_AFTER_GATHERINGS;
 }
 
-export type CommissionInput = {
+type CommissionInput = {
   name: string;
   area: string;
   /** Where they'll meet: anywhere in the world, not only near this Circle. */
@@ -300,29 +269,21 @@ export function welcomeNewPair(
     by: string | null;
   },
 ) {
-  deps.later(
-    (async () =>
-      deliver(
-        deps,
-        "commissioned",
-        {
-          to: d.to,
-          replyTo: d.replyTo,
-          ...newPairEmail(
-            {
-              to: d.to,
-              circle: d.name,
-              pairNames: d.pairNames,
-              city: d.city,
-              mentor: d.by,
-              url: signInUrl(deps.siteUrl, d.to),
-            },
-            await wordingFor(deps),
-          ),
-        },
-        null,
-      ))(),
-  );
+  deliverLater(deps, "commissioned", (w) => ({
+    to: d.to,
+    replyTo: d.replyTo,
+    ...newPairEmail(
+      {
+        to: d.to,
+        circle: d.name,
+        pairNames: d.pairNames,
+        city: d.city,
+        mentor: d.by,
+        url: signInUrl(deps.siteUrl, d.to),
+      },
+      w,
+    ),
+  }));
 }
 
 /**
@@ -406,7 +367,7 @@ export async function commission(
   return { ok: true, slug };
 }
 
-export type Child = {
+type Child = {
   slug: string;
   name: string;
   area: string | null;

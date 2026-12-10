@@ -7,7 +7,7 @@ import { getPlatformProxy } from "wrangler";
 const MIGRATIONS = join(import.meta.dirname, "../../../migrations");
 
 /** Splits a migration into statements, dropping `--` comments. */
-export function statements(sql: string): string[] {
+function statements(sql: string): string[] {
   return sql
     .split("\n")
     .map((line) => line.replace(/--.*$/, ""))

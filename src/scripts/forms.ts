@@ -22,11 +22,11 @@ const field = (data: FormData, name: string) =>
   String(data.get(name) ?? "").trim();
 
 type Options = { source?: string };
-export type Submission = { subject: string; fields: Record<string, string> };
+type Submission = { subject: string; fields: Record<string, string> };
 type KitSubmission = { form: KitForm; fields: KitFields };
 
 /** What the site says after a sign-up (src/lib/rsvp-result.ts). */
-export type RsvpReply = {
+type RsvpReply = {
   outcome: string;
   heading: string;
   text: string;
@@ -74,7 +74,7 @@ export function buildSubmission(data: FormData): Submission {
 }
 
 /** Asks the site for a place. Throws only if the site can't be reached. */
-export async function submitRsvp(data: FormData): Promise<RsvpReply> {
+async function submitRsvp(data: FormData): Promise<RsvpReply> {
   const res = await fetch("/api/rsvp", { method: "POST", body: data });
   const reply = (await res.json().catch(() => null)) as RsvpReply | null;
   if (!reply || (!res.ok && !TRY_AGAIN.has(reply.outcome))) {
@@ -247,14 +247,14 @@ function initSignupLinks() {
 }
 
 /** An evening the homepage form can offer (src/pages/api/evenings.ts). */
-export type Night = {
+type Night = {
   night: string;
   label: string;
   fullness: "room" | "filling" | "full";
 };
 
 /** The words the evening space uses (rsvp-wording.ts, via data- attributes). */
-export type NightWords = {
+type NightWords = {
   prompt: string;
   only: string;
   none: string;
@@ -263,7 +263,7 @@ export type NightWords = {
 };
 
 /** What the evening space shows, worked out without the DOM so it can be tested. */
-export type NightSlot =
+type NightSlot =
   | { kind: "text"; text: string }
   | {
       kind: "choose";

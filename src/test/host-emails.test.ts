@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { Email } from "../lib/server/email";
 import {
   recordHostAnswer,
   sendHostBriefs,
@@ -9,9 +8,9 @@ import {
 } from "../lib/server/host-emails";
 import { hostToken, readHostToken } from "../lib/server/links";
 import { removeLocation, saveLocation } from "../lib/server/locations";
-import type { Deps } from "../lib/server/places";
 import { changeGathering, circleBySlug } from "../lib/server/workspace";
 import { testDatabase } from "./helpers/d1";
+import { testDeps } from "./helpers/deps";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -49,22 +48,7 @@ beforeEach(async () => {
   );
 });
 
-function deps(now: Date) {
-  const sent: Email[] = [];
-  const d: Deps = {
-    db,
-    now,
-    linkSecret: "test-secret",
-    siteUrl: "https://www.example.com",
-    concernEmail: "hello@example.com",
-    send: async (email) => {
-      sent.push(email);
-      return "re_1";
-    },
-    later: () => {},
-  };
-  return { d, sent };
-}
+const deps = (now: Date) => testDeps(db, now);
 
 describe("host emails", () => {
   it("tells the host once when a date at their home is set, and again if it moves", async () => {

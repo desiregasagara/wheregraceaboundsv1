@@ -9,7 +9,7 @@ import { REGULARS } from "../../../lib/regulars";
 import Workspace from "../../../components/Workspace.astro";
 import PlaceFields from "../../../components/PlaceFields.astro";
 import { cityKey } from "../../../lib/city";
-import { cityNights } from "../../../lib/server/workspace";
+import { cityNights, gatheringsHeld } from "../../../lib/server/workspace";
 import { describeLocalDate, localToUtc } from "../../../lib/time";
 import {
   circleForViewer,
@@ -25,7 +25,6 @@ import {
   inviteToHost,
   keepsFilling,
   makeApprentice,
-  gatheringsHeld,
   mayCommission,
   members,
   readyToLead,

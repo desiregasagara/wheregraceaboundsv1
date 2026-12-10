@@ -13,13 +13,12 @@ import {
   sessionEmail,
   signInUrl,
 } from "../lib/server/auth";
-import type { Email } from "../lib/server/email";
 import { commission } from "../lib/server/growth";
 import { startCircle } from "../lib/server/hq";
 import { maskEmail, moveMemberEmail } from "../lib/server/member-email";
-import type { Deps } from "../lib/server/places";
 import { circleBySlug } from "../lib/server/workspace";
 import { testDatabase } from "./helpers/d1";
+import { testDeps } from "./helpers/deps";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -59,31 +58,8 @@ beforeEach(async () => {
   );
 });
 
-function deps(now = NOW) {
-  const sent: Email[] = [];
-  const pending: Promise<unknown>[] = [];
-  const d: Deps = {
-    db,
-    now,
-    linkSecret: "s",
-    siteUrl: "https://www.example.com",
-    concernEmail: HQ,
-    send: async (email) => {
-      sent.push(email);
-      return `re_${sent.length}`;
-    },
-    later: (work) => {
-      pending.push(work);
-    },
-  };
-  return {
-    d,
-    sent,
-    settle: async () => {
-      while (pending.length) await pending.shift();
-    },
-  };
-}
+const deps = (now = NOW) =>
+  testDeps(db, now, { linkSecret: "s", concernEmail: HQ });
 const circle = async (slug: string) => (await circleBySlug(db, slug))!;
 const team = async (circleId: string) =>
   (

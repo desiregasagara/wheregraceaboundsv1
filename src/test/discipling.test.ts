@@ -18,10 +18,8 @@ import {
   walkWith,
   WALK_WITH_MONTHS,
 } from "../lib/server/discipling";
-import type { Email } from "../lib/server/email";
 import { circlesHealth } from "../lib/server/health";
 import { commission, mayCommission } from "../lib/server/growth";
-import type { Deps } from "../lib/server/places";
 import { recordEvent } from "../lib/server/resend-webhook";
 import {
   addMember,
@@ -44,6 +42,7 @@ import {
 import { newPairEmail, walkSignEmail } from "../lib/server/team-emails";
 import { dbTime } from "../lib/time";
 import { testDatabase } from "./helpers/d1";
+import { testDeps } from "./helpers/deps";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -85,31 +84,8 @@ beforeEach(async () => {
   );
 });
 
-function deps(now = NOW) {
-  const sent: Email[] = [];
-  const pending: Promise<unknown>[] = [];
-  const d: Deps = {
-    db,
-    now,
-    linkSecret: "s",
-    siteUrl: "https://www.example.com",
-    concernEmail: HQ,
-    send: async (email) => {
-      sent.push(email);
-      return `re_${Math.random().toString(36).slice(2)}`;
-    },
-    later: (work) => {
-      pending.push(work);
-    },
-  };
-  return {
-    d,
-    sent,
-    settle: async () => {
-      while (pending.length) await pending.shift();
-    },
-  };
-}
+const deps = (now = NOW) =>
+  testDeps(db, now, { linkSecret: "s", concernEmail: HQ });
 const circle = async (slug: string) => (await circleBySlug(db, slug))!;
 const viewer = (email: string, now = NOW) => loadViewer(db, email, [HQ], now);
 const goLive = () => createSession(db, "ade@example.com", NOW);

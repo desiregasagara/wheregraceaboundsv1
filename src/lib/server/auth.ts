@@ -18,7 +18,7 @@ import { addMonths, WALK_WITH_MONTHS } from "./discipling";
 import { fingerprint, randomToken } from "./tokens";
 
 export const LOGIN_LINK_MINUTES = 15;
-export const SESSION_DAYS = 30;
+const SESSION_DAYS = 30;
 /** Sign-in emails per address per 15 minutes, to stop anyone flooding an inbox. */
 export const LOGIN_LINKS_PER_WINDOW = 3;
 

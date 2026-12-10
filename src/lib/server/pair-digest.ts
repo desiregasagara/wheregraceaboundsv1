@@ -9,8 +9,9 @@ import type { Email } from "./email";
 import { logEmail } from "./email-log";
 import { pairDigestEmail } from "./guest-emails";
 import { roster, circleBySlug } from "./workspace";
+import { pairEmailsOf } from "./sql";
 
-export type DigestContext = {
+type DigestContext = {
   db: D1Database;
   send: (email: Email, idempotencyKey: string) => Promise<string | null>;
   siteUrl: string;
@@ -23,8 +24,7 @@ export async function sendPairDigests(ctx: DigestContext): Promise<number> {
   const { results: due } = await db
     .prepare(
       `SELECT g.id, g.starts_at AS startsAt, c.slug, c.name AS circleName, c.timezone AS timeZone,
-              (SELECT group_concat(m.email) FROM circle_members m
-                WHERE m.circle_id = c.id AND m.role = 'pair') AS pairEmails
+              ${pairEmailsOf()} AS pairEmails
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
         WHERE g.status IN ('open', 'closed') AND g.pair_digest_sent_at IS NULL
           AND g.starts_at > ?1 AND g.starts_at <= ?2`,

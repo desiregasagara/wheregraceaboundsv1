@@ -12,13 +12,10 @@ import {
 import { resendEmail } from "../../../lib/server/email-resend";
 import { placeDeps } from "../../../lib/server/requests";
 import { textToHtml } from "../../../lib/server/email-layout";
-import { describeLocal } from "../../../lib/time";
+import { describeForHq } from "../../../lib/time";
 
 export const prerender = false;
 
-if (!Astro.locals.viewer?.isHq) {
-  return new Response("This page is for HQ only.", { status: 403 });
-}
 const id = Number(Astro.params["id"]);
 let problem: string | null = null;
 if (Astro.request.method === "POST") {
@@ -38,8 +35,7 @@ if (!e) return new Response("Not found", { status: 404 });
 const shown =
   e.html ??
   (e.text ? textToHtml(e.subject ?? kindLabel(e.kind), e.text) : null);
-const when = (utc: string) =>
-  describeLocal(utc.replace(" ", "T").replace(/Z?$/, "Z"), "Europe/London");
+const when = describeForHq;
 ---
 
 <Admin title={e.subject ?? kindLabel(e.kind)}>
@@ -137,13 +133,6 @@ const when = (utc: string) =>
 </Admin>
 
 <script>
-  // Ask before sending anything again.
-  const resend = document.querySelector<HTMLFormElement>("form[data-confirm]");
-  resend?.addEventListener("submit", (event) => {
-    if (!confirm(resend.dataset["confirm"] ?? "Send again?"))
-      event.preventDefault();
-  });
-
   // Fit the frame to the email, so it reads like the email itself. The frame
   // allows same-origin (to read its height) but never scripts.
   const frame = document.querySelector<HTMLIFrameElement>("[data-email]");

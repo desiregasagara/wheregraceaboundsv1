@@ -7,7 +7,7 @@ import { dbTime } from "../time";
 import type { Email } from "./email";
 
 /** How long an email's content is kept, in days. */
-export const KEEP_DAYS = {
+const KEEP_DAYS = {
   /** Address emails hold the private address: kept at most 6 months. */
   address: 183,
   /** Everything else. */
@@ -17,7 +17,7 @@ export const KEEP_DAYS = {
 /** Kinds whose content is never kept: their links would sign someone in. */
 const NEVER_KEPT = new Set(["sign_in"]);
 
-export type LogEntry = {
+type LogEntry = {
   kind: string;
   email: Pick<Email, "to" | "subject" | "text"> & { html?: string | undefined };
   rsvpId?: number | null;
@@ -72,7 +72,7 @@ export async function forgetOldContent(db: D1Database, now: Date) {
   return meta.changes ?? 0;
 }
 
-export type LoggedEmail = {
+type LoggedEmail = {
   id: number;
   kind: string;
   to: string;

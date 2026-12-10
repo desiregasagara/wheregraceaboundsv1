@@ -272,14 +272,3 @@ const locations = await listLocations(env.DB, circle, new Date());
     </form>
   </section>
 </Workspace>
-
-<script>
-  for (const form of document.querySelectorAll<HTMLFormElement>(
-    "form[data-confirm]",
-  )) {
-    form.addEventListener("submit", (event) => {
-      if (!confirm(form.dataset["confirm"] ?? "Are you sure?"))
-        event.preventDefault();
-    });
-  }
-</script>

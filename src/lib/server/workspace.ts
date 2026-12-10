@@ -460,7 +460,7 @@ export async function addWalkIn(
   return { ok: true };
 }
 
-export type GatheringChange = {
+type GatheringChange = {
   date: string;
   time: string;
   capacity: string;
@@ -852,13 +852,18 @@ export type SettingsInput = {
 
 /** Whether a Circle's Pair can still change where it meets: until it first meets. */
 export async function canMovePlace(db: D1Database, circleId: string) {
+  return (await gatheringsHeld(db, circleId)) === 0;
+}
+
+/** Gatherings a Circle has held. */
+export async function gatheringsHeld(db: D1Database, circleId: string) {
   const row = await db
     .prepare(
       "SELECT COUNT(*) AS n FROM gatherings WHERE circle_id = ? AND status = 'completed'",
     )
     .bind(circleId)
     .first<{ n: number }>();
-  return (row?.n ?? 0) === 0;
+  return row?.n ?? 0;
 }
 
 /**
@@ -960,7 +965,7 @@ export async function saveSettings(
   return { ok: true };
 }
 
-export type CityNight = {
+type CityNight = {
   /** Local date, e.g. "2027-02-12". */
   night: string;
   circles: number;
@@ -1004,7 +1009,7 @@ export async function cityNights(
 }
 
 /** How long before a gathering the overview starts asking for its location. */
-export const LOCATION_WARNING_DAYS = 14;
+const LOCATION_WARNING_DAYS = 14;
 
 /** Upcoming dates within two weeks with no address to send guests yet. */
 export function datesWithoutLocation(

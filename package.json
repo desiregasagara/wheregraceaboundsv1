@@ -19,7 +19,8 @@
     "deploy:staging": "CLOUDFLARE_ENV=staging astro build && npm exec --yes -- wrangler deploy",
     "db:migrate:staging": "npm exec --yes -- wrangler d1 migrations apply wga-db-staging --remote --env staging --config wrangler.jsonc",
     "import:attendance": "bun scripts/import-attendance.ts",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "unused": "npm exec --yes -- knip@5"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.8",
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@cloudflare/workers-types": "^5.20261203.1",
+    "@emnapi/runtime": "1.11.3",
     "@eslint/js": "^9.32.0",
     "@types/node": "^22.20.7",
     "eslint": "^9.32.0",

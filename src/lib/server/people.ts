@@ -7,7 +7,7 @@ import { dbTime, describeLocal } from "../time";
 import { audit } from "./audit";
 import type { Circle } from "./workspace";
 
-export type CirclePerson = {
+type CirclePerson = {
   id: number;
   name: string;
   email: string | null;
@@ -53,7 +53,7 @@ export async function circlePeople(
   return results;
 }
 
-export type Session = {
+type Session = {
   gatheringId: string;
   startsAt: string;
   when: string;
@@ -67,7 +67,7 @@ export type Session = {
   ours: number;
 };
 
-export type PersonHistory = {
+type PersonHistory = {
   person: CirclePerson;
   /** Gatherings they came to or had a place at, newest first. */
   sessions: Session[];

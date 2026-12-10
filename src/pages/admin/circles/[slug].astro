@@ -31,17 +31,11 @@ import {
   circleBySlug,
   upcomingGatherings,
 } from "../../../lib/server/workspace";
-import { describeLocal, describeLocalDate } from "../../../lib/time";
+import { describeForHq, describeLocalDate } from "../../../lib/time";
 
 export const prerender = false;
 
 const viewer = Astro.locals.viewer!;
-if (!viewer.isHq) {
-  return new Response("This page is for HQ only.", {
-    status: 403,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
-}
 const circle = await circleBySlug(env.DB, Astro.params["slug"] ?? "");
 if (!circle) return new Response("Not found", { status: 404 });
 const here = `/admin/circles/${circle.slug}`;
@@ -167,8 +161,7 @@ const booked = coming.reduce(
 );
 const day = (utc: string | null) =>
   utc ? describeLocalDate(utc, circle.timezone) : null;
-const when = (utc: string) =>
-  describeLocal(utc.replace(" ", "T").replace(/Z?$/, "Z"), "Europe/London");
+const when = describeForHq;
 const pairCount = team.filter((m) => m.role === "pair").length;
 const walk = await walkWith(env.DB, circle, now);
 ---
@@ -554,14 +547,3 @@ const walk = await walkWith(env.DB, circle, now);
     )}
   </section>
 </Admin>
-
-<script>
-  for (const form of document.querySelectorAll<HTMLFormElement>(
-    "form[data-confirm]",
-  )) {
-    form.addEventListener("submit", (event) => {
-      if (!confirm(form.dataset["confirm"] ?? "Are you sure?"))
-        event.preventDefault();
-    });
-  }
-</script>

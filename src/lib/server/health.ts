@@ -13,7 +13,7 @@ import { isWalking } from "./discipling";
 import { FULL_STREAK } from "./growth";
 
 /** Days without a gathering, with none coming up, before a Circle looks quiet. */
-export const QUIET_AFTER_DAYS = 75;
+const QUIET_AFTER_DAYS = 75;
 
 export type CircleHealth = {
   id: string;
@@ -62,7 +62,7 @@ export type CircleHealth = {
 
 export type TreeNode = CircleHealth & { children: TreeNode[] };
 
-export type NetworkTotals = {
+type NetworkTotals = {
   circles: Record<CircleHealth["status"], number>;
   generations: number;
   cities: number;
@@ -84,7 +84,7 @@ export type NetworkTotals = {
   apprentices: number;
 };
 
-export type CityDemand = {
+type CityDemand = {
   country: string;
   cityKey: string;
   city: string;
@@ -194,7 +194,8 @@ type Flaggable = Pick<
   | "noMentor"
 >;
 
-function flagList(c: Flaggable, now: Date): Flag[] {
+/** Everything worth knowing about a Circle, keyed, with its words. */
+export function flagList(c: Flaggable, now: Date): Flag[] {
   const flags: Flag[] = [];
   if (c.status === "paused")
     flags.push({ key: "paused", text: "Paused by HQ for now" });
@@ -231,13 +232,8 @@ function flagList(c: Flaggable, now: Date): Flag[] {
   return flags;
 }
 
-/** Everything worth knowing about a Circle, in words. */
-export function flagsFor(c: Flaggable, now: Date): string[] {
-  return flagList(c, now).map((f) => f.text);
-}
-
 /** Days a Circle is given before HQ is shown it hasn't started or has no date. */
-export const HQ_GRACE_DAYS = 14;
+const HQ_GRACE_DAYS = 14;
 
 /** Which of a Circle's flags are HQ's to act on (see CircleHealth.forHq). */
 function forHq(

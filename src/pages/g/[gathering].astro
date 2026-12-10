@@ -12,6 +12,7 @@ import { loadRsvpWording } from "../../lib/rsvp-content";
 import { rsvpResult, type RsvpResult } from "../../lib/rsvp-result";
 import { fill } from "../../lib/rsvp-wording";
 import { dbTime } from "../../lib/time";
+import { firstName } from "../../lib/text";
 import { readFriendToken } from "../../lib/server/links";
 import { gatheringDetails, requestPlace } from "../../lib/server/places";
 import { nextGatheringOfCircle } from "../../lib/server/seats";
@@ -81,7 +82,7 @@ if (g && open && Astro.request.method === "POST") {
   }
 }
 
-const inviterName = inviter?.name.split(/\s+/)[0] ?? "";
+const inviterName = inviter ? firstName(inviter.name) : "";
 ---
 
 <SmallPage title="You're invited">

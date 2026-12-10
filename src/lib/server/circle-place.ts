@@ -27,7 +27,7 @@ export const countryName = (code: string) => regionNames.of(code) ?? code;
 /** Every time zone the runtime knows, e.g. "Africa/Lagos". */
 export const TIME_ZONES: string[] = Intl.supportedValuesOf("timeZone");
 
-export const validTimeZone = (zone: string) => {
+const validTimeZone = (zone: string) => {
   try {
     new Intl.DateTimeFormat("en-GB", { timeZone: zone });
     return true;
@@ -37,7 +37,7 @@ export const validTimeZone = (zone: string) => {
 };
 
 export type PlaceInput = { city: string; country: string; timezone: string };
-export type Place = PlaceInput & { cityKey: string };
+type Place = PlaceInput & { cityKey: string };
 
 /** Checks where a Circle meets, and tidies it. */
 export function checkPlace(

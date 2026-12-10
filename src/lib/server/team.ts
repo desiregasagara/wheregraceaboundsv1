@@ -12,7 +12,7 @@ import { looksLikeEmail, normalizeEmail, signInUrl } from "./auth";
 import { welcomeNewPair } from "./growth";
 import { teamAddedEmail } from "./team-emails";
 import { moveMemberEmail } from "./member-email";
-import { deliver, wordingFor, type Deps } from "./places";
+import { deliverLater, type Deps } from "./places";
 import type { Circle } from "./workspace";
 
 /** Emails that invite someone to sign in to a Circle's team. */
@@ -23,9 +23,9 @@ export const INVITATION_KINDS = [
   "member_email_changed",
 ] as const;
 /** Invitations that can be sent again to one address, per hour. */
-export const INVITATIONS_PER_HOUR = 1;
+const INVITATIONS_PER_HOUR = 1;
 
-export type TeamMember = {
+type TeamMember = {
   email: string;
   name: string | null;
   role: "pair" | "apprentice";
@@ -86,29 +86,21 @@ async function sendInvitation(
     });
     return;
   }
-  deps.later(
-    (async () =>
-      deliver(
-        deps,
-        "member_added",
-        {
-          to: member.email,
-          replyTo: actor,
-          ...teamAddedEmail(
-            {
-              to: member.email,
-              name: member.name,
-              circle: circle.name,
-              city: circle.city,
-              role: member.role === "pair" ? "pair" : "apprentice",
-              url: signInUrl(deps.siteUrl, member.email),
-            },
-            await wordingFor(deps),
-          ),
-        },
-        null,
-      ))(),
-  );
+  deliverLater(deps, "member_added", (w) => ({
+    to: member.email,
+    replyTo: actor,
+    ...teamAddedEmail(
+      {
+        to: member.email,
+        name: member.name,
+        circle: circle.name,
+        city: circle.city,
+        role: member.role === "pair" ? "pair" : "apprentice",
+        url: signInUrl(deps.siteUrl, member.email),
+      },
+      w,
+    ),
+  }));
 }
 
 type Role = "pair" | "apprentice";

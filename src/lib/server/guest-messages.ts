@@ -2,7 +2,8 @@
 
 import { dayOf, dbTime } from "../time";
 import { audit, problem, type Problem } from "./audit";
-import { render } from "./email-layout";
+import { firstName } from "../text";
+import { paragraphs, render } from "./email-layout";
 import { deliver, type Deps } from "./places";
 import {
   gatheringOfCircle,
@@ -83,10 +84,7 @@ export async function messageGuests(
   if (!recipients.length) return problem("Nobody with an email to send to.");
 
   const day = dayOf(g.when);
-  const paragraphs = message
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const blocks = paragraphs(message);
   const emails = recipients.map((guest) => ({
     rsvpId: guest.rsvpId,
     email: {
@@ -95,11 +93,11 @@ export async function messageGuests(
       ...render({
         personal: true,
         subject,
-        preheader: paragraphs[0]!.slice(0, 120),
+        preheader: blocks[0]!.p.slice(0, 120),
         heading: subject,
         blocks: [
-          { p: `Hi ${guest.name.split(" ")[0]},` },
-          ...paragraphs.map((p) => ({ p })),
+          { p: `Hi ${firstName(guest.name)},` },
+          ...blocks,
           {
             small: `From ${circle.pairNames}, your hosts at ${circle.name} on ${day}. Reply to this email to reach them.`,
           },

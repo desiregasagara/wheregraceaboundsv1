@@ -6,17 +6,14 @@
 import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 import { fill } from "../rsvp-wording";
 import { dayOf, describeLocal } from "../time";
-import { render, type Block } from "./email-layout";
+import { paragraphs, render, type Block } from "./email-layout";
+import { firstName } from "../text";
 
 type Values = Partial<Record<string, string>>;
 
 /** An editable message (email-wording.ts) as paragraphs, filled in. */
 const message = (template: string, values: Values): Block[] =>
-  fill(template, values)
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => ({ p }));
+  paragraphs(fill(template, values));
 
 /** The values every guest email can use, from its gathering. */
 const valuesFor = (d: {
@@ -37,7 +34,7 @@ const valuesFor = (d: {
   };
 };
 
-export type AddressEmailData = {
+type AddressEmailData = {
   name: string;
   startsAt: string;
   timeZone: string;
@@ -49,8 +46,6 @@ export type AddressEmailData = {
   friendUrl: string;
   concernEmail: string;
 };
-
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /** The details every guest email about a gathering shares. */
 export type PlaceEmailData = {
@@ -412,7 +407,7 @@ export function skippedEmail(
   });
 }
 
-export type DigestGuest = {
+type DigestGuest = {
   name: string;
   /** "first time", "returning" or "regular" */
   badge: string;

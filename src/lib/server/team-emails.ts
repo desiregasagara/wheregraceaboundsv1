@@ -8,22 +8,23 @@
 
 import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 import { fill } from "../rsvp-wording";
-import { render, TEAM, type Block, type RenderedEmail } from "./email-layout";
+import { firstName } from "../text";
+import {
+  paragraphs,
+  render,
+  TEAM,
+  type Block,
+  type RenderedEmail,
+} from "./email-layout";
 
 type Values = Partial<Record<string, string>>;
 
 /** An editable message as paragraphs, filled in. */
 const message = (template: string, values: Values): Block[] =>
-  fill(template, values)
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => ({ p }));
-
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+  paragraphs(fill(template, values));
 
 /** How getting in works, for the foot of an invitation: no password. */
-export const noPassword = (email: string) =>
+const noPassword = (email: string) =>
   `To get in, we'll email a link to ${email}: there's no password to remember.`;
 
 /** A Circle's Pair signing an email themselves. */

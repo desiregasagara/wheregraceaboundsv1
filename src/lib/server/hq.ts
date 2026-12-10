@@ -7,7 +7,7 @@
 import { cityKey } from "../city";
 import { checkPlace } from "./circle-place";
 import { MONTHS, WEEKDAYS, WEEKS } from "../schedule";
-import { dbTime } from "../time";
+import { dbTime, HQ_TIME_ZONE } from "../time";
 import { audit, problem, type Problem } from "./audit";
 import { looksLikeEmail, normalizeEmail } from "./auth";
 import { render } from "./email-layout";
@@ -20,15 +20,16 @@ import {
 import { HOURLY_STALE_AFTER_HOURS } from "./jobs";
 import { deliver, DEFAULT_COUNTRY, type Deps } from "./places";
 import { skipGathering, upcomingGatherings, type Circle } from "./workspace";
+import { pairEmailsOf } from "./sql";
 
-export type Rhythm = {
+type Rhythm = {
   week: string;
   weekday: string;
   time: string;
   pausedMonths?: readonly string[] | null | undefined;
 };
 
-export type StartInput = {
+type StartInput = {
   name: string;
   area: string;
   city: string;
@@ -62,7 +63,7 @@ export async function startCircle(
   const place = checkPlace({
     city: input.city,
     country: input.country || DEFAULT_COUNTRY,
-    timezone: input.timezone || "Europe/London",
+    timezone: input.timezone || HQ_TIME_ZONE,
   });
   if (!place.ok) return place;
   const { city, country, timezone } = place;
@@ -294,8 +295,7 @@ export async function passInterest(
   const circle = await db
     .prepare(
       `SELECT id, slug, name, city, pair_names AS pairNames,
-              (SELECT group_concat(m.email) FROM circle_members m
-                WHERE m.circle_id = circles.id AND m.role = 'pair') AS pairEmails
+              ${pairEmailsOf("circles")} AS pairEmails
          FROM circles WHERE slug = ? AND status = 'active'`,
     )
     .bind(input.circleSlug)
@@ -388,7 +388,7 @@ export async function passInterest(
 }
 
 /** The scheduled jobs, in the order they run, and what each does. */
-export const JOBS: { name: string; label: string; everyHours: number }[] = [
+const JOBS: { name: string; label: string; everyHours: number }[] = [
   { name: "hourly", label: "The hourly run, as a whole", everyHours: 1 },
   {
     name: "open-rhythm-dates",
@@ -443,8 +443,8 @@ export const JOBS: { name: string; label: string; everyHours: number }[] = [
   },
 ];
 
-export type JobState = "ok" | "failing" | "late" | "never";
-export type JobStatus = {
+type JobState = "ok" | "failing" | "late" | "never";
+type JobStatus = {
   name: string;
   label: string;
   state: JobState;
@@ -508,7 +508,7 @@ export async function jobStatus(
 }
 
 /** What each change in the log was, in words. */
-export const ACTIONS: Record<string, string> = {
+const ACTIONS: Record<string, string> = {
   signed_in: "Signed in",
   signed_out_everywhere: "Signed out everywhere",
   "attendance.imported": "Past sign-in sheet imported",
@@ -553,7 +553,7 @@ export const actionLabel = (action: string) => ACTIONS[action] ?? action;
 
 export const CHANGES_PAGE = 50;
 
-export type Change = {
+type Change = {
   id: number;
   actor: string;
   action: string;
@@ -564,7 +564,7 @@ export type Change = {
   createdAt: string;
 };
 
-export type ChangeFilter = {
+type ChangeFilter = {
   /** A Circle's slug, or "" for all. */
   circle: string;
   /** Part of who made the change, or "". */

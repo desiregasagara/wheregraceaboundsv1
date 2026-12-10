@@ -6,6 +6,7 @@
 // tree; cities; and, folded away unless a job needs a look, the system. Numbers come from src/lib/server/health.ts,
 // HQ's actions from src/lib/server/hq.ts.
 import { env } from "cloudflare:workers";
+import { plural } from "../../lib/text";
 import Admin from "../../components/Admin.astro";
 import CircleTree from "../../components/CircleTree.astro";
 import {
@@ -17,17 +18,16 @@ import {
 import { jobStatus, passInterest } from "../../lib/server/hq";
 import { formText, placeDeps } from "../../lib/server/requests";
 import { cityNights } from "../../lib/server/workspace";
-import { describeLocal, describeLocalDate, localToUtc } from "../../lib/time";
+import {
+  HQ_TIME_ZONE,
+  describeForHq,
+  describeLocalDate,
+  localToUtc,
+} from "../../lib/time";
 
 export const prerender = false;
 
 const viewer = Astro.locals.viewer!;
-if (!viewer.isHq) {
-  return new Response("This page is for HQ only.", {
-    status: 403,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
-}
 
 let problem: string | null = null;
 if (Astro.request.method === "POST") {
@@ -81,9 +81,8 @@ const passOptions = (country: string, cityKey: string) =>
   );
 
 const night = (n: string) =>
-  describeLocalDate(localToUtc(n, "12:00", "Europe/London"), "Europe/London");
-const when = (utc: string | null) =>
-  utc ? describeLocal(utc, "Europe/London") : "Never";
+  describeLocalDate(localToUtc(n, "12:00", HQ_TIME_ZONE), HQ_TIME_ZONE);
+const when = (utc: string | null) => (utc ? describeForHq(utc) : "Never");
 const troubled = jobs.filter(
   (j) => j.state === "failing" || j.state === "late",
 );
@@ -96,8 +95,6 @@ const multiplying = circles.filter(
 );
 const allClear =
   troubled.length === 0 && needsHq.length === 0 && waitingCities.length === 0;
-const plural = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
 // The season's story, in a sentence or two: what has grown.
 const season = [
   totals.heldLast90Days > 0 &&

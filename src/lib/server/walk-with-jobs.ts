@@ -33,11 +33,11 @@ import {
 } from "./team-emails";
 
 /** How long before the date runs out its mentor is reminded. */
-export const REMIND_DAYS_BEFORE = 14;
+const REMIND_DAYS_BEFORE = 14;
 /** How long a new Pair can go without signing in before their mentor is told. */
-export const NOT_SIGNED_IN_DAYS = 7;
+const NOT_SIGNED_IN_DAYS = 7;
 /** How long a Circle can go without a date open before its mentor is told. */
-export const NO_DATE_DAYS = 21;
+const NO_DATE_DAYS = 21;
 
 const DAY = 86_400_000;
 /** Who the audit log says released a Circle when its gatherings did. */

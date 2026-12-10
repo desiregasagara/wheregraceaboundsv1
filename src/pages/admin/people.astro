@@ -9,12 +9,6 @@ import { formText } from "../../lib/server/requests";
 export const prerender = false;
 
 const viewer = Astro.locals.viewer!;
-if (!viewer.isHq) {
-  return new Response("This page is for HQ only.", {
-    status: 403,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
-}
 
 let problem: string | null = null;
 if (Astro.request.method === "POST") {

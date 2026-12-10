@@ -15,9 +15,9 @@ import {
 } from "./places";
 
 /** How long before a gathering it's sent. */
-export const STILL_COMING_DAYS = 7;
+const STILL_COMING_DAYS = 7;
 /** Only to places booked at least this long before the gathering. */
-export const BOOKED_AHEAD_DAYS = 21;
+const BOOKED_AHEAD_DAYS = 21;
 
 const offset = (at: Date, hours: number) =>
   dbTime(new Date(at.getTime() + hours * 3_600_000));

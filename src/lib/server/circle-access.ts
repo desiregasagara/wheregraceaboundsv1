@@ -5,7 +5,7 @@ import type { Viewer } from "./auth";
 import { circleBySlug, type Circle } from "./workspace";
 
 /** Whether someone is on a Circle's team (its Pair, or an apprentice). */
-export const onTeam = (viewer: Viewer, slug: string) =>
+const onTeam = (viewer: Viewer, slug: string) =>
   viewer.circles.some((c) => c.slug === slug);
 
 /** Whether someone is walking with a Circle as its mentor. */

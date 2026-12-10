@@ -637,14 +637,4 @@ const badgeClass: Record<string, string> = {
     if (!confirm(`Send this to ${count} ${count === 1 ? "person" : "people"}?`))
       event.preventDefault();
   });
-
-  // Ask before removing a guest or skipping a date.
-  for (const form of document.querySelectorAll<HTMLFormElement>(
-    "form[data-confirm]",
-  )) {
-    form.addEventListener("submit", (event) => {
-      if (!confirm(form.dataset["confirm"] ?? "Are you sure?"))
-        event.preventDefault();
-    });
-  }
 </script>

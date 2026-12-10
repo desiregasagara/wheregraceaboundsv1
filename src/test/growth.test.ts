@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { Email } from "../lib/server/email";
 import {
   childrenOf,
   commission,
@@ -11,9 +10,9 @@ import {
   members,
   readyToLead,
 } from "../lib/server/growth";
-import type { Deps } from "../lib/server/places";
 import { circleBySlug } from "../lib/server/workspace";
 import { testDatabase } from "./helpers/d1";
+import { testDeps } from "./helpers/deps";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -57,31 +56,7 @@ beforeEach(async () => {
   );
 });
 
-function deps() {
-  const sent: Email[] = [];
-  const pending: Promise<unknown>[] = [];
-  const d: Deps = {
-    db,
-    now: NOW,
-    linkSecret: "s",
-    siteUrl: "https://www.example.com",
-    concernEmail: "hello@example.com",
-    send: async (email) => {
-      sent.push(email);
-      return "re_1";
-    },
-    later: (work) => {
-      pending.push(work);
-    },
-  };
-  return {
-    d,
-    sent,
-    settle: async () => {
-      while (pending.length) await pending.shift();
-    },
-  };
-}
+const deps = () => testDeps(db, NOW, { linkSecret: "s" });
 const cambridge = async () => (await circleBySlug(db, "cambridge"))!;
 
 describe("regulars who might be ready", () => {

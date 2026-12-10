@@ -6,6 +6,7 @@
 // src/lib/server/team.ts.
 import { env } from "cloudflare:workers";
 import Workspace from "../../../components/Workspace.astro";
+import EmailLinks from "../../../components/EmailLinks.astro";
 import {
   circleForViewer,
   mentors,
@@ -137,15 +138,7 @@ const mentorNames = walk.mentor
   </p>
   <p class="mt-2 text-sm text-muted-foreground">
     Worried about someone's safety? Tell {safety.names} straight away:{" "}
-    {safety.emails.map((e, i) => (
-      <>
-        {i > 0 && ", "}
-        <a href={`mailto:${e}`} class="underline underline-offset-2">
-          {e}
-        </a>
-      </>
-    ))}
-    .
+    <EmailLinks emails={safety.emails} />.
   </p>
 
   <ul class="mt-6 divide-y border-y">
@@ -295,14 +288,3 @@ const mentorNames = walk.mentor
     </section>
   )}
 </Workspace>
-
-<script>
-  for (const form of document.querySelectorAll<HTMLFormElement>(
-    "form[data-confirm]",
-  )) {
-    form.addEventListener("submit", (event) => {
-      if (!confirm(form.dataset["confirm"] ?? "Are you sure?"))
-        event.preventDefault();
-    });
-  }
-</script>

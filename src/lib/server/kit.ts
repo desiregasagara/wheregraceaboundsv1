@@ -6,7 +6,7 @@
 
 const API = "https://api.kit.com/v4";
 
-export type KitSettings = { apiKey: string; tagId?: string | undefined };
+type KitSettings = { apiKey: string; tagId?: string | undefined };
 
 export const kitSettings = (env: {
   KIT_API_KEY?: string;

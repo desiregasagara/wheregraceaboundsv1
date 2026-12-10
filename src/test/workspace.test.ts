@@ -37,6 +37,7 @@ import {
 } from "../lib/server/locations";
 import { type GuestMessage, messageGuests } from "../lib/server/guest-messages";
 import { testDatabase } from "./helpers/d1";
+import { testDeps } from "./helpers/deps";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -77,28 +78,7 @@ beforeEach(async () => {
   );
 });
 
-function deps(now = WEEK_BEFORE) {
-  const sent: Email[] = [];
-  const pending: Promise<unknown>[] = [];
-  const d: Deps = {
-    db,
-    now,
-    linkSecret: "test-secret",
-    siteUrl: "https://www.example.com",
-    concernEmail: "hello@example.com",
-    send: async (email) => {
-      sent.push(email);
-      return "re_1";
-    },
-    later: (work) => {
-      pending.push(work);
-    },
-  };
-  const settle = async () => {
-    while (pending.length) await pending.shift();
-  };
-  return { d, sent, settle };
-}
+const deps = (now = WEEK_BEFORE) => testDeps(db, now);
 
 const cambridge = async () => (await circleBySlug(db, "cambridge"))!;
 const seatAt = (

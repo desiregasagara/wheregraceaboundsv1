@@ -15,7 +15,7 @@ export type Source =
   "public" | "share_link" | "friend_link" | "pair_added" | "backfill";
 export type PlaceStatus = "confirmed" | "waitlist" | "pending" | "cancelled";
 
-export type PersonDetails = {
+type PersonDetails = {
   name: string;
   email: string;
   phone?: string | undefined;
@@ -65,7 +65,7 @@ export const KEPT_UNTIL_HOURS = 48;
  * `now` (an SQL time): the Circle's invite_chairs until two days before, then
  * none, so chairs invites didn't fill go to people from the website.
  */
-export const keptChairs = (g: string, now: string) => `(CASE
+const keptChairs = (g: string, now: string) => `(CASE
   WHEN ${g}.starts_at > strftime('%Y-%m-%dT%H:%M:%SZ', ${now}, '+${KEPT_UNTIL_HOURS} hours')
   THEN (SELECT cc.invite_chairs FROM circles cc WHERE cc.id = ${g}.circle_id)
   ELSE 0 END)`;
@@ -83,7 +83,7 @@ export const keptNow = (inviteChairs: number, startsAt: string, now: Date) =>
  * ('public') only those not kept for invites (keptChairs). One SQL condition,
  * so each seat is still decided in a single statement.
  */
-export const hasChairFor = (g: string, source: string, now: string) => `(
+const hasChairFor = (g: string, source: string, now: string) => `(
   (SELECT COUNT(*) FROM rsvps rc WHERE rc.gathering_id = ${g}.id AND rc.status = 'confirmed')
     < ${g}.capacity
   AND (${source} != 'public'
@@ -91,7 +91,7 @@ export const hasChairFor = (g: string, source: string, now: string) => `(
           AND rw.status = 'confirmed' AND rw.source = 'public')
        < MAX(0, ${g}.capacity - ${keptChairs(g, now)})))`;
 
-export type Candidate = {
+type Candidate = {
   id: string;
   startsAt: string;
   /** Whether it still has a free chair (1 or 0). */
@@ -133,7 +133,7 @@ export function chooseGathering(candidates: Candidate[]): string | null {
 }
 
 /** Where someone from the homepage asks to go: their city, maybe an evening. */
-export type Wanted = {
+type Wanted = {
   city: string;
   /** ISO 3166 code, e.g. "GB". */
   country: string;
@@ -217,7 +217,7 @@ export async function nextGatheringOfCircle(
  * shown publicly): "filling" once three or fewer chairs are left, or three
  * quarters are taken; "full" when only the waitlist is left.
  */
-export type Fullness = "room" | "filling" | "full";
+type Fullness = "room" | "filling" | "full";
 export function fullness(seated: number, capacity: number): Fullness {
   if (seated >= capacity) return "full";
   if (capacity - seated <= 3 || seated >= capacity * 0.75) return "filling";
@@ -228,9 +228,9 @@ export function fullness(seated: number, capacity: number): Fullness {
  * How many evenings guests choose between: two, so the choice stays easy
  * (more options make deciding harder, and fewer people decide).
  */
-export const CHOICES = 2;
+const CHOICES = 2;
 
-export type NightChoice = {
+type NightChoice = {
   /** The night, e.g. "2027-01-08", as the RSVP form sends it back. */
   night: string;
   /** e.g. "Friday 8 January". */
@@ -282,7 +282,7 @@ export async function nightsOfCity(
   }));
 }
 
-export type DateChoice = {
+type DateChoice = {
   gatheringId: string;
   /** e.g. "Friday 8 January, 7pm". */
   when: string;
@@ -320,7 +320,7 @@ export async function datesOfCircle(
   }));
 }
 
-export type SeatRequest = {
+type SeatRequest = {
   gatheringId: string;
   personId: number;
   source: Source;
@@ -438,7 +438,7 @@ export async function seat(
  * none, if the Pair seated someone past capacity; and someone from the website
  * waits while only invite chairs are free). Returns their RSVP id, or null.
  */
-export async function promoteNext(
+async function promoteNext(
   db: D1Database,
   gatheringId: string,
   now: Date = new Date(),
@@ -473,7 +473,7 @@ export async function fillFromWaitlist(
   }
 }
 
-export type CancelResult =
+type CancelResult =
   | {
       cancelled: true;
       rsvpId: number;

@@ -5,7 +5,7 @@
 //
 // The ARIA combobox pattern: arrow keys move, Enter picks, Escape closes.
 
-export type Suggestion = { name: string; here: boolean };
+type Suggestion = { name: string; here: boolean };
 
 const norm = (value: string) =>
   value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();

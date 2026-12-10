@@ -43,7 +43,7 @@ export type Block =
 /** Who every automated email is signed by, unless a person signs it. */
 export const TEAM = "The team at Where Grace Abounds";
 
-export type EmailContent = {
+type EmailContent = {
   subject: string;
   /** Shown after the subject in most inboxes. */
   preheader?: string;
@@ -85,7 +85,7 @@ const escape = (value: string) =>
 const body = `font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:${BRAND.text};margin:0 0 16px`;
 
 /** The plain-text version. */
-export function toText(content: EmailContent): string {
+function toText(content: EmailContent): string {
   const parts = withSignOff(content).map((block) => {
     if ("signOff" in block) return `${block.signOff}\n${block.by ?? TEAM}`;
     if ("links" in block)
@@ -103,7 +103,7 @@ export function toText(content: EmailContent): string {
 }
 
 /** The HTML version: tables and inline styles, which every email app understands. */
-export function toHtml(content: EmailContent): string {
+function toHtml(content: EmailContent): string {
   const blocks = withSignOff(content)
     .map((block) => {
       if ("signOff" in block) {
@@ -180,16 +180,16 @@ Where Grace Abounds · <a href="https://www.wheregraceabounds.com" style="color:
  * email that only has its plain text.
  */
 export function textToHtml(subject: string, text: string): string {
-  return toHtml({
-    subject,
-    heading: subject,
-    blocks: text
-      .split(/\n\s*\n/)
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .map((p) => ({ p })),
-  });
+  return toHtml({ subject, heading: subject, blocks: paragraphs(text) });
 }
+
+/** Text as paragraphs: a blank line starts a new one. */
+export const paragraphs = (text: string): { p: string }[] =>
+  text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => ({ p }));
 
 /** An email ready to send: its subject, plain text and HTML. */
 export function render(content: EmailContent): RenderedEmail {

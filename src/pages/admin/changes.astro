@@ -10,16 +10,9 @@ import {
   CHANGES_PAGE,
   describeDetail,
 } from "../../lib/server/hq";
-import { describeLocal } from "../../lib/time";
+import { describeForHq } from "../../lib/time";
 
 export const prerender = false;
-
-if (!Astro.locals.viewer?.isHq) {
-  return new Response("This page is for HQ only.", {
-    status: 403,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
-}
 
 const params = Astro.url.searchParams;
 const filter = {
@@ -39,8 +32,7 @@ const olderUrl = () => {
   next.set("before", String(changes.at(-1)!.id));
   return `?${next}`;
 };
-const when = (utc: string) =>
-  describeLocal(utc.replace(" ", "T").replace(/Z?$/, "Z"), "Europe/London");
+const when = describeForHq;
 ---
 
 <Admin title="Changes">

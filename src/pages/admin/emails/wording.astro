@@ -9,9 +9,6 @@ import { emailPreviews } from "../../../lib/server/email-previews";
 
 export const prerender = false;
 
-if (!Astro.locals.viewer?.isHq) {
-  return new Response("This page is for HQ only.", { status: 403 });
-}
 const previews = emailPreviews(await loadEmailWording());
 const STUDIO = "https://wheregraceabounds.sanity.studio/structure/emailWording";
 ---

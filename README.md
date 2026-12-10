@@ -44,6 +44,7 @@ Edit a file and the browser updates on its own.
 | `bun run lint`                                     | Check code with ESLint                                                |
 | `bun run format`                                   | Auto-format every file with Prettier                                  |
 | `bun run format:check`                             | Check formatting without changing files (CI runs this)                |
+| `bun run unused`                                   | Find unused files, exports and dependencies (knip, fetched when run)  |
 | `bun run deploy:staging`                           | Build and publish the staging copy (see [Staging](#staging))          |
 | `bun run db:migrate:local`                         | Set up or update your local RSVP database                             |
 | `bun run db:migrate:remote` / `db:migrate:staging` | Update the live / staging database                                    |

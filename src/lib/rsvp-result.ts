@@ -2,6 +2,7 @@
 // outcome (src/lib/server/places.ts) and the RSVP wording.
 import type { PlaceOutcome } from "./server/places";
 import { fill, type RsvpWording } from "./rsvp-wording";
+import { firstName } from "./text";
 
 export type RsvpResult = {
   outcome: PlaceOutcome["outcome"] | "check_failed";
@@ -14,9 +15,8 @@ export function rsvpResult(
   wording: RsvpWording,
   name: string,
 ): RsvpResult {
-  const firstName = name.trim().split(/\s+/)[0] ?? "";
   const values = (extra: Record<string, string> = {}) => ({
-    name: firstName,
+    name: firstName(name),
     ...extra,
   });
   switch (outcome.outcome) {

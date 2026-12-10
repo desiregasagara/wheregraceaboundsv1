@@ -11,6 +11,7 @@ import { render } from "./email-layout";
 import { deliver, wordingFor, type Deps } from "./places";
 import { inviteBounceEmail } from "./team-emails";
 import { INVITATION_KINDS } from "./team";
+import { pairEmailsOf } from "./sql";
 
 /** How far a signed timestamp may be from now (replay protection). */
 const TOLERANCE_SECONDS = 5 * 60;
@@ -66,7 +67,7 @@ function equal(a: string, b: string) {
   return diff === 0;
 }
 
-export type EmailStatus = "delivered" | "delayed" | "bounced" | "complained";
+type EmailStatus = "delivered" | "delayed" | "bounced" | "complained";
 
 const STATUS: Record<string, EmailStatus> = {
   "email.delivered": "delivered",
@@ -142,8 +143,7 @@ async function tellPairOfBounce(deps: Deps, rsvpId: number, to: string) {
     .prepare(
       `SELECT p.name, g.id AS gatheringId, g.starts_at AS startsAt, c.timezone,
               c.slug, c.name AS circleName,
-              (SELECT group_concat(m.email) FROM circle_members m
-                WHERE m.circle_id = c.id AND m.role = 'pair') AS pairEmails
+              ${pairEmailsOf()} AS pairEmails
          FROM rsvps r JOIN people p ON p.id = r.person_id
          JOIN gatherings g ON g.id = r.gathering_id
          JOIN circles c ON c.id = g.circle_id

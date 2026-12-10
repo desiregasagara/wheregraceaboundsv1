@@ -1,6 +1,6 @@
 // Short confirmations shown after an action in the Pair workspace. Pages
 // redirect with ?m=<key> after a change, so reloading doesn't repeat it.
-export const WORKSPACE_MESSAGES: Record<string, string> = {
+const WORKSPACE_MESSAGES: Record<string, string> = {
   seated: "Seated. They've been emailed.",
   approved: "Said yes. They've been emailed.",
   declined: "Done. They've been told, kindly.",

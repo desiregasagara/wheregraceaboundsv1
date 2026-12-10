@@ -6,6 +6,7 @@
 import { getEntry } from "astro:content";
 import { env } from "cloudflare:workers";
 import Admin from "../../../components/Admin.astro";
+import { HQ_TIME_ZONE } from "../../../lib/time";
 import PlaceFields from "../../../components/PlaceFields.astro";
 import { startCircle } from "../../../lib/server/hq";
 import { formText, placeDeps } from "../../../lib/server/requests";
@@ -13,12 +14,6 @@ import { formText, placeDeps } from "../../../lib/server/requests";
 export const prerender = false;
 
 const viewer = Astro.locals.viewer!;
-if (!viewer.isHq) {
-  return new Response("This page is for HQ only.", {
-    status: 403,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
-}
 
 // New Circles start on the homepage's schedule (Sanity), as the roadmap says;
 // a Circle started from another copies that one's rhythm instead.
@@ -100,7 +95,7 @@ const months = schedule.pausedMonths?.length
     <PlaceFields
       city={v("city")}
       country={v("country", "GB")}
-      timezone={v("timezone", "Europe/London")}
+      timezone={v("timezone", HQ_TIME_ZONE)}
       cityPlaceholder="e.g. Cambridge"
     />
     <label class="text-sm">

@@ -5,7 +5,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { sendAddressEmails } from "../lib/server/address-emails";
 import { createSession, sessionEmail } from "../lib/server/auth";
-import type { Email } from "../lib/server/email";
 import { sendHostBriefs, sendHostDateEmails } from "../lib/server/host-emails";
 import {
   actionLabel,
@@ -20,12 +19,12 @@ import {
   startCircle,
   unpauseCircle,
 } from "../lib/server/hq";
-import type { Deps } from "../lib/server/places";
 import { addMember, changeRole, removeMember } from "../lib/server/team";
 import { requestPlace } from "../lib/server/places";
 import { sendStillComing } from "../lib/server/still-coming";
 import { circleBySlug } from "../lib/server/workspace";
 import { testDatabase } from "./helpers/d1";
+import { testDeps } from "./helpers/deps";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -87,31 +86,8 @@ beforeEach(async () => {
   );
 });
 
-function deps(now = NOW) {
-  const sent: Email[] = [];
-  const pending: Promise<unknown>[] = [];
-  const d: Deps = {
-    db,
-    now,
-    linkSecret: "s",
-    siteUrl: "https://www.example.com",
-    concernEmail: HQ,
-    send: async (email) => {
-      sent.push(email);
-      return "re_1";
-    },
-    later: (work) => {
-      pending.push(work);
-    },
-  };
-  return {
-    d,
-    sent,
-    settle: async () => {
-      while (pending.length) await pending.shift();
-    },
-  };
-}
+const deps = (now = NOW) =>
+  testDeps(db, now, { linkSecret: "s", concernEmail: HQ });
 const circle = async (slug: string) => (await circleBySlug(db, slug))!;
 const lastAudit = () =>
   db

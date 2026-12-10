@@ -6,7 +6,7 @@ import {
   circlesHealth,
   cityDemand,
   familyTree,
-  flagsFor,
+  flagList,
   networkTotals,
   type CircleHealth,
 } from "../lib/server/health";
@@ -65,6 +65,10 @@ beforeEach(async () => {
     ].map((sql) => db.prepare(sql)),
   );
 });
+
+/** The words of a Circle's flags. */
+const flagsFor = (...args: Parameters<typeof flagList>) =>
+  flagList(...args).map((f) => f.text);
 
 const bySlug = async () =>
   new Map((await circlesHealth(db, NOW)).map((c) => [c.slug, c]));

@@ -13,6 +13,7 @@ import { addressEmail } from "./guest-emails";
 import { cancelToken, friendToken } from "./links";
 import { logEmail, logStatement } from "./email-log";
 import { EMAIL_WORDING, type EmailWording } from "../email-wording";
+import { pairEmailsOf } from "./sql";
 
 export const ADDRESS_HOURS_BEFORE = 48;
 /** At most this many emails per run; the rest go the next hour. */
@@ -23,7 +24,7 @@ export type Sender = (
   idempotencyKey: string,
 ) => Promise<string | null>;
 
-export type AddressContext = {
+type AddressContext = {
   db: D1Database;
   send: Sender;
   linkSecret: string;
@@ -68,8 +69,7 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
               CASE WHEN g.location_id IS NOT NULL THEN l.arrival_notes ELSE dl.arrival_notes END
                 AS arrivalNotes,
               c.pair_names AS pairNames, c.pair_phone AS pairPhone,
-              (SELECT group_concat(m.email) FROM circle_members m
-                WHERE m.circle_id = c.id AND m.role = 'pair') AS pairEmails
+              ${pairEmailsOf()} AS pairEmails
          FROM rsvps r
          JOIN people p ON p.id = r.person_id
          JOIN gatherings g ON g.id = r.gathering_id

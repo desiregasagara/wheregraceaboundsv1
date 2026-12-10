@@ -17,17 +17,14 @@ import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 import { fill } from "../rsvp-wording";
 import { dayOf, dbTime, describeLocal } from "../time";
 import { ADDRESS_HOURS_BEFORE } from "./address-emails";
-import { render, type Block } from "./email-layout";
+import { firstName } from "../text";
+import { paragraphs, render } from "./email-layout";
 import { hostToken, type HostAction } from "./links";
 import { deliver, wordingFor, type Deps } from "./places";
 import { circleBySlug, roster } from "./workspace";
 
-const paragraphs = (template: string, values: Record<string, string>) =>
-  fill(template, values)
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p): Block => ({ p }));
+const message = (template: string, values: Record<string, string>) =>
+  paragraphs(fill(template, values));
 
 const valuesFor = (d: {
   hostName: string;
@@ -37,7 +34,7 @@ const valuesFor = (d: {
 }) => {
   const when = describeLocal(d.startsAt, d.timeZone);
   return {
-    name: d.hostName.trim().split(/\s+/)[0] ?? d.hostName,
+    name: firstName(d.hostName),
     when,
     date: dayOf(when),
     weekday: dayOf(when).split(" ")[0]!,
@@ -64,7 +61,7 @@ export function hostDateEmail(
     heading: fill(w.hostDateHeading, v),
     blocks: [
       { p: `Hi ${v.name},` },
-      ...paragraphs(w.hostDateMessage, v),
+      ...message(w.hostDateMessage, v),
       { button: "Looks good", url: d.okUrl },
       { signOff: "With love,", by: w.signature },
     ],
@@ -96,7 +93,7 @@ export function hostBriefEmail(
     heading: fill(w.hostBriefHeading, v),
     blocks: [
       { p: `Hi ${v.name},` },
-      ...paragraphs(w.hostBriefMessage, v),
+      ...message(w.hostBriefMessage, v),
       { lines: n ? d.firstNames : ["Nobody yet."] },
       ...(mix.length ? [{ p: `${mix.join(", ")}.` }] : []),
       ...(d.pairPhone
@@ -122,7 +119,7 @@ export function hostThanksEmail(
     heading: fill(w.hostThanksHeading, v),
     blocks: [
       { p: `Hi ${v.name},` },
-      ...paragraphs(w.hostThanksMessage, v),
+      ...message(w.hostThanksMessage, v),
       { link: "Happy to host again", url: d.againUrl },
       { link: "Ready for a rest for now", url: d.restUrl },
       { signOff: "With love,", by: w.signature },
@@ -225,7 +222,7 @@ export async function sendHostBriefs(deps: Deps): Promise<number> {
       {
         ...g,
         timeZone: g.timezone,
-        firstNames: coming.map((guest) => guest.name.trim().split(/\s+/)[0]!),
+        firstNames: coming.map((guest) => firstName(guest.name)),
         firstTimers: coming.filter((guest) => guest.badge === "first time")
           .length,
         regulars: coming.filter((guest) => guest.badge === "regular").length,

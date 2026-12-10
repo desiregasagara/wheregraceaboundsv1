@@ -1,11 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { Email } from "../lib/server/email";
 import { emailById, logEmail } from "../lib/server/email-log";
 import { resendEmail } from "../lib/server/email-resend";
-import type { Deps } from "../lib/server/places";
 import { recordEvent, verifyWebhook } from "../lib/server/resend-webhook";
 import { testDatabase } from "./helpers/d1";
+import { testDeps } from "./helpers/deps";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -38,28 +37,7 @@ beforeEach(async () => {
   );
 });
 
-function deps(now = NOW) {
-  const sent: Email[] = [];
-  const pending: Promise<unknown>[] = [];
-  const d: Deps = {
-    db,
-    now,
-    linkSecret: "test-secret",
-    siteUrl: "https://www.example.com",
-    concernEmail: "hello@example.com",
-    send: async (email) => {
-      sent.push(email);
-      return `re_${sent.length + 100}`;
-    },
-    later: (work) => {
-      pending.push(work);
-    },
-  };
-  const settle = async () => {
-    while (pending.length) await pending.shift();
-  };
-  return { d, sent, settle };
-}
+const deps = (now = NOW) => testDeps(db, now);
 
 /** A signature as Resend (Svix) makes one. */
 async function sign(id: string, timestamp: string, body: string) {

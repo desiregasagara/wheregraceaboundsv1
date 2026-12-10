@@ -1,0 +1,16 @@
+---
+// Email addresses as mailto links, separated by commas: "a@x.com, b@y.com".
+interface Props {
+  emails: string[];
+}
+const { emails } = Astro.props;
+---
+
+{emails.map((e, i) => (
+  <>
+    {i > 0 && ", "}
+    <a href={`mailto:${e}`} class="underline underline-offset-2">
+      {e}
+    </a>
+  </>
+))}

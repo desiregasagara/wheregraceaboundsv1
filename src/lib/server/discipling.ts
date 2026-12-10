@@ -31,7 +31,8 @@ import { describeLocalDate, dbTime } from "../time";
 import { audit, problem, type Problem } from "./audit";
 import { deliver, wordingFor, type Deps } from "./places";
 import { releasedEmail, releasedMentorEmail } from "./team-emails";
-import type { Circle } from "./workspace";
+import { gatheringsHeld, type Circle } from "./workspace";
+import { pairEmailsOf } from "./sql";
 
 /** How long, at most, a commissioning Pair walk with a new Circle once it's live. */
 export const WALK_WITH_MONTHS = 6;
@@ -61,7 +62,7 @@ export function isWalking(circle: Walkable, now: Date): boolean {
   );
 }
 
-export type Mentor = {
+type Mentor = {
   id: string;
   slug: string;
   name: string;
@@ -69,7 +70,7 @@ export type Mentor = {
   emails: string[];
 };
 
-export type WalkWith = {
+type WalkWith = {
   walking: boolean;
   /** When it ends at the latest; null while the Circle waits for its Pair. */
   until: string | null;
@@ -94,8 +95,7 @@ export async function mentorOf(
   const parent = await db
     .prepare(
       `SELECT c.id, c.slug, c.name, c.pair_names AS pairNames, c.status,
-              (SELECT group_concat(m.email) FROM circle_members m
-                WHERE m.circle_id = c.id AND m.role = 'pair') AS emails
+              ${pairEmailsOf()} AS emails
          FROM circles c WHERE c.id = ?`,
     )
     .bind(parentCircleId)
@@ -132,16 +132,6 @@ export async function safetyContact(
   return mentor
     ? { names: mentor.pairNames, emails: mentor.emails }
     : { names: "HQ", emails: [concernEmail] };
-}
-
-async function gatheringsHeld(db: D1Database, circleId: string) {
-  const row = await db
-    .prepare(
-      "SELECT COUNT(*) AS n FROM gatherings WHERE circle_id = ? AND status = 'completed'",
-    )
-    .bind(circleId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
 }
 
 /** Who walks with a Circle, and until when. */
@@ -206,7 +196,7 @@ async function pairEmails(db: D1Database, circleId: string) {
   return results.map((r) => r.email);
 }
 
-export type ReleaseReason = "gatherings" | "date" | "early";
+type ReleaseReason = "gatherings" | "date" | "early";
 
 /**
  * Tells a released Circle's Pair, and the Pair who walked with it (unless they

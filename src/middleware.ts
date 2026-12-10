@@ -1,6 +1,6 @@
 // Runs before every page rendered live. The Pair workspace and HQ pages need
 // someone signed in (src/lib/server/auth.ts): anyone else is sent to /sign-in.
-// Each page then decides what that person may see; a Mentor Pair's changes to a
+// HQ's pages need HQ. Each Circle page then decides what that person may see; a Mentor Pair's changes to a
 // Circle they only walk with are refused here.
 //
 // Astro itself rejects form posts sent from other sites (security.checkOrigin).
@@ -25,6 +25,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return context.redirect(`/sign-in?next=${nextPath}`, 303);
     }
     context.locals.viewer = viewer;
+
+    // HQ's pages are for HQ only: checked here, once, for all of them.
+    if (/^\/(api\/)?admin(\/|$)/.test(pathname) && !viewer.isHq) {
+      return new Response("This page is for HQ only.", {
+        status: 403,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
 
     // The Pair walking with a Circle can see all of it, but it's its own
     // Pair's to run: their changes are refused here, except on its Team page

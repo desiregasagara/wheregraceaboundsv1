@@ -13,13 +13,9 @@ import {
   PAGE_SIZE,
   type EmailFilter,
 } from "../../../lib/server/email-log";
-import { describeLocal } from "../../../lib/time";
+import { describeForHq } from "../../../lib/time";
 
 export const prerender = false;
-
-if (!Astro.locals.viewer?.isHq) {
-  return new Response("This page is for HQ only.", { status: 403 });
-}
 
 const params = Astro.url.searchParams;
 const status = params.get("status");
@@ -38,8 +34,7 @@ const olderUrl = () => {
   next.set("before", String(emails.at(-1)!.id));
   return `?${next}`;
 };
-const when = (utc: string) =>
-  describeLocal(utc.replace(" ", "T").replace(/Z?$/, "Z"), "Europe/London");
+const when = describeForHq;
 ---
 
 <Admin title="Emails">

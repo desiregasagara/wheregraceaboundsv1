@@ -4,6 +4,7 @@
 // so only pressing the button adds someone to the mailing list (in Kit, as
 // already confirmed, so Kit sends nothing of its own).
 import { env } from "cloudflare:workers";
+import { firstName } from "../lib/text";
 import SmallPage from "../components/SmallPage.astro";
 import { subscribe, kitSettings } from "../lib/server/kit";
 import { readUpdatesToken } from "../lib/server/links";
@@ -29,7 +30,7 @@ if (Astro.request.method === "POST" && person?.email && kit) {
   try {
     await subscribe(kit, {
       email: person.email,
-      firstName: person.name.trim().split(/\s+/)[0] ?? person.name,
+      firstName: firstName(person.name),
       city: person.city,
     });
     state = "done";

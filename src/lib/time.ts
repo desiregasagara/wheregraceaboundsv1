@@ -99,3 +99,15 @@ export function localTime(utc: string, timeZone: string): string {
     hour12: false,
   }).format(new Date(utc));
 }
+
+/** HQ works in UK time. */
+export const HQ_TIME_ZONE = "Europe/London";
+
+/**
+ * A time stored in the database, as HQ reads it: "Thursday 10 December,
+ * 9am" in UK time. Takes both shapes the database stores: ours
+ * ('2026-12-10T09:00:00Z') and SQLite's own default ('2026-12-10 09:00:00',
+ * in UTC, e.g. created_at in audit_log and email_log).
+ */
+export const describeForHq = (stored: string) =>
+  describeLocal(stored.replace(" ", "T").replace(/Z?$/, "Z"), HQ_TIME_ZONE);
