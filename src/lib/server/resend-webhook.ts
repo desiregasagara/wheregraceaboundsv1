@@ -3,11 +3,13 @@
 // (Svix, with RESEND_WEBHOOK_SECRET), so nobody else can fake one. The status
 // goes on the email's line in the log; if an email about an upcoming
 // gathering bounces, its Pair is told, since that guest may never get the
-// address.
+// address; if an invitation to lead or help lead a Circle bounces, whoever
+// sent it is told, since that person can't sign in until it's corrected.
 
 import { dbTime, describeLocal } from "../time";
 import { render } from "./email-layout";
 import { deliver, type Deps } from "./places";
+import { INVITATION_KINDS } from "./team";
 
 /** How far a signed timestamp may be from now (replay protection). */
 const TOLERANCE_SECONDS = 5 * 60;
@@ -125,8 +127,10 @@ export async function recordEvent(
     .bind(status, event.created_at ?? dbTime(now), detail, row.id)
     .run();
 
-  if (status === "bounced" && row.status !== "bounced" && row.rsvpId) {
-    await tellPairOfBounce(deps, row.rsvpId, row.to);
+  if (status === "bounced" && row.status !== "bounced") {
+    if (row.rsvpId) await tellPairOfBounce(deps, row.rsvpId, row.to);
+    else if ((INVITATION_KINDS as readonly string[]).includes(row.kind))
+      await tellInviterOfBounce(deps, row.to);
   }
   return status;
 }
@@ -175,5 +179,44 @@ async function tellPairOfBounce(deps: Deps, rsvpId: number, to: string) {
   });
   for (const pair of g.pairEmails.split(",")) {
     await deliver(deps, "pair_bounce", { to: pair, ...email }, null);
+  }
+}
+
+/**
+ * Tells whoever invited someone to a Circle's team that the invitation
+ * bounced, while that person still hasn't signed in, with the Circle's Team
+ * page, where it can be corrected or sent again.
+ */
+async function tellInviterOfBounce(deps: Deps, to: string) {
+  const { results } = await deps.db
+    .prepare(
+      `SELECT DISTINCT m.invited_by AS inviter, c.name, c.slug
+         FROM circle_members m JOIN circles c ON c.id = m.circle_id
+        WHERE m.email = ? AND m.accepted_at IS NULL
+          AND m.invited_by IS NOT NULL AND m.invited_by != m.email`,
+    )
+    .bind(to)
+    .all<{ inviter: string; name: string; slug: string }>();
+  for (const r of results) {
+    const email = render({
+      subject: `Your invitation to ${to} didn't arrive`,
+      heading: "That invitation didn't arrive",
+      blocks: [
+        {
+          p: `Your invitation for ${to} to sign in to ${r.name} bounced, so they can't sign in yet. The address may have a typo, or be one they no longer use.`,
+        },
+        { p: "You can correct it, or send it again, on its Team page." },
+        {
+          button: "Open its Team page",
+          url: `${deps.siteUrl}/circle/${r.slug}/team`,
+        },
+      ],
+    });
+    await deliver(
+      deps,
+      "invite_bounce",
+      { to: r.inviter, replyTo: deps.concernEmail, ...email },
+      null,
+    );
   }
 }

@@ -113,7 +113,9 @@ describe("apprentices", () => {
     ]);
     expect(sent[0]).toMatchObject({ to: "ada@example.com", replyTo: ACTOR });
     expect(sent[0]!.text).toContain("Hi Ada,");
-    expect(sent[0]!.text).toContain("https://www.example.com/circle");
+    expect(sent[0]!.text).toContain(
+      "https://www.example.com/sign-in?email=ada%40example.com",
+    );
     // Not twice, not without an email, not someone who's never come.
     expect(await makeApprentice(d, await cambridge(), 1, ACTOR)).toBe(false);
     expect(await makeApprentice(d, await cambridge(), 3, ACTOR)).toBe(false);
@@ -230,7 +232,7 @@ describe("commissioning a Pair", () => {
   });
 });
 
-describe("the coaching view", () => {
+describe("the mentoring view", () => {
   it("shows how the Circles you started are doing, without their guests", async () => {
     const { d } = deps();
     await commission(
@@ -270,6 +272,8 @@ describe("the coaching view", () => {
         lastChairs: 10,
         lastWhen: "Friday 4 December",
         cameBack: 1,
+        walkWithUntil: null,
+        walkWithExtendedAt: null,
       },
     ]);
   });

@@ -14,6 +14,7 @@
 // circle_members and HQ_EMAILS.
 
 import { dbTime } from "../time";
+import { addMonths, WALK_WITH_MONTHS } from "./discipling";
 import { fingerprint, randomToken } from "./tokens";
 
 export const LOGIN_LINK_MINUTES = 15;
@@ -27,6 +28,15 @@ export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 /** A loose check, enough to catch typos; the emailed link proves the rest. */
 export const looksLikeEmail = (email: string) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+
+/**
+ * The sign-in page with someone's email already filled in, for invitations: a
+ * sign-in link of its own would have expired by the time most people open
+ * them, and the commonest slip is signing in with a different address from
+ * the one invited (which, by design, gets no reply).
+ */
+export const signInUrl = (siteUrl: string, email: string) =>
+  `${siteUrl}/sign-in?email=${encodeURIComponent(email)}`;
 
 /** Splits the HQ_EMAILS setting ("a@x.com, b@y.com") into normalized emails. */
 export const parseEmailList = (list: string | undefined) =>
@@ -109,7 +119,8 @@ export async function redeemLoginToken(
 /**
  * Starts a session for an email and returns the cookie's secret. Also marks the
  * person's invitations accepted, and makes any Circle still waiting for its
- * Pair active, since signing in proves the email works.
+ * Pair active, since signing in proves the email works (starting the time its
+ * commissioning Pair walk with it).
  */
 export async function createSession(
   db: D1Database,
@@ -134,6 +145,14 @@ export async function createSession(
         "UPDATE circle_members SET accepted_at = ? WHERE email = ? AND accepted_at IS NULL",
       )
       .bind(at, email),
+    // A commissioned Circle's walking-with time starts when it goes live.
+    db
+      .prepare(
+        `UPDATE circles SET walk_with_until = ?
+          WHERE parent_circle_id IS NOT NULL AND walk_with_until IS NULL
+            AND id IN (SELECT circle_id FROM circle_members WHERE email = ?)`,
+      )
+      .bind(dbTime(addMonths(now, WALK_WITH_MONTHS)), email),
     db
       .prepare(
         `UPDATE circles SET status = 'active'
@@ -200,17 +219,31 @@ export type Membership = {
   acceptedAt: string | null;
 };
 
+/** A Circle someone is walking with, as one of the Pair who commissioned it. */
+export type Mentoring = {
+  circleId: string;
+  slug: string;
+  name: string;
+  city: string;
+  status: string;
+  pairNames: string;
+  walkWithUntil: string | null;
+};
+
 export type Viewer = {
   email: string;
   isHq: boolean;
   circles: Membership[];
+  /** Circles their own Circles commissioned, while they walk with them (discipling.ts). */
+  mentoring: Mentoring[];
 };
 
-/** Everything a signed-in email may manage. */
+/** Everything a signed-in email may manage, or see as a mentor. */
 export async function loadViewer(
   db: D1Database,
   email: string,
   hqEmails: string[],
+  now: Date = new Date(),
 ): Promise<Viewer> {
   const { results } = await db
     .prepare(
@@ -222,5 +255,21 @@ export async function loadViewer(
     )
     .bind(email)
     .all<Membership>();
-  return { email, isHq: hqEmails.includes(email), circles: results };
+  // Walked with: pending, or within its time; not if their own Circle is
+  // paused (then HQ walks with it), or they're on its team themselves.
+  const { results: mentoring } = await db
+    .prepare(
+      `SELECT c.id AS circleId, c.slug, c.name, c.city, c.status,
+              c.pair_names AS pairNames, c.walk_with_until AS walkWithUntil
+         FROM circles c
+         JOIN circles p ON p.id = c.parent_circle_id AND p.status != 'paused'
+         JOIN circle_members m ON m.circle_id = p.id AND m.role = 'pair' AND m.email = ?1
+        WHERE (c.status = 'pending' OR c.walk_with_until > ?2)
+          AND NOT EXISTS (SELECT 1 FROM circle_members o
+                           WHERE o.circle_id = c.id AND o.email = ?1)
+        ORDER BY c.name`,
+    )
+    .bind(email, dbTime(now))
+    .all<Mentoring>();
+  return { email, isHq: hqEmails.includes(email), circles: results, mentoring };
 }

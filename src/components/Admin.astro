@@ -5,27 +5,34 @@ import Base from "../layouts/Base.astro";
 
 interface Props {
   title: string;
+  /** A short confirmation after an action, e.g. "Paused." */
+  message?: string | null | undefined;
+  /** Why the last action couldn't be done. */
+  problem?: string | null | undefined;
 }
-const { title } = Astro.props;
+const { title, message, problem } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, "");
 const links: [href: string, label: string][] = [
-  ["/admin", "Overview"],
+  ["/admin", "Network"],
   ["/admin/people", "Pairs and hosts"],
   ["/admin/emails", "Emails"],
+  ["/admin/changes", "Changes"],
 ];
 ---
 
 <Base title={`${title} — HQ — Where Grace Abounds`} indexable={false}>
   <main class="mx-auto min-h-screen max-w-3xl px-4 py-8 sm:py-12">
-    <nav class="flex items-center justify-between text-sm">
-      <div class="flex items-baseline gap-5">
+    <nav class="flex items-start justify-between gap-4 text-sm">
+      <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
         <span class="eyebrow text-primary">HQ</span>
         {links.map(([href, label]) => (
           <a
             href={href}
             class:list={[
               "underline-offset-2",
-              path === href || (href !== "/admin" && path.startsWith(href))
+              path === href ||
+              (href !== "/admin" && path.startsWith(href)) ||
+              (href === "/admin" && path.startsWith("/admin/circles"))
                 ? "font-medium"
                 : "underline",
             ]}
@@ -43,6 +50,22 @@ const links: [href: string, label: string][] = [
         </button>
       </form>
     </nav>
+    {message && (
+      <p
+        role="status"
+        class="mt-6 rounded-lg bg-primary px-4 py-3 text-sm text-primary-foreground"
+      >
+        {message}
+      </p>
+    )}
+    {problem && (
+      <p
+        role="alert"
+        class="mt-6 rounded-lg border-2 border-primary bg-card px-4 py-3 text-sm"
+      >
+        {problem}
+      </p>
+    )}
     <slot />
   </main>
 </Base>

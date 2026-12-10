@@ -1,44 +1,23 @@
 // Growing the movement, from the Pair workspace ("Growing" page): Pairs
 // disciple Pairs. Regulars who might be ready, apprentices, inviting someone to
 // host, commissioning a new Pair (their Circle records this one as its parent,
-// so the family tree builds itself), the coaching view of Circles a Pair
+// so the family tree builds itself), the mentoring view of Circles a Pair
 // started, and a prompt when the room keeps filling. Only the Circle's Pair
 // (not apprentices) and HQ can commission or make apprentices.
 
 import { cityKey } from "../city";
 import { describeLocalDate } from "../time";
-import { looksLikeEmail, normalizeEmail } from "./auth";
+import { looksLikeEmail, normalizeEmail, signInUrl } from "./auth";
 import { render, type Block } from "./email-layout";
 import { deliver, type Deps } from "./places";
 import { type Circle } from "./workspace";
 import { circlePeople } from "./people";
+import { audit, problem, type Problem } from "./audit";
 
 /** Gatherings a Circle must have held before its Pair can commission another. */
 export const COMMISSION_AFTER_GATHERINGS = 3;
 /** Full gatherings in a row before the "time to multiply?" prompt. */
 export const FULL_STREAK = 3;
-
-async function audit(
-  db: D1Database,
-  actor: string,
-  action: string,
-  circleId: string,
-  subject: string | number,
-  detail?: Record<string, unknown>,
-) {
-  await db
-    .prepare(
-      "INSERT INTO audit_log (actor_email, action, circle_id, subject, detail) VALUES (?, ?, ?, ?, ?)",
-    )
-    .bind(
-      actor,
-      action,
-      circleId,
-      String(subject),
-      detail ? JSON.stringify(detail) : null,
-    )
-    .run();
-}
 
 const signOff = (circle: Circle): Block => ({
   p: `${circle.pairNames}\n${circle.name}, Where Grace Abounds`,
@@ -149,9 +128,12 @@ export async function makeApprentice(
               p: `We'd love you to be an apprentice with ${circle.name}: to help us host our gatherings, and learn what it takes to lead one yourself, one day.`,
             },
             {
-              p: "You can see what's coming up, and help, in your Circle's workspace. Sign in with this email address.",
+              p: `You can see what's coming up, and help, in your Circle's workspace. Sign in with this email address, ${person.email}.`,
             },
-            { button: "Open the workspace", url: `${deps.siteUrl}/circle` },
+            {
+              button: "Sign in to the workspace",
+              url: signInUrl(deps.siteUrl, person.email),
+            },
             { p: "Reply to this email if you'd like to talk it over first." },
             signOff(circle),
           ],
@@ -218,15 +200,18 @@ async function gatheringsHeld(db: D1Database, circleId: string) {
   return row?.n ?? 0;
 }
 
-/** Whether this Circle's Pair may commission a new Pair yet (HQ always may). */
+/**
+ * Whether this Circle's Pair may commission a new Pair yet (HQ always may):
+ * once it has held COMMISSION_AFTER_GATHERINGS, whether or not it's still
+ * walked with itself (they walk with the new one, as they're walked with).
+ */
 export async function mayCommission(
   db: D1Database,
   circle: Circle,
   isHq: boolean,
 ) {
-  return (
-    isHq || (await gatheringsHeld(db, circle.id)) >= COMMISSION_AFTER_GATHERINGS
-  );
+  if (isHq) return true;
+  return (await gatheringsHeld(db, circle.id)) >= COMMISSION_AFTER_GATHERINGS;
 }
 
 export type CommissionInput = {
@@ -240,11 +225,132 @@ export type CommissionInput = {
 const slugify = (text: string) =>
   text
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 40) || "circle";
+
+/** A share link from a Circle's name, unique: "romsey", then "romsey-2", ... */
+export async function uniqueSlug(db: D1Database, name: string) {
+  const base = slugify(name);
+  let slug = base;
+  for (
+    let n = 2;
+    await db.prepare("SELECT 1 FROM circles WHERE slug = ?").bind(slug).first();
+    n++
+  ) {
+    slug = `${base}-${n}`;
+  }
+  return slug;
+}
+
+/**
+ * Checks a new Pair's names and one or two emails, as commissioning and HQ
+ * starting a Circle both ask for them. The emails come back normalised.
+ */
+export function checkNewPair(
+  input: Pick<CommissionInput, "name" | "pairNames" | "email1" | "email2">,
+): { ok: true; emails: string[] } | { ok: false; problem: string } {
+  const emails = [input.email1, input.email2]
+    .map((e) => normalizeEmail(e))
+    .filter(Boolean);
+  const name = input.name.trim();
+  const pairNames = input.pairNames.trim();
+  if (!name || name.length > 80)
+    return { ok: false, problem: "Please name the new Circle." };
+  if (!pairNames || pairNames.length > 80) {
+    return { ok: false, problem: "Please give the new Pair's names." };
+  }
+  if (!emails.length || !emails.every(looksLikeEmail)) {
+    return {
+      ok: false,
+      problem: "Please give at least one email for the new Pair.",
+    };
+  }
+  if (new Set(emails).size !== emails.length) {
+    return { ok: false, problem: "Please give two different emails." };
+  }
+  return { ok: true, emails };
+}
+
+/**
+ * A refusal if any of these emails is already the Pair of a Circle still
+ * waiting for them to sign in: most often the same commissioning sent twice
+ * (a double press, or "it didn't seem to work"), which would leave two
+ * Circles for one Pair.
+ */
+export async function alreadyInvited(
+  db: D1Database,
+  emails: string[],
+): Promise<Problem | null> {
+  for (const email of emails) {
+    const row = await db
+      .prepare(
+        `SELECT c.name FROM circle_members m JOIN circles c ON c.id = m.circle_id
+          WHERE m.email = ? AND m.role = 'pair' AND c.status = 'pending' LIMIT 1`,
+      )
+      .bind(email)
+      .first<{ name: string }>();
+    if (row)
+      return problem(
+        `${email} has already been invited to lead ${row.name}, which is waiting for them to sign in. You can send their invitation again, or correct their email, on that Circle's Team page.`,
+      );
+  }
+  return null;
+}
+
+/** Welcomes a new Pair (commissioned, or started by HQ) to their workspace. */
+export function welcomeNewPair(
+  deps: Deps,
+  d: {
+    to: string;
+    replyTo: string;
+    name: string;
+    pairNames: string;
+    city: string;
+    /** Who commissioned them, or null when HQ started the Circle. */
+    by: string | null;
+  },
+) {
+  deps.later(
+    deliver(
+      deps,
+      "commissioned",
+      {
+        to: d.to,
+        replyTo: d.replyTo,
+        ...render({
+          personal: true,
+          subject: `You're commissioned: ${d.name}`,
+          heading: "You're commissioned",
+          blocks: [
+            { p: `Dear ${d.pairNames},` },
+            {
+              p: d.by
+                ? `${d.by} have commissioned you to lead a new Circle, ${d.name}, in ${d.city}. We're so glad.`
+                : `We'd love you to lead a new Circle, ${d.name}, in ${d.city}. We're so glad.`,
+            },
+            {
+              p: `Sign in to your workspace with this email address, ${d.to}; your Circle goes live the first time you do. From there you can set your rhythm, add your locations and share your link.`,
+            },
+            {
+              button: "Sign in to your workspace",
+              url: signInUrl(deps.siteUrl, d.to),
+            },
+            {
+              p: d.by
+                ? `${d.by} will walk with you through your first gatherings. Reply to this email to reach them.`
+                : "We'll walk with you through your first gatherings. Reply to this email to reach us.",
+            },
+            { p: "Where Grace Abounds" },
+          ],
+        }),
+      },
+      null,
+    ),
+  );
+}
 
 /**
  * Commissions a new Pair: their Circle is created as "pending", in the same
@@ -261,41 +367,18 @@ export async function commission(
 ): Promise<{ ok: true; slug: string } | { ok: false; problem: string }> {
   const { db } = deps;
   if (!(await mayCommission(db, circle, isHq))) {
-    return {
-      ok: false,
-      problem: `A Circle can commission a new Pair once it has held ${COMMISSION_AFTER_GATHERINGS} gatherings.`,
-    };
+    return problem(
+      `A Circle can commission a new Pair once it has held ${COMMISSION_AFTER_GATHERINGS} gatherings.`,
+    );
   }
+  const checked = checkNewPair(input);
+  if (!checked.ok) return checked;
+  const { emails } = checked;
+  const invited = await alreadyInvited(db, emails);
+  if (invited) return invited;
   const name = input.name.trim();
   const pairNames = input.pairNames.trim();
-  const emails = [input.email1, input.email2]
-    .map((e) => normalizeEmail(e))
-    .filter(Boolean);
-  if (!name || name.length > 80)
-    return { ok: false, problem: "Please name the new Circle." };
-  if (!pairNames || pairNames.length > 80) {
-    return { ok: false, problem: "Please give the new Pair's names." };
-  }
-  if (!emails.length || !emails.every(looksLikeEmail)) {
-    return {
-      ok: false,
-      problem: "Please give at least one email for the new Pair.",
-    };
-  }
-  if (new Set(emails).size !== emails.length) {
-    return { ok: false, problem: "Please give two different emails." };
-  }
-
-  // A unique share link from the name: "romsey", then "romsey-2", ...
-  const base = slugify(name);
-  let slug = base;
-  for (
-    let n = 2;
-    await db.prepare("SELECT 1 FROM circles WHERE slug = ?").bind(slug).first();
-    n++
-  ) {
-    slug = `${base}-${n}`;
-  }
+  const slug = await uniqueSlug(db, name);
   const id = crypto.randomUUID();
   const statements = [
     db
@@ -327,36 +410,14 @@ export async function commission(
   await db.batch(statements);
 
   for (const to of emails) {
-    deps.later(
-      deliver(
-        deps,
-        "commissioned",
-        {
-          to,
-          replyTo: actor,
-          ...render({
-            personal: true,
-            subject: `You're commissioned: ${name}`,
-            heading: "You're commissioned",
-            blocks: [
-              { p: `Dear ${pairNames},` },
-              {
-                p: `${circle.pairNames} have commissioned you to lead a new Circle, ${name}, in ${circle.city}. We're so glad.`,
-              },
-              {
-                p: "Sign in to your workspace with this email address; your Circle goes live the first time you do. From there you can set your rhythm, add your locations and share your link.",
-              },
-              { button: "Open your workspace", url: `${deps.siteUrl}/circle` },
-              {
-                p: `${circle.pairNames} will walk with you through your first gatherings. Reply to this email to reach them.`,
-              },
-              { p: "Where Grace Abounds" },
-            ],
-          }),
-        },
-        null,
-      ),
-    );
+    welcomeNewPair(deps, {
+      to,
+      replyTo: actor,
+      name,
+      pairNames,
+      city: circle.city,
+      by: circle.pairNames,
+    });
   }
   await audit(db, actor, "circle.commissioned", circle.id, id, {
     slug,
@@ -380,10 +441,13 @@ export type Child = {
   lastWhen: string | null;
   /** People who've come to it more than once. */
   cameBack: number;
+  /** Until when this Circle's Pair walk with it (discipling.ts). */
+  walkWithUntil: string | null;
+  walkWithExtendedAt: string | null;
 };
 
 /**
- * The coaching view: Circles this one commissioned, and how they're doing.
+ * The mentoring view: Circles this one commissioned, and how they're doing.
  * Numbers only, never their guests' details.
  */
 export async function childrenOf(
@@ -393,6 +457,8 @@ export async function childrenOf(
   const { results } = await db
     .prepare(
       `SELECT c.slug, c.name, c.area, c.pair_names AS pairNames, c.status, c.timezone,
+              c.walk_with_until AS walkWithUntil,
+              c.walk_with_extended_at AS walkWithExtendedAt,
               COALESCE(cg.generation, 1) AS generation,
               (SELECT COUNT(*) FROM gatherings g WHERE g.circle_id = c.id AND g.status = 'completed') AS held,
               last.came AS lastCame, last.capacity AS lastChairs, last.starts_at AS lastStartsAt,

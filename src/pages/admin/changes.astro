@@ -1,0 +1,120 @@
+---
+// HQ's change log: who changed what, newest first, across every Circle (the
+// audit_log table): sign-ins, settings, dates, guests seated or approved,
+// commissioning, pauses. Filter by Circle or by who made the change.
+import { env } from "cloudflare:workers";
+import Admin from "../../components/Admin.astro";
+import {
+  actionLabel,
+  changeLog,
+  CHANGES_PAGE,
+  describeDetail,
+} from "../../lib/server/hq";
+import { describeLocal } from "../../lib/time";
+
+export const prerender = false;
+
+if (!Astro.locals.viewer?.isHq) {
+  return new Response("This page is for HQ only.", {
+    status: 403,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+
+const params = Astro.url.searchParams;
+const filter = {
+  circle: params.get("circle") ?? "",
+  actor: params.get("actor") ?? "",
+  before: Number(params.get("before")) || null,
+};
+const [changes, { results: circles }] = await Promise.all([
+  changeLog(env.DB, filter),
+  env.DB.prepare("SELECT slug, name FROM circles ORDER BY name").all<{
+    slug: string;
+    name: string;
+  }>(),
+]);
+const olderUrl = () => {
+  const next = new URLSearchParams(params);
+  next.set("before", String(changes.at(-1)!.id));
+  return `?${next}`;
+};
+const when = (utc: string) =>
+  describeLocal(utc.replace(" ", "T").replace(/Z?$/, "Z"), "Europe/London");
+---
+
+<Admin title="Changes">
+  <h1 class="mt-8 text-3xl">Changes</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    Who changed what, newest first. “system” is the hourly job; “import” a past
+    sign-in sheet.
+  </p>
+
+  <form method="get" class="mt-6 flex flex-wrap items-end gap-4 text-sm">
+    <label class="min-w-48 flex-1">
+      Circle
+      <select name="circle" class="field">
+        <option value="">Every Circle</option>
+        {circles.map((c) => (
+          <option value={c.slug} selected={filter.circle === c.slug}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+    <label class="min-w-48 flex-1">
+      Who
+      <input
+        name="actor"
+        class="field"
+        placeholder="Part of an email"
+        value={filter.actor}
+      />
+    </label>
+    <button class="btn-primary btn-small">Show</button>
+  </form>
+
+  {changes.length === 0 ? (
+    <p class="mt-8 text-sm text-muted-foreground">No changes to show.</p>
+  ) : (
+    <ul class="mt-8 divide-y border-y text-sm">
+      {changes.map((c) => (
+        <li class="py-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+            <strong>{actionLabel(c.action)}</strong>
+            <span class="text-xs text-muted-foreground">
+              {when(c.createdAt)}
+            </span>
+          </div>
+          <p class="text-muted-foreground">
+            {c.actor}
+            {c.circleSlug && (
+              <>
+                {" · "}
+                <a
+                  href={`/admin/circles/${c.circleSlug}`}
+                  class="underline underline-offset-2"
+                >
+                  {c.circleName}
+                </a>
+              </>
+            )}
+            {c.subject && ` · ${c.subject}`}
+          </p>
+          {describeDetail(c.detail) && (
+            <p class="text-xs text-muted-foreground">
+              {describeDetail(c.detail)}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  )}
+  {changes.length === CHANGES_PAGE && (
+    <p class="mt-6 text-sm">
+      <a href={olderUrl()} class="underline underline-offset-2">
+        Older →
+      </a>
+    </p>
+  )}
+</Admin>

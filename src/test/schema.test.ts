@@ -148,6 +148,7 @@ describe("loadViewer", () => {
       email: "hq@example.com",
       isHq: true,
       circles: [],
+      mentoring: [],
     });
   });
 });

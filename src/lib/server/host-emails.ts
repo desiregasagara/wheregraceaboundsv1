@@ -176,7 +176,8 @@ export async function sendHostDateEmails(deps: Deps): Promise<number> {
     .prepare(
       `${hosted}
         WHERE g.status = 'open' AND g.starts_at > ?1 AND g.host_note_sent_at IS NULL
-          AND COALESCE(l.host_email, dl.host_email) IS NOT NULL`,
+          AND COALESCE(l.host_email, dl.host_email) IS NOT NULL
+          AND c.status != 'paused'`,
     )
     .bind(hours(now, ADDRESS_HOURS_BEFORE))
     .all<Hosted>();
@@ -207,7 +208,8 @@ export async function sendHostBriefs(deps: Deps): Promise<number> {
       `${hosted}
         WHERE g.status IN ('open', 'closed') AND g.starts_at > ?1 AND g.starts_at <= ?2
           AND g.host_brief_sent_at IS NULL
-          AND COALESCE(l.host_email, dl.host_email) IS NOT NULL`,
+          AND COALESCE(l.host_email, dl.host_email) IS NOT NULL
+          AND c.status != 'paused'`,
     )
     .bind(dbTime(now), hours(now, ADDRESS_HOURS_BEFORE))
     .all<Hosted>();

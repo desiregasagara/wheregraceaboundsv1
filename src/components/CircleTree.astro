@@ -1,0 +1,58 @@
+---
+// HQ's family tree of Circles (/admin): each Circle with how it's doing, and
+// the Circles its Pair commissioned nested beneath it. Numbers only.
+import type { TreeNode } from "../lib/server/health";
+import { describeLocalDate } from "../lib/time";
+
+interface Props {
+  nodes: TreeNode[];
+}
+const { nodes } = Astro.props;
+const day = (utc: string | null, zone: string) =>
+  utc ? describeLocalDate(utc, zone) : null;
+const percent = (n: number | null) =>
+  n === null ? null : `${Math.round(n * 100)}%`;
+---
+
+<ul class="divide-y">
+  {nodes.map((c) => (
+    <li class="py-3">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+        <a
+          href={`/admin/circles/${c.slug}`}
+          class="font-medium underline-offset-2 hover:underline"
+        >
+          {c.name}
+        </a>
+        <span class="text-xs text-muted-foreground">
+          {c.city}
+          {c.area && `, ${c.area}`} · generation {c.generation}
+          {c.status !== "active" && ` · ${c.status}`}
+        </span>
+      </div>
+      <p class="text-sm text-muted-foreground">
+        {c.pairNames}
+        {c.apprentices > 0 &&
+          ` · ${c.apprentices} ${c.apprentices === 1 ? "apprentice" : "apprentices"}`}
+      </p>
+      <p class="mt-1 text-sm">
+        {c.held} held
+        {c.lastHeldAt && ` (last ${day(c.lastHeldAt, c.timezone)})`}
+        {c.recentFill !== null && ` · ${percent(c.recentFill)} full lately`}
+        {c.guests > 0 &&
+          ` · ${c.guests} ${c.guests === 1 ? "guest" : "guests"}, ${c.cameBack} came back, ${c.regulars} ${c.regulars === 1 ? "regular" : "regulars"}`}
+        {c.nextAt && ` · next ${day(c.nextAt, c.timezone)}`}
+      </p>
+      {c.flags.length > 0 && (
+        <p class="mt-1 text-sm font-medium text-primary">
+          {c.flags.join(" · ")}
+        </p>
+      )}
+      {c.children.length > 0 && (
+        <div class="mt-2 border-l-2 border-border pl-4">
+          <Astro.self nodes={c.children} />
+        </div>
+      )}
+    </li>
+  ))}
+</ul>

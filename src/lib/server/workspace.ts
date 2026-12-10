@@ -56,6 +56,12 @@ export type Circle = {
   pausedMonths: string[];
   /** Chairs at each date kept for people the Pair invites (see hasChairFor). */
   inviteChairs: number;
+  /** The Circle whose Pair commissioned this one, if any. */
+  parentCircleId: string | null;
+  /** Until when that Pair walk with it (discipling.ts). */
+  walkWithUntil: string | null;
+  /** When its mentor or HQ last chose to walk with it longer (discipling.ts). */
+  walkWithExtendedAt: string | null;
 };
 
 export async function circleBySlug(
@@ -68,7 +74,9 @@ export async function circleBySlug(
               status, rhythm_week AS rhythmWeek, rhythm_weekday AS rhythmWeekday,
               rhythm_time AS rhythmTime, capacity, approve_first_timers AS approveFirstTimers,
               area, country, rhythm_paused_months AS pausedMonths,
-              invite_chairs AS inviteChairs
+              invite_chairs AS inviteChairs, parent_circle_id AS parentCircleId,
+              walk_with_until AS walkWithUntil,
+              walk_with_extended_at AS walkWithExtendedAt
          FROM circles WHERE slug = ?`,
     )
     .bind(slug)

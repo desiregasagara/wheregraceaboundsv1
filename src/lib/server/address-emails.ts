@@ -80,6 +80,8 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
           AND p.email IS NOT NULL
           AND g.status IN ('open', 'closed')
           AND g.starts_at > ?1 AND g.starts_at <= ?2
+          -- Held while HQ has paused the Circle; sent if it's unpaused in time.
+          AND c.status != 'paused'
         ORDER BY g.starts_at, r.id
         LIMIT ${BATCH}`,
     )

@@ -12,7 +12,7 @@ export async function audit(
   db: D1Database,
   actor: string,
   action: string,
-  circleId: string,
+  circleId: string | null,
   subject: string | number,
   detail?: Record<string, unknown>,
 ) {

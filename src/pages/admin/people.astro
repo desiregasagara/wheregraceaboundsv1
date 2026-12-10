@@ -3,6 +3,8 @@
 // apprentices, and the hosts whose homes (or rooms) it meets in.
 import { env } from "cloudflare:workers";
 import Admin from "../../components/Admin.astro";
+import { signOutEverywhere } from "../../lib/server/hq";
+import { formText } from "../../lib/server/requests";
 
 export const prerender = false;
 
@@ -13,6 +15,27 @@ if (!viewer.isHq) {
     headers: { "Content-Type": "text/plain; charset=utf-8" },
   });
 }
+
+let problem: string | null = null;
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const email = formText(form, "email");
+  const result = await signOutEverywhere(
+    env.DB,
+    email,
+    viewer.email,
+    new Date(),
+  );
+  if (result.ok) {
+    const text = `Signed ${email.toLowerCase()} out of ${result.sessions} ${result.sessions === 1 ? "browser" : "browsers"}. Any sign-in link they hadn't used has stopped working.`;
+    return Astro.redirect(
+      `/admin/people?done=${encodeURIComponent(text)}#sign-out`,
+      303,
+    );
+  }
+  problem = result.problem;
+}
+const message = Astro.url.searchParams.get("done");
 
 type Circle = { id: string; slug: string; name: string; status: string };
 type Member = {
@@ -55,7 +78,7 @@ const list = (circles!.results as Circle[]).map((c) => ({
 }));
 ---
 
-<Admin title="Pairs and hosts">
+<Admin title="Pairs and hosts" message={message} problem={problem}>
   <h1 class="mt-8 text-4xl">Pairs and hosts</h1>
   <p class="mt-2 text-sm text-muted-foreground">
     Who runs each Circle, and where it meets. Pairs add hosts on their Locations
@@ -65,7 +88,10 @@ const list = (circles!.results as Circle[]).map((c) => ({
   {list.map((c) => (
     <section class="mt-10">
       <h2 class="text-2xl">
-        <a href={`/circle/${c.slug}`} class="underline underline-offset-2">
+        <a
+          href={`/admin/circles/${c.slug}`}
+          class="underline underline-offset-2"
+        >
           {c.name}
         </a>
         {c.status !== "active" && (
@@ -127,4 +153,21 @@ const list = (circles!.results as Circle[]).map((c) => ({
       )}
     </section>
   ))}
+
+  <section class="mt-12" id="sign-out">
+    <h2 class="text-2xl">Sign someone out everywhere</h2>
+    <p class="mt-1 text-sm text-muted-foreground">
+      Ends every session for that email, on every browser, and stops any sign-in
+      link they haven't used: for a lost phone, or someone who shouldn't be
+      signed in any more (take them off their Circle's team too). If they're
+      still allowed, they can sign in again.
+    </p>
+    <form method="post" class="mt-4 flex flex-wrap items-end gap-3">
+      <label class="min-w-56 flex-1 text-sm">
+        Their email
+        <input required type="email" name="email" class="field" />
+      </label>
+      <button class="btn-primary btn-small">Sign out everywhere</button>
+    </form>
+  </section>
 </Admin>

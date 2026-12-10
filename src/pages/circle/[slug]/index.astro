@@ -8,7 +8,11 @@ import { env } from "cloudflare:workers";
 import { renderSVG } from "uqr";
 import Workspace from "../../../components/Workspace.astro";
 import WherePicker from "../../../components/WherePicker.astro";
-import { circleForViewer } from "../../../lib/server/circle-access";
+import {
+  circleForViewer,
+  onlyMentors,
+} from "../../../lib/server/circle-access";
+import { walkEnds, walkWith } from "../../../lib/server/discipling";
 import { formText, placeDeps } from "../../../lib/server/requests";
 import {
   datesWithoutLocation,
@@ -91,8 +95,13 @@ const links = [
   ["past", "Past gatherings"],
   ["locations", "Locations"],
   ["grow", growing ? "Growing ●" : "Growing"],
+  ["team", "Who leads it"],
   ["guides", "Guides"],
 ];
+const walk = await walkWith(env.DB, circle, now);
+const asMentor = onlyMentors(viewer, circle.slug);
+const ends = walkEnds(walk, circle.timezone);
+const concernEmail = placeDeps(Astro.locals).concernEmail;
 ---
 
 <Workspace
@@ -116,6 +125,51 @@ const links = [
       Settings
     </a>
   </header>
+
+  {asMentor ? (
+    <p class="mt-6 border-l-2 border-primary pl-4 text-sm">
+      <strong>
+        You're {circle.pairNames}'s Mentor Pair, walking with them {ends}.
+      </strong>
+      <span class="block text-muted-foreground">
+        You can see all of {circle.name}, but it's theirs to run, so only its
+        Pair can change things here. You look after{" "}
+        <a href={`${base}/team`} class="underline underline-offset-2">
+          who leads it
+        </a>
+        .
+      </span>
+    </p>
+  ) : walk.walking ? (
+    <p class="mt-6 border-l-2 border-primary pl-4 text-sm">
+      <strong>
+        {walk.mentor
+          ? `${walk.mentor.pairNames} of ${walk.mentor.name}, your Mentor Pair, are walking with you ${ends}.`
+          : `HQ is walking with you ${ends}.`}
+      </strong>
+      <span class="block text-muted-foreground">
+        {walk.mentor
+          ? `Ask them about anything, including who leads ${circle.name}: ${walk.mentor.emails.join(", ")}. `
+          : "Ask HQ about anything, including who leads it. "}
+        A concern about someone's safety always goes to HQ, at{" "}
+        <a href={`mailto:${concernEmail}`} class="underline underline-offset-2">
+          {concernEmail}
+        </a>
+        .
+      </span>
+    </p>
+  ) : null}
+
+  {circle.status === "paused" && (
+    <p class="mt-6 border-l-2 border-primary pl-4 text-sm">
+      <strong>HQ has paused {circle.name} for now.</strong>
+      <span class="block text-muted-foreground">
+        It takes no new guests, and nothing goes out to guests or hosts about
+        its evenings, including the address, until HQ unpauses it. Reply to any
+        email from HQ, or write to them, to talk it through.
+      </span>
+    </p>
+  )}
 
   {toRecord && (
     <a
@@ -260,34 +314,37 @@ const links = [
     </p>
   </section>
 
-  <section class="mt-12" aria-labelledby="invite-heading">
-    <h2 id="invite-heading" class="eyebrow text-muted-foreground">
-      Invite someone
-    </h2>
-    <div class="mt-2 flex items-center gap-3">
-      <input
-        readonly
-        value={shareUrl}
-        class="field min-w-0 flex-1 text-sm"
-        aria-label="Your invite link"
-        data-share-link
-      />
-      <button type="button" class="btn-primary btn-small" data-copy>
-        Copy
-      </button>
-    </div>
-    <details class="mt-3 text-sm">
-      <summary class="cursor-pointer text-muted-foreground">
-        QR code for printed cards
-      </summary>
-      <figure class="mt-4 w-40">
-        <div set:html={qr} />
-        <figcaption class="mt-2 text-xs text-muted-foreground">
-          Long-press or right-click to save.
-        </figcaption>
-      </figure>
-    </details>
-  </section>
+  {/* The share link doesn't open while HQ has paused the Circle. */}
+  {circle.status !== "paused" && (
+    <section class="mt-12" aria-labelledby="invite-heading">
+      <h2 id="invite-heading" class="eyebrow text-muted-foreground">
+        Invite someone
+      </h2>
+      <div class="mt-2 flex items-center gap-3">
+        <input
+          readonly
+          value={shareUrl}
+          class="field min-w-0 flex-1 text-sm"
+          aria-label="Your invite link"
+          data-share-link
+        />
+        <button type="button" class="btn-primary btn-small" data-copy>
+          Copy
+        </button>
+      </div>
+      <details class="mt-3 text-sm">
+        <summary class="cursor-pointer text-muted-foreground">
+          QR code for printed cards
+        </summary>
+        <figure class="mt-4 w-40">
+          <div set:html={qr} />
+          <figcaption class="mt-2 text-xs text-muted-foreground">
+            Long-press or right-click to save.
+          </figcaption>
+        </figure>
+      </details>
+    </section>
+  )}
 
   <nav
     class="mt-12 flex flex-wrap gap-x-6 gap-y-2 border-t pt-6 text-sm"

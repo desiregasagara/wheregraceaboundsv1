@@ -1,6 +1,7 @@
 // Runs before every page rendered live. The Pair workspace and HQ pages need
 // someone signed in (src/lib/server/auth.ts): anyone else is sent to /sign-in.
-// Each page then decides what that person may see.
+// Each page then decides what that person may see; a Mentor Pair's changes to a
+// Circle they only walk with are refused here.
 //
 // Astro itself rejects form posts sent from other sites (security.checkOrigin).
 import { defineMiddleware } from "astro:middleware";
@@ -24,6 +25,28 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return context.redirect(`/sign-in?next=${nextPath}`, 303);
     }
     context.locals.viewer = viewer;
+
+    // The Pair walking with a Circle can see all of it, but it's its own
+    // Pair's to run: their changes are refused here, except on its Team page
+    // (who leads it), which they look after (src/lib/server/discipling.ts).
+    const workspace = /^\/circle\/([^/]+)(\/.*)?$/.exec(pathname);
+    if (
+      workspace &&
+      context.request.method !== "GET" &&
+      context.request.method !== "HEAD" &&
+      !/^\/team\/?$/.test(workspace[2] ?? "")
+    ) {
+      const { onlyMentors } = await import("./lib/server/circle-access");
+      if (onlyMentors(viewer, workspace[1]!)) {
+        return new Response(
+          "You're this Circle's Mentor Pair, so you can see all of it, but it's its Pair's to run. You can change who leads it on its Team page.",
+          {
+            status: 403,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          },
+        );
+      }
+    }
   }
 
   const response = await next();

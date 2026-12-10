@@ -2,7 +2,8 @@
 //
 // Hourly, in order: open dates from each Circle's rhythm, close gatherings that
 // have started, send the 48-hour address emails and the Pairs' "who's coming"
-// emails, complete finished gatherings, clear expired sign-ins. Each step only does what's due and not yet done, so an
+// emails, complete finished gatherings, release new Circles and email those
+// walking with them, clear expired sign-ins. Each step only does what's due and not yet done, so an
 // hour that fails is caught up by the next, and one step failing doesn't stop
 // the others.
 //
@@ -27,6 +28,7 @@ import { forgetOldContent, logEmail } from "./email-log";
 import { textToHtml } from "./email-layout";
 import { EMAIL_WORDING } from "../email-wording";
 import { seatFromOpenedChairs, type Deps } from "./places";
+import { sendWalkWithEmails } from "./walk-with-jobs";
 import { sendStillComing } from "./still-coming";
 import {
   sendHostBriefs,
@@ -35,7 +37,8 @@ import {
 } from "./host-emails";
 
 const ALERT_EVERY_HOURS = 6;
-const HOURLY_STALE_AFTER_HOURS = 3;
+/** How long without a successful hourly run before HQ is told (and /admin says "late"). */
+export const HOURLY_STALE_AFTER_HOURS = 3;
 
 type Job = { name: string; run: () => Promise<unknown> };
 
@@ -203,6 +206,17 @@ export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
         }),
     },
     { name: "complete-finished", run: () => completeFinished(db, now) },
+    {
+      // After completing gatherings: release new Circles that have held
+      // enough, and email those walking with them (walk-with-jobs.ts).
+      name: "walk-with",
+      run: async () => {
+        const { deps, settle } = jobDeps(env, now);
+        const sent = await sendWalkWithEmails(deps);
+        await settle();
+        return sent;
+      },
+    },
     { name: "clear-expired-sign-ins", run: () => clearExpiredSignIns(db, now) },
     // Emails' content is kept 30 days (address emails 6 months).
     { name: "forget-old-email-content", run: () => forgetOldContent(db, now) },

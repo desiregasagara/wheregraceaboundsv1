@@ -34,8 +34,10 @@ export async function sendStillComing(
               p.name, p.email, g.id AS gatheringId
          FROM rsvps r
          JOIN gatherings g ON g.id = r.gathering_id
+         JOIN circles c ON c.id = g.circle_id
          JOIN people p ON p.id = r.person_id
         WHERE r.status = 'confirmed' AND r.still_coming_sent_at IS NULL
+          AND c.status != 'paused'
           AND r.address_sent_at IS NULL AND p.email IS NOT NULL
           AND g.status = 'open' AND g.starts_at > ?1 AND g.starts_at <= ?2
           AND julianday(g.starts_at) - julianday(r.created_at) > ?3

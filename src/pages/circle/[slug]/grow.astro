@@ -11,7 +11,9 @@ import { cityNights } from "../../../lib/server/workspace";
 import { describeLocalDate, localToUtc } from "../../../lib/time";
 import {
   circleForViewer,
+  mentors,
   leadsCircle,
+  managesTeam,
 } from "../../../lib/server/circle-access";
 import {
   childrenOf,
@@ -26,6 +28,13 @@ import {
   readyToLead,
 } from "../../../lib/server/growth";
 import { formText, placeDeps } from "../../../lib/server/requests";
+import {
+  isWalking,
+  RELEASE_AFTER_GATHERINGS,
+  walkEnds,
+  walkWith,
+  WALK_WITH_MONTHS,
+} from "../../../lib/server/discipling";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 
 export const prerender = false;
@@ -76,16 +85,17 @@ if (Astro.request.method === "POST" && leads) {
   }
 }
 
-const [ready, team, children, filling, canCommission, city] = await Promise.all(
-  [
+const now = new Date();
+const [ready, team, children, filling, canCommission, city, walk] =
+  await Promise.all([
     readyToLead(env.DB, circle),
     members(env.DB, circle),
     childrenOf(env.DB, circle),
     keepsFilling(env.DB, circle),
     mayCommission(env.DB, circle, viewer.isHq),
-    cityNights(env.DB, circle.country, cityKey(circle.city), new Date()),
-  ],
-);
+    cityNights(env.DB, circle.country, cityKey(circle.city), now),
+    walkWith(env.DB, circle, now),
+  ]);
 const nightLabel = (night: string) =>
   describeLocalDate(
     localToUtc(night, "12:00", circle.timezone),
@@ -190,6 +200,19 @@ const guides = (await getCollection("guides")).filter((g) =>
 
   <section class="mt-10">
     <h2 class="text-2xl">Who leads {circle.name}</h2>
+    <p class="mt-1 text-sm text-muted-foreground">
+      {managesTeam(viewer, circle.slug, walk.walking) ? (
+        <a href={`${base}/team`} class="underline underline-offset-2">
+          Change who leads it
+        </a>
+      ) : walk.walking && walk.mentor ? (
+        `To add one of your Pair, make an apprentice one of the Pair, or change the email someone signs in with, ask ${walk.mentor.pairNames}, your Mentor Pair.`
+      ) : walk.walking ? (
+        "To change who leads it, email HQ."
+      ) : (
+        "To change who leads it, ask your Pair."
+      )}
+    </p>
     <ul class="mt-3 grid gap-1 text-sm">
       {team.map((m) => (
         <li>
@@ -206,8 +229,12 @@ const guides = (await getCollection("guides")).filter((g) =>
     <section class="mt-10">
       <h2 class="text-2xl">Circles you started</h2>
       <p class="mt-1 text-sm text-muted-foreground">
-        How they're doing, so you can walk with their Pairs. Their guests stay
-        theirs.
+        How they're doing. You're each one's Mentor Pair, walking with it for
+        its first
+        {RELEASE_AFTER_GATHERINGS} gatherings, or {WALK_WITH_MONTHS} months if
+        that comes first: you can see all of it, look after who leads it, and
+        they'll come to you with questions. You're emailed if one needs you, and
+        before it's released. After that, you see its numbers here.
       </p>
       <ul class="mt-4 divide-y border-y">
         {children.map((c) => (
@@ -225,6 +252,35 @@ const guides = (await getCollection("guides")).filter((g) =>
                 ` · last ${c.lastWhen}: ${c.lastCame} of ${c.lastChairs} chairs`}
               {c.cameBack > 0 && ` · ${c.cameBack} came back`}
             </span>
+            <span class="block text-muted-foreground">
+              {isWalking({ ...c, parentCircleId: circle.id }, now)
+                ? `You're walking with them ${walkEnds(
+                    {
+                      until: c.walkWithUntil,
+                      gatheringsLeft: c.walkWithExtendedAt
+                        ? null
+                        : Math.max(0, RELEASE_AFTER_GATHERINGS - c.held),
+                    },
+                    circle.timezone,
+                  )}`
+                : "Released: they look after their own team now"}
+            </span>
+            {mentors(viewer, c.slug) && (
+              <span class="mt-2 flex flex-wrap gap-x-5">
+                <a
+                  href={`/circle/${c.slug}`}
+                  class="underline underline-offset-2"
+                >
+                  Open their Circle
+                </a>
+                <a
+                  href={`/circle/${c.slug}/team`}
+                  class="underline underline-offset-2"
+                >
+                  Who leads it
+                </a>
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -238,8 +294,10 @@ const guides = (await getCollection("guides")).filter((g) =>
         <>
           <p class="mt-1 text-sm text-muted-foreground">
             Their Circle starts in {circle.city} with your rhythm, and goes live
-            when they first sign in. You vouch for them: you'll walk with them
-            through their first gatherings.
+            when they first sign in. You vouch for them: as their Mentor Pair,
+            you'll walk with them for its first {RELEASE_AFTER_GATHERINGS}{" "}
+            gatherings (or {WALK_WITH_MONTHS} months), seeing all of it and
+            looking after who leads it.
           </p>
           <form method="post" class="mt-4 grid gap-4">
             <input type="hidden" name="action" value="commission" />
@@ -278,8 +336,7 @@ const guides = (await getCollection("guides")).filter((g) =>
         </>
       ) : (
         <p class="mt-1 text-sm text-muted-foreground">
-          Once {circle.name} has held {COMMISSION_AFTER_GATHERINGS} gatherings,
-          you can commission a new Pair here.
+          {`Once ${circle.name} has held ${COMMISSION_AFTER_GATHERINGS} gatherings, you can commission a new Pair here.`}
         </p>
       )}
     </section>

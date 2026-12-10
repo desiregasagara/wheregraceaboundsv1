@@ -1,0 +1,302 @@
+---
+// Who leads a Circle, and changing it. While a Circle is walked with, the Pair
+// walking with it look after this (its own Pair ask them); once released, its
+// own Pair do; HQ always can (src/lib/server/discipling.ts). The only page of a
+// Circle someone walking with it can change (src/middleware.ts). Logic in
+// src/lib/server/team.ts.
+import { env } from "cloudflare:workers";
+import Workspace from "../../../components/Workspace.astro";
+import {
+  circleForViewer,
+  mentors,
+  managesTeam,
+} from "../../../lib/server/circle-access";
+import {
+  EXTEND_MONTHS,
+  setWalkWith,
+  walkEnds,
+  walkWith,
+} from "../../../lib/server/discipling";
+import { formText, placeDeps } from "../../../lib/server/requests";
+import {
+  addMember,
+  changeRole,
+  changeTeamEmail,
+  removeMember,
+  resendInvitation,
+  team,
+} from "../../../lib/server/team";
+import { describeLocalDate } from "../../../lib/time";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+const circle = await circleForViewer(
+  env.DB,
+  viewer,
+  Astro.params["slug"] ?? "",
+);
+if (!circle) return new Response("Not found", { status: 404 });
+const base = `/circle/${circle.slug}`;
+const here = `${base}/team`;
+const deps = placeDeps(Astro.locals);
+const walk = await walkWith(env.DB, circle, deps.now);
+const manages = managesTeam(viewer, circle.slug, walk.walking);
+// Walking with it longer, or releasing it: the Pair walking with it, or HQ.
+const guides =
+  !!circle.parentCircleId &&
+  circle.status !== "pending" &&
+  (viewer.isHq || (walk.walking && mentors(viewer, circle.slug)));
+
+const MESSAGES: Record<string, string> = {
+  added: "Added, and emailed an invitation to sign in.",
+  role: "Role changed.",
+  removed: "Taken off the team. They can no longer open this Circle.",
+  email:
+    "Changed. The new address has been emailed; the old one can no longer sign in to this Circle.",
+  resent:
+    "Sent again. If it doesn't arrive, ask them to check their spam folder.",
+  extend: `You'll walk with them ${EXTEND_MONTHS} months longer: from now its date, not its gatherings, says when it ends.`,
+  release:
+    "Released, and its Pair have been emailed. They look after their own team now.",
+};
+
+let problem: string | null = null;
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = formText(form, "action");
+  const email = formText(form, "email");
+  const actor = viewer.email;
+  let result: { ok: true } | { ok: false; problem: string } | null = null;
+  if ((action === "extend" || action === "release") && guides) {
+    result = await setWalkWith(deps, circle, action, actor);
+  } else if (manages) {
+    if (action === "added")
+      result = await addMember(
+        deps,
+        circle,
+        { email, name: formText(form, "name"), role: formText(form, "role") },
+        actor,
+      );
+    else if (action === "role")
+      result = await changeRole(
+        env.DB,
+        circle,
+        { email, role: formText(form, "role") },
+        actor,
+      );
+    else if (action === "removed")
+      result = await removeMember(env.DB, circle, email, actor);
+    else if (action === "email")
+      result = await changeTeamEmail(
+        deps,
+        circle,
+        { from: email, to: formText(form, "to") },
+        actor,
+      );
+    else if (action === "resent")
+      result = await resendInvitation(deps, circle, email, actor);
+  }
+  if (result?.ok) return Astro.redirect(`${here}?m=${action}`, 303);
+  problem = result ? result.problem : "That isn't yours to change.";
+}
+
+const members = await team(env.DB, circle);
+const pairCount = members.filter((m) => m.role === "pair").length;
+const day = (utc: string) => describeLocalDate(utc, circle.timezone);
+const bounced = (status: string | null) =>
+  status === "bounced" || status === "complained";
+const invitation = (m: (typeof members)[number]) =>
+  m.acceptedAt
+    ? `Signed in since ${day(m.acceptedAt)}`
+    : bounced(m.invitationStatus)
+      ? "Their invitation bounced: the address may be wrong"
+      : m.invitedAt
+        ? `Invited ${day(m.invitedAt)}${m.invitationStatus === "delivered" ? ", and it arrived" : ""}; hasn't signed in yet`
+        : "Hasn't signed in yet";
+const mentorNames = walk.mentor
+  ? `${walk.mentor.pairNames} (${walk.mentor.name})`
+  : null;
+---
+
+<Workspace
+  title={`Who leads ${circle.name}`}
+  back={{ href: base, label: circle.name }}
+  message={MESSAGES[Astro.url.searchParams.get("m") ?? ""]}
+  problem={problem}
+>
+  <h1 class="mt-8 text-3xl">Who leads {circle.name}</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    {walk.walking
+      ? mentorNames
+        ? `${mentorNames}, its Mentor Pair, are walking with ${circle.name} ${walkEnds(walk, circle.timezone)}, and look after who leads it.`
+        : `${circle.name} has no Mentor Pair just now, so HQ is walking with it, and looks after who leads it.`
+      : `${circle.name}'s Pair look after who leads it.`}{" "}
+    A concern about someone's safety always goes to HQ, at{" "}
+    <a
+      href={`mailto:${deps.concernEmail}`}
+      class="underline underline-offset-2"
+    >
+      {deps.concernEmail}
+    </a>
+    .
+  </p>
+
+  <ul class="mt-6 divide-y border-y">
+    {members.map((m) => {
+      const lastPair = m.role === "pair" && pairCount <= 1;
+      return (
+        <li class="py-4 text-sm">
+          <strong class="text-base">{m.name ?? m.email}</strong>
+          {m.role === "pair" ? " · Pair" : " · apprentice"}
+          <span class="block">{m.email}</span>
+          <span
+            class={
+              bounced(m.invitationStatus) && !m.acceptedAt
+                ? "block font-medium"
+                : "block text-muted-foreground"
+            }
+          >
+            {invitation(m)}
+          </span>
+          {manages && (
+            <div class="mt-2 flex flex-wrap items-start gap-x-5 gap-y-2">
+              {!lastPair && (
+                <form method="post">
+                  <input type="hidden" name="action" value="role" />
+                  <input type="hidden" name="email" value={m.email} />
+                  <input
+                    type="hidden"
+                    name="role"
+                    value={m.role === "pair" ? "apprentice" : "pair"}
+                  />
+                  <button class="underline underline-offset-2">
+                    {m.role === "pair"
+                      ? "Make apprentice"
+                      : "Make one of the Pair"}
+                  </button>
+                </form>
+              )}
+              {!m.acceptedAt && (
+                <form method="post">
+                  <input type="hidden" name="action" value="resent" />
+                  <input type="hidden" name="email" value={m.email} />
+                  <button class="underline underline-offset-2">
+                    Send their invitation again
+                  </button>
+                </form>
+              )}
+              <details>
+                <summary class="cursor-pointer underline underline-offset-2">
+                  Correct their email
+                </summary>
+                <form method="post" class="mt-2 flex flex-wrap items-end gap-3">
+                  <input type="hidden" name="action" value="email" />
+                  <input type="hidden" name="email" value={m.email} />
+                  <label>
+                    Their email
+                    <input required type="email" name="to" class="field" />
+                  </label>
+                  <button class="btn-primary btn-small">Change it</button>
+                </form>
+              </details>
+              {!lastPair && (
+                <form
+                  method="post"
+                  data-confirm={`Take ${m.name ?? m.email} off ${circle.name}'s team?`}
+                >
+                  <input type="hidden" name="action" value="removed" />
+                  <input type="hidden" name="email" value={m.email} />
+                  <button class="underline underline-offset-2">
+                    Take off the team
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+        </li>
+      );
+    })}
+  </ul>
+
+  {manages ? (
+    <section class="mt-8">
+      <h2 class="text-2xl">Add someone</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        They're emailed an invitation to sign in with this address. Whoever
+        joins the team can see the Circle's guests, so add only those you'd
+        vouch for.
+      </p>
+      <form method="post" class="mt-4 grid gap-4">
+        <input type="hidden" name="action" value="added" />
+        <label class="text-sm">
+          Their email
+          <input required type="email" name="email" class="field" />
+        </label>
+        <label class="text-sm">
+          Their name (optional)
+          <input name="name" class="field" />
+        </label>
+        <label class="text-sm">
+          As
+          <select name="role" class="field">
+            <option value="pair">One of the Pair</option>
+            <option value="apprentice">An apprentice</option>
+          </select>
+        </label>
+        <button class="btn-primary">Add them</button>
+      </form>
+    </section>
+  ) : (
+    <p class="mt-8 text-sm">
+      {walk.walking && walk.mentor
+        ? `To add someone, change a role, or correct an email, ask ${walk.mentor.pairNames}, your Mentor Pair: ${walk.mentor.emails.join(", ")}.`
+        : walk.walking
+          ? "To change who leads it, email HQ."
+          : "To change who leads it, ask your Pair."}
+    </p>
+  )}
+
+  {guides && (
+    <section class="mt-10">
+      <h2 class="text-2xl">Their Mentor Pair</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        {walk.walking
+          ? "Once released, its Pair look after their own team, and its Mentor Pair see only its numbers, on their Growing page. Both are emailed when it happens, and you're reminded beforehand."
+          : "It's been released. HQ can walk with it again if it needs it."}
+      </p>
+      <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <form method="post">
+          <input type="hidden" name="action" value="extend" />
+          <button class="btn-primary btn-small">
+            {walk.walking
+              ? `Walk with them ${EXTEND_MONTHS} months longer`
+              : `Walk with them again, for ${EXTEND_MONTHS} months`}
+          </button>
+        </form>
+        {walk.walking && (
+          <form
+            method="post"
+            data-confirm={`Release ${circle.name}? Its Pair will look after their own team, and you'll no longer see its guests.`}
+          >
+            <input type="hidden" name="action" value="release" />
+            <button class="self-center underline underline-offset-2">
+              Release them now
+            </button>
+          </form>
+        )}
+      </div>
+    </section>
+  )}
+</Workspace>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>(
+    "form[data-confirm]",
+  )) {
+    form.addEventListener("submit", (event) => {
+      if (!confirm(form.dataset["confirm"] ?? "Are you sure?"))
+        event.preventDefault();
+    });
+  }
+</script>

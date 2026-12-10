@@ -1,0 +1,507 @@
+---
+// One Circle, for HQ: how it's doing, where it sits in the family tree, who
+// walks with it (discipling.ts), who leads it (add, change roles, remove,
+// change an email everywhere, sign out everywhere), pausing it, and
+// its latest changes. The Pair's own pages (dates, guests, settings) are in
+// the workspace, which HQ can open too. Logic in src/lib/server/hq.ts.
+import { env } from "cloudflare:workers";
+import Admin from "../../../components/Admin.astro";
+import { circlesHealth } from "../../../lib/server/health";
+import {
+  actionLabel,
+  changeLog,
+  describeDetail,
+  pauseCircle,
+  signedInCounts,
+  signOutEverywhere,
+  unpauseCircle,
+} from "../../../lib/server/hq";
+import { members } from "../../../lib/server/growth";
+import {
+  EXTEND_MONTHS,
+  setWalkWith,
+  walkEnds,
+  walkWith,
+} from "../../../lib/server/discipling";
+import { addMember, changeRole, removeMember } from "../../../lib/server/team";
+import { moveMemberEmail } from "../../../lib/server/member-email";
+import { formText, placeDeps } from "../../../lib/server/requests";
+import {
+  circleBySlug,
+  upcomingGatherings,
+} from "../../../lib/server/workspace";
+import { describeLocal, describeLocalDate } from "../../../lib/time";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+if (!viewer.isHq) {
+  return new Response("This page is for HQ only.", {
+    status: 403,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+const circle = await circleBySlug(env.DB, Astro.params["slug"] ?? "");
+if (!circle) return new Response("Not found", { status: 404 });
+const here = `/admin/circles/${circle.slug}`;
+
+const MESSAGES: Record<string, string> = {
+  started:
+    "Started. Its Pair have been emailed; it goes live when one of them signs in.",
+  paused:
+    "Paused. It takes no new guests, and nothing goes out about its evenings until it's unpaused.",
+  unpaused: "Unpaused. Anything that's due goes out on the next hourly run.",
+  added: "Added, and emailed an invitation to sign in.",
+  role: "Role changed.",
+  removed: "Taken off the team. They can no longer open this Circle.",
+  extend: `Walked with ${EXTEND_MONTHS} months longer.`,
+  release: "Released: its Pair look after their own team now.",
+};
+
+let problem: string | null = null;
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = formText(form, "action");
+  const deps = placeDeps(Astro.locals);
+  const actor = viewer.email;
+  const email = formText(form, "email");
+  let result: { ok: true } | { ok: false; problem: string } | null = null;
+  let done = "";
+  if (action === "pause") {
+    const r = await pauseCircle(
+      deps,
+      circle,
+      { cancelUpcoming: form.get("cancelUpcoming") === "on" },
+      actor,
+    );
+    if (r.ok && r.cancelled) {
+      const text = `Paused, and ${r.cancelled} upcoming ${r.cancelled === 1 ? "date" : "dates"} skipped. Their guests have been told.`;
+      return Astro.redirect(`${here}?note=${encodeURIComponent(text)}`, 303);
+    }
+    result = r;
+    done = "paused";
+  } else if (action === "unpause") {
+    result = await unpauseCircle(env.DB, circle, actor);
+    done = "unpaused";
+  } else if (action === "add") {
+    result = await addMember(
+      deps,
+      circle,
+      { email, name: formText(form, "name"), role: formText(form, "role") },
+      actor,
+    );
+    done = "added";
+  } else if (action === "role") {
+    result = await changeRole(
+      env.DB,
+      circle,
+      { email, role: formText(form, "role") },
+      actor,
+    );
+    done = "role";
+  } else if (action === "remove") {
+    result = await removeMember(env.DB, circle, email, actor);
+    done = "removed";
+  } else if (action === "email") {
+    const r = await moveMemberEmail(
+      deps,
+      { from: email, to: formText(form, "to") },
+      actor,
+    );
+    if (r.ok) {
+      const where = r.circles.length > 1 ? ` (in ${r.circles.join(", ")})` : "";
+      const text = `Changed${where}. The new address has been emailed a link to sign in; the old one can no longer sign in.`;
+      return Astro.redirect(`${here}?note=${encodeURIComponent(text)}`, 303);
+    }
+    result = r;
+  } else if (action === "extend" || action === "release") {
+    result = await setWalkWith(deps, circle, action, actor);
+    done = action;
+  } else if (action === "signout") {
+    const r = await signOutEverywhere(env.DB, email, actor, deps.now);
+    if (r.ok) {
+      const text = `Signed ${email} out of ${r.sessions} ${r.sessions === 1 ? "browser" : "browsers"}.`;
+      return Astro.redirect(`${here}?note=${encodeURIComponent(text)}`, 303);
+    }
+    result = r;
+  }
+  if (result?.ok) return Astro.redirect(`${here}?m=${done}`, 303);
+  if (result) problem = result.problem;
+}
+const note =
+  MESSAGES[Astro.url.searchParams.get("m") ?? ""] ??
+  Astro.url.searchParams.get("note");
+
+const now = new Date();
+const all = await circlesHealth(env.DB, now);
+const health = all.find((c) => c.id === circle.id)!;
+const parent = all.find((c) => c.id === health.parentId) ?? null;
+const children = all.filter((c) => c.parentId === circle.id);
+const [team, upcoming, changes] = await Promise.all([
+  members(env.DB, circle),
+  upcomingGatherings(env.DB, circle, now),
+  changeLog(env.DB, { circle: circle.slug, actor: "", before: null }),
+]);
+const signedIn = await signedInCounts(
+  env.DB,
+  team.map((m) => m.email),
+  now,
+);
+const coming = upcoming.filter((g) => new Date(g.startsAt) > now);
+const booked = coming.reduce(
+  (n, g) => n + g.seated + g.waitlist + g.pending,
+  0,
+);
+const day = (utc: string | null) =>
+  utc ? describeLocalDate(utc, circle.timezone) : null;
+const when = (utc: string) =>
+  describeLocal(utc.replace(" ", "T").replace(/Z?$/, "Z"), "Europe/London");
+const pairCount = team.filter((m) => m.role === "pair").length;
+const walk = await walkWith(env.DB, circle, now);
+---
+
+<Admin title={circle.name} message={note} problem={problem}>
+  <p class="mt-8 text-sm">
+    <a href="/admin" class="underline underline-offset-2">
+      ← Network
+    </a>
+  </p>
+  <div class="mt-4 flex flex-wrap items-baseline justify-between gap-4">
+    <h1 class="text-3xl">{circle.name}</h1>
+    <a
+      href={`/circle/${circle.slug}`}
+      class="text-sm underline underline-offset-2"
+    >
+      Open its workspace
+    </a>
+  </div>
+  <p class="mt-1 text-sm text-muted-foreground">
+    {[
+      `${circle.city}${circle.area ? `, ${circle.area}` : ""} (${circle.country})`,
+      circle.pairNames,
+      circle.status,
+      `generation ${health.generation}`,
+    ].join(" · ")}{" "}
+    · started from{" "}
+    {parent ? (
+      <a
+        href={`/admin/circles/${parent.slug}`}
+        class="underline underline-offset-2"
+      >
+        {parent.name}
+      </a>
+    ) : (
+      "HQ"
+    )}
+  </p>
+
+  {circle.parentCircleId && (
+    <div class="mt-4 text-sm">
+      <p>
+        {walk.walking
+          ? walk.mentor
+            ? `Its Mentor Pair, ${walk.mentor.pairNames} (${walk.mentor.name}), are walking with it ${walkEnds(walk, circle.timezone)}: they can see all of it, and look after who leads it.`
+            : `No Mentor Pair just now, so HQ walks with it: ${parent?.name ?? "its parent"} is paused or has no Pair.`
+          : `Released${walk.until ? ` ${day(walk.until)}` : ""}: its own Pair look after who leads it.`}
+      </p>
+      {circle.status !== "pending" && (
+        <div class="mt-2 flex flex-wrap gap-x-5">
+          <form method="post">
+            <input type="hidden" name="action" value="extend" />
+            <button class="underline underline-offset-2">
+              {walk.walking
+                ? `Walk with it ${EXTEND_MONTHS} months longer`
+                : `Walk with it again, for ${EXTEND_MONTHS} months`}
+            </button>
+          </form>
+          {walk.walking && (
+            <form method="post">
+              <input type="hidden" name="action" value="release" />
+              <button class="underline underline-offset-2">
+                Release it now
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  )}
+
+  {health.flags.length > 0 && (
+    <p class="mt-4 border-l-2 border-primary pl-4 text-sm font-medium">
+      {health.flags.join(" · ")}
+    </p>
+  )}
+
+  <dl class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+    <div class="border-t pt-3">
+      <dt class="eyebrow text-muted-foreground">Held</dt>
+      <dd class="mt-1 font-serif text-3xl">{health.held}</dd>
+      {health.lastHeldAt && (
+        <dd class="text-xs text-muted-foreground">
+          last {day(health.lastHeldAt)}
+        </dd>
+      )}
+    </div>
+    <div class="border-t pt-3">
+      <dt class="eyebrow text-muted-foreground">Guests</dt>
+      <dd class="mt-1 font-serif text-3xl">{health.guests}</dd>
+      <dd class="text-xs text-muted-foreground">{health.cameBack} came back</dd>
+    </div>
+    <div class="border-t pt-3">
+      <dt class="eyebrow text-muted-foreground">Regulars</dt>
+      <dd class="mt-1 font-serif text-3xl">{health.regulars}</dd>
+      <dd class="text-xs text-muted-foreground">
+        {health.apprentices}{" "}
+        {health.apprentices === 1 ? "apprentice" : "apprentices"}
+      </dd>
+    </div>
+    <div class="border-t pt-3">
+      <dt class="eyebrow text-muted-foreground">Full lately</dt>
+      <dd class="mt-1 font-serif text-3xl">
+        {health.recentFill === null
+          ? "–"
+          : `${Math.round(health.recentFill * 100)}%`}
+      </dd>
+      {health.nextAt && (
+        <dd class="text-xs text-muted-foreground">next {day(health.nextAt)}</dd>
+      )}
+    </div>
+  </dl>
+
+  {children.length > 0 && (
+    <section class="mt-10">
+      <h2 class="text-2xl">Circles its Pair started</h2>
+      <ul class="mt-3 grid gap-1 text-sm">
+        {children.map((c) => (
+          <li>
+            <a
+              href={`/admin/circles/${c.slug}`}
+              class="underline underline-offset-2"
+            >
+              {c.name}
+            </a>{" "}
+            <span class="text-muted-foreground">
+              · {c.status} · {c.held} held
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="mt-10">
+    <h2 class="text-2xl">Who leads it</h2>
+    <p class="mt-1 text-sm text-muted-foreground">
+      Taking someone off the team stops them opening this Circle at once. The
+      names guests see ({circle.pairNames}) are in the Circle's Settings.
+    </p>
+    <ul class="mt-4 divide-y border-y">
+      {team.map((m) => {
+        const browsers = signedIn.get(m.email) ?? 0;
+        const lastPair = m.role === "pair" && pairCount <= 1;
+        return (
+          <li class="py-3 text-sm">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span>
+                <strong>{m.name ?? m.email}</strong>
+                {m.role === "pair" ? " · Pair" : " · apprentice"}
+              </span>
+              <a
+                href={`mailto:${m.email}`}
+                class="underline underline-offset-2"
+              >
+                {m.email}
+              </a>
+            </div>
+            <p class="text-muted-foreground">
+              {m.acceptedAt
+                ? `First signed in ${day(m.acceptedAt)}`
+                : "Hasn't signed in yet"}
+              {browsers > 0 &&
+                ` · signed in on ${browsers} ${browsers === 1 ? "browser" : "browsers"}`}
+            </p>
+            <div class="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+              {!lastPair && (
+                <form method="post">
+                  <input type="hidden" name="action" value="role" />
+                  <input type="hidden" name="email" value={m.email} />
+                  <input
+                    type="hidden"
+                    name="role"
+                    value={m.role === "pair" ? "apprentice" : "pair"}
+                  />
+                  <button class="underline underline-offset-2">
+                    {m.role === "pair"
+                      ? "Make apprentice"
+                      : "Make one of the Pair"}
+                  </button>
+                </form>
+              )}
+              {browsers > 0 && (
+                <form method="post">
+                  <input type="hidden" name="action" value="signout" />
+                  <input type="hidden" name="email" value={m.email} />
+                  <button class="underline underline-offset-2">
+                    Sign out everywhere
+                  </button>
+                </form>
+              )}
+              <details>
+                <summary class="cursor-pointer underline underline-offset-2">
+                  Change email
+                </summary>
+                <form
+                  method="post"
+                  class="mt-2 flex flex-wrap items-end gap-3"
+                  data-confirm={`Move ${m.name ?? m.email}'s sign-in to the new address, in every Circle they help lead? Their old address will be signed out.`}
+                >
+                  <input type="hidden" name="action" value="email" />
+                  <input type="hidden" name="email" value={m.email} />
+                  <label class="text-sm">
+                    New email
+                    <input required type="email" name="to" class="field" />
+                  </label>
+                  <button class="btn-primary btn-small">Change it</button>
+                </form>
+                <p class="mt-1 text-muted-foreground">
+                  The new address is emailed a link to sign in. The old one is
+                  signed out and, if it was ever used, told, in case this wasn't
+                  them asking.
+                </p>
+              </details>
+              {!lastPair && (
+                <form
+                  method="post"
+                  data-confirm={`Take ${m.name ?? m.email} off ${circle.name}'s team?`}
+                >
+                  <input type="hidden" name="action" value="remove" />
+                  <input type="hidden" name="email" value={m.email} />
+                  <button class="underline underline-offset-2">
+                    Take off the team
+                  </button>
+                </form>
+              )}
+            </div>
+          </li>
+        );
+      })}
+      {team.length === 0 && (
+        <li class="py-3 text-sm text-muted-foreground">No one yet.</li>
+      )}
+    </ul>
+
+    <form
+      method="post"
+      class="mt-6 grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end"
+    >
+      <input type="hidden" name="action" value="add" />
+      <label class="text-sm">
+        Email
+        <input required type="email" name="email" class="field" />
+      </label>
+      <label class="text-sm">
+        Name (optional)
+        <input name="name" maxlength="80" class="field" />
+      </label>
+      <label class="text-sm">
+        As
+        <select name="role" class="field">
+          <option value="pair">Pair</option>
+          <option value="apprentice">Apprentice</option>
+        </select>
+      </label>
+      <button class="btn-primary btn-small">Add</button>
+    </form>
+  </section>
+
+  <section class="mt-10">
+    <h2 class="text-2xl">{circle.status === "paused" ? "Paused" : "Pause"}</h2>
+    {circle.status === "paused" ? (
+      <>
+        <p class="mt-1 text-sm text-muted-foreground">
+          It takes no new guests and opens no dates, and nothing goes out about
+          its coming evenings (the address, “Still coming?”, the host's emails).
+          Its Pair can still sign in. Unpausing sends whatever is still due on
+          the next hourly run.
+        </p>
+        <form method="post" class="mt-4">
+          <input type="hidden" name="action" value="unpause" />
+          <button class="btn-primary btn-small">Unpause</button>
+        </form>
+      </>
+    ) : (
+      <>
+        <p class="mt-1 text-sm text-muted-foreground">
+          For when something needs looking into. While paused it takes no new
+          guests and opens no dates, and nothing goes out about its coming
+          evenings, including the address. Its Pair can still sign in; talk to
+          them first.
+        </p>
+        <form
+          method="post"
+          class="mt-4 grid gap-3"
+          data-confirm={`Pause ${circle.name}?`}
+        >
+          <input type="hidden" name="action" value="pause" />
+          {coming.length > 0 && (
+            <label class="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="cancelUpcoming" class="mt-1" />
+              <span>
+                Also skip its {coming.length} upcoming{" "}
+                {coming.length === 1 ? "date" : "dates"}, and tell the {booked}{" "}
+                {booked === 1 ? "person" : "people"} booked
+                <span class="block text-xs text-muted-foreground">
+                  Otherwise they keep their places, and get the address only if
+                  it's unpaused in time.
+                </span>
+              </span>
+            </label>
+          )}
+          <div>
+            <button class="btn-primary btn-small">Pause {circle.name}</button>
+          </div>
+        </form>
+      </>
+    )}
+  </section>
+
+  <section class="mt-10">
+    <div class="flex items-baseline justify-between gap-4">
+      <h2 class="text-2xl">Latest changes</h2>
+      <a
+        href={`/admin/changes?circle=${encodeURIComponent(circle.slug)}`}
+        class="text-sm underline underline-offset-2"
+      >
+        All
+      </a>
+    </div>
+    {changes.length === 0 ? (
+      <p class="mt-3 text-sm text-muted-foreground">None yet.</p>
+    ) : (
+      <ul class="mt-3 divide-y border-y text-sm">
+        {changes.slice(0, 10).map((c) => (
+          <li class="py-2">
+            <strong>{actionLabel(c.action)}</strong>
+            {c.subject && ` · ${c.subject}`}
+            <span class="block text-muted-foreground">
+              {when(c.createdAt)} · {c.actor}
+              {describeDetail(c.detail) && ` · ${describeDetail(c.detail)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+</Admin>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>(
+    "form[data-confirm]",
+  )) {
+    form.addEventListener("submit", (event) => {
+      if (!confirm(form.dataset["confirm"] ?? "Are you sure?"))
+        event.preventDefault();
+    });
+  }
+</script>

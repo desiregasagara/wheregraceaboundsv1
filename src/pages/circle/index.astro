@@ -1,11 +1,17 @@
 ---
-// The Pair workspace's front door. A Pair with one Circle goes straight to it.
+// The Pair workspace's front door: their Circles, and those they're walking
+// with (src/lib/server/discipling.ts). A Pair with one Circle, and none to
+// walk with, goes straight to it.
 import Workspace from "../../components/Workspace.astro";
 
 export const prerender = false;
 
 const viewer = Astro.locals.viewer!;
-if (viewer.circles.length === 1 && !viewer.isHq) {
+if (
+  viewer.circles.length === 1 &&
+  viewer.mentoring.length === 0 &&
+  !viewer.isHq
+) {
   return Astro.redirect(`/circle/${viewer.circles[0]!.slug}`, 302);
 }
 const statusLabel: Record<string, string> = {
@@ -20,7 +26,7 @@ const statusLabel: Record<string, string> = {
   <h1 class="mt-8 text-4xl">Welcome</h1>
   <p class="mt-2 text-sm text-muted-foreground">Signed in as {viewer.email}</p>
 
-  {viewer.circles.length > 0 ? (
+  {viewer.circles.length > 0 || viewer.mentoring.length > 0 ? (
     <ul class="mt-8 divide-y border-y">
       {viewer.circles.map((circle) => (
         <li>
@@ -38,6 +44,29 @@ const statusLabel: Record<string, string> = {
       This email isn't linked to a Circle yet. If you've been asked to lead one,
       check it's the address the invitation was sent to.
     </p>
+  )}
+
+  {viewer.mentoring.length > 0 && (
+    <section class="mt-10">
+      <h2 class="text-2xl">Circles you mentor</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        You're their Mentor Pair while they find their feet: you can see all of
+        each, and look after who leads it.
+      </p>
+      <ul class="mt-4 divide-y border-y">
+        {viewer.mentoring.map((circle) => (
+          <li>
+            <a href={`/circle/${circle.slug}`} class="block py-4">
+              <h3 class="text-xl">{circle.name}</h3>
+              <p class="mt-1 text-sm text-muted-foreground">
+                {circle.pairNames} ·{" "}
+                {statusLabel[circle.status] ?? circle.status}
+              </p>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   )}
 
   {viewer.isHq && (

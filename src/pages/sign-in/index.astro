@@ -22,10 +22,13 @@ const next = safeNext(Astro.url.searchParams.get("next"), "/circle");
 let sent = false;
 let invalid = false;
 const signedOut = Astro.url.searchParams.has("signed_out");
+// Invitations link here with the address they were sent to filled in.
+let email = normalizeEmail(Astro.url.searchParams.get("email") ?? "");
+if (!looksLikeEmail(email)) email = "";
 
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
-  const email = normalizeEmail(String(form.get("email") ?? ""));
+  email = normalizeEmail(String(form.get("email") ?? ""));
   // Spam bots fill in the hidden "company" field; pretend it worked.
   const isBot = String(form.get("company") ?? "") !== "";
 
@@ -89,7 +92,7 @@ if (Astro.request.method === "POST") {
         <p class="mt-2 text-sm text-muted-foreground">
           If that address leads a Circle, we've sent it a sign-in link. It works
           once, for {LOGIN_LINK_MINUTES} minutes. Nothing there? Check your spam
-          folder, or{" "}
+          folder, and that it's the address your invitation was sent to, or{" "}
           <a
             href={Astro.url.pathname + Astro.url.search}
             class="underline underline-offset-2"
@@ -126,6 +129,7 @@ if (Astro.request.method === "POST") {
           class="field"
           placeholder="Email"
           aria-label="Email"
+          value={email}
           aria-invalid={invalid ? "true" : undefined}
           aria-describedby={invalid ? "email-error" : undefined}
         />

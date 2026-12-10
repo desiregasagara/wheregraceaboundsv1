@@ -207,7 +207,46 @@ end it lists the city's regulars: people who came on at least 3 of the city's la
 
 ## HQ (`/admin`)
 
-HQ's pages, for the emails in `HQ_EMAILS`: an overview of cities, and
+HQ's pages, for the emails in `HQ_EMAILS`.
+
+**The network** (`/admin`, `src/lib/server/health.ts`) is the whole movement on
+one page: what's worth a look (a failing or late job, a Circle that's full
+three times running, quiet, or waiting for its Pair to sign in); totals
+(active Circles, generations, gatherings held, people who've come, how many
+came back, regulars, Pairs and apprentices); the **family tree**, each Circle
+under the one that commissioned it, with its generation, gatherings held, how
+full lately, guests who came back and regulars; **cities**, with the next
+night and the people waiting for a gathering; and the **scheduled jobs**, each
+with when it last worked (the `job_runs` table). "Came back" and "regular"
+count nights in a city, whichever of its Circles someone went to. Numbers
+only: no guest's details.
+
+HQ's tools (`src/lib/server/hq.ts`), each recorded in the change log:
+
+- **Start a Circle** (`/admin/circles/new`): HQ's own (generation 1), or on
+  behalf of a Pair (recorded as started from their Circle, copying its
+  rhythm). It starts on the homepage's schedule, pending until one of its
+  Pair signs in, and they get the same welcome as a commissioned Pair.
+- **A Circle's page** (`/admin/circles/<slug>`): its numbers and family; who
+  leads it (add someone as Pair or apprentice, who's emailed to sign in;
+  change roles; take someone off the team, which locks them out at once; a
+  Circle always keeps one of its Pair); how many browsers each is signed in on.
+- **Pause** a Circle, e.g. while a concern is looked into: it takes no new
+  guests and opens no dates, its share link stops working, and nothing goes
+  out about its coming evenings (the address email, "Still coming?", the
+  host's emails before a date). Its Pair still sees it, with a note. HQ can
+  also skip its upcoming dates, telling the guests. Unpausing sends anything
+  still due on the next hourly run.
+- **Pass people waiting** in a city to a Pair: one email to that Circle's
+  Pair with their names and emails, replies to HQ (migration
+  `0011_interest_passed.sql` records to whom and when, so nobody is passed
+  twice). Choose the nearest Pair; those in the same city are listed first.
+- **Sign someone out everywhere** (on Pairs and hosts): ends every session
+  for an email and cancels unused sign-in links.
+- **Changes** (`/admin/changes`): the `audit_log`, newest first, by Circle or
+  by who made the change.
+- **Resend an address**: from the email log (below).
+
 **Emails** (`/admin/emails`), a simple sent-mail folder of everything the site
 sends (`src/lib/server/email-log.ts`). Search by recipient, filter by kind or
 failures, and open one to see it as it was sent. Every sender logs through
@@ -300,9 +339,38 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
     time). Their Circle starts _pending_ in the same city with the same rhythm,
     recording this Circle as its parent, and goes live the first time one of the
     new Pair signs in. Commissioning is vouching: trust passes from Pair to Pair.
-  - _Circles you started_: the coaching view (generation, gatherings held, how
-    full the last one was, how many came back), never their guests' details.
+  - _Circles you started_: how each is doing (generation, gatherings held, how
+    full the last one was, how many came back), and whether you're still
+    walking with it.
   - A prompt when the room has been full 3 times running.
+- **Walking with a new Circle** (`src/lib/server/discipling.ts`): the Pair who
+  commission a Circle are its **Mentor Pair** (`mentor` in the code), and are
+  responsible for it while its new Pair find their feet. From commissioning until it has held 3 gatherings, or 6 months after it
+  goes live if that comes first, they:
+  - see all of it in their workspace, read-only, since it's the new Pair's to
+    run (`src/middleware.ts` refuses their changes everywhere but its Team page);
+  - look after who leads it on its **Team** page;
+  - are who its new Pair are told to ask, about anything;
+  - are emailed (`src/lib/server/walk-with-jobs.ts`, hourly) when it shows a
+    warning sign (its Pair not signing in after a week, no date open for 3
+    weeks, full 3 times running), each sign once while it lasts, and before
+    it's released (one gathering left, or 2 weeks before its date).
+
+  They, or HQ, can walk with it 3 months longer (from then only the date ends
+  it, not its gatherings) or release it early. When it's released both Pairs
+  are emailed; its own Pair look after their team from then, and the
+  commissioning Pair see only its numbers. A Pair still being walked with can
+  commission once their Circle has held 3 gatherings, like anyone, and walk
+  with the new Circle in turn. HQ walks with any Circle whose parent is paused
+  or has no Pair (flagged on `/admin`, and no one is emailed), and with the
+  ones HQ started. Concerns about someone's safety always go to HQ.
+
+- **Team** (`/circle/<slug>/team`, `src/lib/server/team.ts`): who leads the
+  Circle, and how each invitation is going (sent, arrived, bounced). Whoever
+  looks after the team (above) can add one of the Pair or an apprentice, change
+  roles, take someone off (a Circle always keeps one of its Pair), correct the
+  email someone signs in with for this Circle, and send an invitation again
+  (once an hour). Everyone else on the team is told who to ask.
 - **Guides:** written by HQ in the editor (**Guides for Pairs**), each marked for
   Pairs, apprentices or commissioning, and shown to the people they're for.
 
@@ -521,6 +589,17 @@ emails.
 - `gathering-jobs.test.ts` and `jobs.test.ts` check the other hourly steps, and
   that failures email HQ without repeating every hour.
 - `canonical.test.ts` checks the redirect to the www address.
+- `hq.test.ts` checks HQ's tools: starting and pausing Circles (a paused
+  Circle's emails are held, then sent once it's unpaused), editing who leads
+  one, signing out everywhere, passing people waiting to a Pair, the jobs'
+  status and the change log.
+- `member-email.test.ts` checks the invitation's sign-in link, HQ changing the
+  email a Pair signs in with, and commissioning the same Pair twice.
+- `discipling.test.ts` checks walking with a new Circle (who, until when,
+  extending and releasing), who can see and change what, the Team tools, and
+  invitations that bounce.
+- `health.test.ts` checks the network's numbers, flags, family tree and
+  demand by city.
 
 Add new tests there as `*.test.ts` files.
 
@@ -531,7 +610,8 @@ Add new tests there as `*.test.ts` files.
 Problems are reported by email to `HQ_EMAILS`, with subjects starting
 "[Where Grace Abounds]". Three places tell you most things:
 
-- **Job status:** the `job_runs` table (on `/admin` once 6.6 is built). For now:
+- **Job status:** **Scheduled jobs** on `/admin`: each job's state (working,
+  failing, late, not run yet), when it last worked and its last error. Or:
   `npm exec --yes -- wrangler d1 execute wga-db --remote --config wrangler.jsonc --command "SELECT * FROM job_runs"`
 - **Logs:** Cloudflare dashboard → Workers & Pages → the Worker → **Logs**.
 - **Emails:** the [Resend dashboard](https://resend.com/emails) shows every email
@@ -561,9 +641,30 @@ publish anything in the Studio.
 lists both schedules, and its **Deployments** for a failed deploy. Roll back to the
 last good version if needed.
 
-**A Pair can't sign in.** Their email must match their `circle_members` row exactly.
-Sign-in emails can land in spam, and each address can ask for 3 links per 15
-minutes.
+**A Pair can't sign in.** Their email must match their `circle_members` row exactly
+(see who leads it on the Circle's page in `/admin`). Invitations link to the
+sign-in page with the right address filled in; the usual slip is typing another
+of their addresses, which by design gets no reply. Sign-in emails can land in
+spam, and each address can ask for 3 links per 15 minutes. If an invitation
+bounces, whoever sent it is emailed, with the Circle's Team page, where it can
+be corrected or sent again.
+
+**A Pair has a new email address.** For one Circle, whoever looks after its team
+can correct it on its Team page. For every Circle at once: the Circle's page in
+`/admin` → **Change email**. It moves them in every Circle they help lead, keeps their role, signs
+the old address out everywhere, emails the new one a link to sign in, and tells
+the old one (if it was ever used), in case the request wasn't really theirs.
+Check a request like this with the person, by phone or face to face, before
+making it: whoever controls the new address can open the Circle and its guests.
+HQ's own addresses are the `HQ_EMAILS` setting.
+
+**A phone is lost, or someone shouldn't be signed in any more.** `/admin` →
+Pairs and hosts → **Sign someone out everywhere**; to stop them signing in
+again, take them off their Circle's team as well.
+
+**Something about a Circle needs looking into.** Pause it from its page in
+`/admin`: nothing more goes to its guests or hosts (including the address)
+until it's unpaused.
 
 **The site is down, or a deploy broke it.** Cloudflare → the Worker →
 **Deployments** → roll back to the previous version, then fix `main`.

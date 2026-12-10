@@ -1,0 +1,183 @@
+---
+// HQ starts a Circle: a first-generation one of its own, or one on behalf of
+// a Pair (recorded as started from their Circle, so the family tree stays
+// true). Like a commissioned Circle it's pending until one of its Pair signs
+// in, and they're emailed the same welcome. Logic in src/lib/server/hq.ts.
+import { getEntry } from "astro:content";
+import { env } from "cloudflare:workers";
+import Admin from "../../../components/Admin.astro";
+import { startCircle } from "../../../lib/server/hq";
+import { formText, placeDeps } from "../../../lib/server/requests";
+
+export const prerender = false;
+
+const viewer = Astro.locals.viewer!;
+if (!viewer.isHq) {
+  return new Response("This page is for HQ only.", {
+    status: 403,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+
+// New Circles start on the homepage's schedule (Sanity), as the roadmap says;
+// a Circle started from another copies that one's rhythm instead.
+const schedule = (await getEntry("home", "main"))!.data.schedule;
+const { results: parents } = await env.DB.prepare(
+  "SELECT slug, name, city FROM circles ORDER BY city, name",
+).all<{ slug: string; name: string; city: string }>();
+
+let problem: string | null = null;
+let values: Record<string, string> = {};
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  values = Object.fromEntries(
+    [
+      "name",
+      "area",
+      "city",
+      "country",
+      "timezone",
+      "pairNames",
+      "email1",
+      "email2",
+      "parentSlug",
+    ].map((k) => [k, formText(form, k)]),
+  );
+  const result = await startCircle(
+    placeDeps(Astro.locals),
+    {
+      name: values["name"]!,
+      area: values["area"]!,
+      city: values["city"]!,
+      country: values["country"]!,
+      timezone: values["timezone"]!,
+      pairNames: values["pairNames"]!,
+      email1: values["email1"]!,
+      email2: values["email2"]!,
+      parentSlug: values["parentSlug"]!,
+    },
+    schedule,
+    viewer.email,
+  );
+  if (result.ok)
+    return Astro.redirect(`/admin/circles/${result.slug}?m=started`, 303);
+  problem = result.problem;
+}
+const v = (k: string, fallback = "") => values[k] ?? fallback;
+const months = schedule.pausedMonths?.length
+  ? `, except ${schedule.pausedMonths.join(", ")}`
+  : "";
+---
+
+<Admin title="Start a Circle" problem={problem}>
+  <p class="mt-8 text-sm">
+    <a href="/admin" class="underline underline-offset-2">
+      ← Network
+    </a>
+  </p>
+  <h1 class="mt-4 text-3xl">Start a Circle</h1>
+  <p class="mt-2 text-sm text-muted-foreground">
+    The new Pair are emailed a welcome; their Circle goes live the first time
+    one of them signs in. It starts on the {schedule.week}
+    {schedule.weekday} of each month at {schedule.time}
+    {months}, or the rhythm of the Circle it's started from. They can change it
+    in Settings, and add their locations.
+  </p>
+
+  <form method="post" class="mt-6 grid gap-4">
+    <label class="text-sm">
+      The Circle's name
+      <input
+        required
+        name="name"
+        maxlength="80"
+        class="field"
+        placeholder="e.g. Mill Road Living Room"
+        value={v("name")}
+      />
+    </label>
+    <div class="grid gap-4 sm:grid-cols-[1fr_1fr_6rem]">
+      <label class="text-sm">
+        City
+        <input
+          required
+          name="city"
+          maxlength="60"
+          class="field"
+          placeholder="e.g. Cambridge"
+          value={v("city")}
+        />
+      </label>
+      <label class="text-sm">
+        Area (optional, shown to guests)
+        <input
+          name="area"
+          maxlength="60"
+          class="field"
+          placeholder="e.g. Mill Road"
+          value={v("area")}
+        />
+      </label>
+      <label class="text-sm">
+        Country
+        <input
+          name="country"
+          maxlength="2"
+          class="field uppercase"
+          value={v("country", "GB")}
+        />
+      </label>
+    </div>
+    <label class="text-sm">
+      Time zone
+      <input
+        name="timezone"
+        class="field"
+        value={v("timezone", "Europe/London")}
+      />
+    </label>
+    <label class="text-sm">
+      The Pair's names
+      <input
+        required
+        name="pairNames"
+        maxlength="80"
+        class="field"
+        placeholder="e.g. Ade & Jo"
+        value={v("pairNames")}
+      />
+    </label>
+    <label class="text-sm">
+      One of them's email
+      <input
+        required
+        type="email"
+        name="email1"
+        class="field"
+        value={v("email1")}
+      />
+    </label>
+    <label class="text-sm">
+      The other's email (optional)
+      <input type="email" name="email2" class="field" value={v("email2")} />
+    </label>
+    <label class="text-sm">
+      Started from
+      <select name="parentSlug" class="field">
+        <option value="">HQ (a first-generation Circle)</option>
+        {parents.map((p) => (
+          <option value={p.slug} selected={v("parentSlug") === p.slug}>
+            {p.name} ({p.city})
+          </option>
+        ))}
+      </select>
+      <span class="mt-1 block text-xs text-muted-foreground">
+        If a Pair raised up this new Pair, choose their Circle, so the family
+        tree shows it. A Pair can also commission from their own Growing page.
+      </span>
+    </label>
+    <div>
+      <button class="btn-primary">Start the Circle</button>
+    </div>
+  </form>
+</Admin>
