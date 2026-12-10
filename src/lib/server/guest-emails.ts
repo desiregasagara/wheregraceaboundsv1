@@ -322,15 +322,26 @@ export function pairApprovalEmail(d: {
 export function addressEmail(
   data: AddressEmailData,
   w: EmailWording = EMAIL_WORDING,
+  /** They had the address already, and the place has changed since. */
+  changed = false,
 ) {
   const v = valuesFor(data);
+  const [subject, heading, body] = changed
+    ? [
+        w.addressChangedSubject,
+        w.addressChangedHeading,
+        w.addressChangedMessage,
+      ]
+    : [w.addressSubject, w.addressHeading, w.addressMessage];
   return render({
-    subject: fill(w.addressSubject, v),
-    preheader: `The location for ${v["when"]}.`,
-    heading: fill(w.addressHeading, v),
+    subject: fill(subject, v),
+    preheader: changed
+      ? `A new location for ${v["when"]}.`
+      : `The location for ${v["when"]}.`,
+    heading: fill(heading, v),
     blocks: [
       { p: `Hi ${v["name"]},` },
-      ...message(w.addressMessage, v),
+      ...message(body, v),
       {
         lines: data.address
           .trim()

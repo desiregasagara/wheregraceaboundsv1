@@ -50,6 +50,11 @@ export const EMAIL_WORDING = {
   addressHeading: "Here's where we're meeting",
   addressMessage: "Here's where we're meeting on {when}:",
 
+  addressChangedSubject: "A change of place for {weekday}",
+  addressChangedHeading: "We're meeting somewhere new",
+  addressChangedMessage:
+    "We're sorry for the late change: because of unforeseen circumstances, we're now meeting somewhere else on {when}. Your seat is kept. Here's the new location:",
+
   movedSubject: "Your gathering has moved to {date}",
   movedHeading: "A change of date",
   movedMessage:
@@ -167,6 +172,7 @@ export const EDITABLE_EMAILS = [
   ["promoted", "A chair opened up"],
   ["stillComing", "Still coming? A week before"],
   ["address", "The address, two days before"],
+  ["addressChanged", "A change of place, after the address went out"],
   ["moved", "Date moved"],
   ["skipped", "Date skipped"],
   ["declined", "Not this time"],

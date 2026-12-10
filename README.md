@@ -344,9 +344,11 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   location or resting deletes the host's details with the address.
 - **Locations:** the places the Circle meets, each with its private address,
   arrival notes and chairs, and one default for new dates. Locations change from
-  one gathering to the next, so each date points to one. Changing an address
-  sends guests who already had it the new one; removing a location deletes its
-  address.
+  one gathering to the next, so each date points to one. Changing an address,
+  or moving a date to another place, sends guests who already had it the new
+  one, as "A change of place" (it says the plan has changed, in HQ's wording,
+  not as the usual address email; `rsvps.address_changed`, migration 0015);
+  removing a location deletes its address.
 - **People:** everyone who's had a place, how often they've come across the city
   and when they last came. Each person's page shows all their sessions; the Pair
   can mark this Circle's as came / didn't come and add a session that was

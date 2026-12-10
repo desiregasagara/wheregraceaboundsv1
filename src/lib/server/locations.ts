@@ -160,7 +160,7 @@ export async function saveLocation(
   if (changed) {
     await db
       .prepare(
-        `UPDATE rsvps SET address_sent_at = NULL
+        `UPDATE rsvps SET address_sent_at = NULL, address_changed = 1
           WHERE status = 'confirmed' AND address_sent_at IS NOT NULL
             AND gathering_id IN (SELECT g.id FROM gatherings g, locations l
                                   WHERE l.id = ?1 AND g.status = 'open' AND g.starts_at > ?2

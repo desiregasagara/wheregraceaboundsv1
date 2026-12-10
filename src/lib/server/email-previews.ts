@@ -80,6 +80,16 @@ export function emailPreviews(
       },
       w,
     ),
+    addressChanged: addressEmail(
+      {
+        ...place,
+        address: "4 Another Road\nCambridge CB1 2BB",
+        arrivalNotes: "The blue door, round the side.",
+        pairPhone: "07700 900123",
+      },
+      w,
+      true,
+    ),
     moved: movedEmail({ ...place, oldStartsAt: "2027-01-01T19:00:00Z" }, w),
     skipped: skippedEmail({ ...place, siteUrl: SITE }, w),
     declined: declinedEmail({ ...place, siteUrl: SITE }, w),

@@ -4,7 +4,9 @@ import { sendAddressEmails, type Sender } from "../lib/server/address-emails";
 import type { Email } from "../lib/server/email";
 import { readCancelToken, readFriendToken } from "../lib/server/links";
 import { seat, upsertPerson } from "../lib/server/seats";
+import { circleBySlug, moveToLocation } from "../lib/server/workspace";
 import { testDatabase } from "./helpers/d1";
+import { testDeps } from "./helpers/deps";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -162,8 +164,9 @@ describe("the 48-hour address email", () => {
       // Six months at most.
       until: "2027-06-10T20:00:00Z",
     });
+    // Its place, its link version, and how many it's been sent before.
     expect(key).toBe(
-      `address-${place.outcome === "seated" ? place.rsvpId : 0}-1`,
+      `address-${place.outcome === "seated" ? place.rsvpId : 0}-1-0`,
     );
 
     const cancel = /\/cancel\?t=(\S+)/.exec(email.text)![1]!;
@@ -229,5 +232,70 @@ describe("the 48-hour address email", () => {
     const { sent, send } = fakeSender();
     expect(await run(send, IN_WINDOW)).toBe(0);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("a change of place after the address went out", () => {
+  it("tells those who had it that it's changed, with the new place, and is never taken for a repeat", async () => {
+    await guest("Priya Shah");
+    const { sent, send } = fakeSender();
+    expect(await run(send, IN_WINDOW)).toBe(1);
+    expect(sent[0]!.email.subject).toBe("Where we're meeting on Friday");
+
+    // Unforeseen circumstances: the Pair move the evening to another home.
+    // (Their page sends it straight away; here the hourly run does.)
+    const { d } = testDeps(db, BEFORE_WINDOW);
+    const romsey = (await circleBySlug(db, "romsey"))!;
+    expect(
+      await moveToLocation(
+        d,
+        romsey,
+        "romsey-2026-12-11",
+        "2",
+        "sam@example.com",
+      ),
+    ).toEqual({ ok: true });
+    const someone = await guest("Tom Reed"); // joins after the move
+    expect(someone.outcome).toBe("seated");
+
+    expect(await run(send, new Date(IN_WINDOW.getTime() + 3_600_000))).toBe(2);
+    const priya = sent.find(
+      (s, i) => i > 0 && s.email.to === "priya@example.com",
+    )!;
+    expect(priya.email.subject).toBe("A change of place for Friday");
+    expect(priya.email.text).toContain("unforeseen circumstances");
+    expect(priya.email.text).toContain("9 Elsewhere Road");
+    expect(priya.email.text).not.toContain("1 Example Street");
+    // A new key: the email service won't drop it as a repeat of the first.
+    expect(priya.key).not.toBe(sent[0]!.key);
+    // Someone who never had the old place just gets the usual email.
+    expect(
+      sent.find((s) => s.email.to === "tom@example.com")!.email.subject,
+    ).toBe("Where we're meeting on Friday");
+    const logged = await db
+      .prepare(
+        "SELECT kind FROM email_log WHERE to_email = 'priya@example.com' ORDER BY id",
+      )
+      .all<{ kind: string }>();
+    expect(logged.results.map((r) => r.kind)).toEqual([
+      "address",
+      "address_changed",
+    ]);
+
+    // Sent once: an hour later, nobody is emailed again.
+    expect(await run(send, new Date(IN_WINDOW.getTime() + 7_200_000))).toBe(0);
+  });
+
+  it("says so too when the place's address itself is corrected", async () => {
+    await guest("Priya Shah");
+    const { sent, send } = fakeSender();
+    await run(send, IN_WINDOW);
+    await db
+      .prepare(
+        "UPDATE rsvps SET address_sent_at = NULL, address_changed = 1 WHERE status = 'confirmed'",
+      )
+      .run();
+    expect(await run(send, new Date(IN_WINDOW.getTime() + 3_600_000))).toBe(1);
+    expect(sent[1]!.email.subject).toBe("A change of place for Friday");
   });
 });

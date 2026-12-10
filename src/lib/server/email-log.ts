@@ -30,7 +30,7 @@ type LogEntry = {
 /** Keeps the content until (UTC), or null if it isn't kept at all. */
 export function contentUntil(kind: string, now: Date): string | null {
   if (NEVER_KEPT.has(kind)) return null;
-  const days = kind === "address" ? KEEP_DAYS.address : KEEP_DAYS.other;
+  const days = kind.startsWith("address") ? KEEP_DAYS.address : KEEP_DAYS.other;
   return dbTime(new Date(now.getTime() + days * 86_400_000));
 }
 

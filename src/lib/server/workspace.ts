@@ -565,10 +565,12 @@ export async function changeGathering(
       .run();
   }
   if (locationId !== before.locationId) {
-    // Anyone who already has the location gets the new one.
+    // Anyone who already has the location gets the new one, told it's changed.
     await db
       .prepare(
-        "UPDATE rsvps SET address_sent_at = NULL WHERE gathering_id = ? AND status = 'confirmed'",
+        `UPDATE rsvps SET address_changed = address_sent_at IS NOT NULL OR address_changed,
+                address_sent_at = NULL
+          WHERE gathering_id = ? AND status = 'confirmed'`,
       )
       .bind(gatheringId)
       .run();

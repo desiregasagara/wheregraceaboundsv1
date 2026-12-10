@@ -53,6 +53,10 @@ type Due = {
   pairNames: string;
   pairPhone: string | null;
   pairEmails: string | null;
+  /** They had the address, and the place has changed since (migration 0015). */
+  changed: number;
+  /** Address emails they've been sent for this place before. */
+  sentBefore: number;
 };
 
 export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
@@ -68,8 +72,12 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
               CASE WHEN g.location_id IS NOT NULL THEN l.address ELSE dl.address END AS address,
               CASE WHEN g.location_id IS NOT NULL THEN l.arrival_notes ELSE dl.arrival_notes END
                 AS arrivalNotes,
-              c.pair_names AS pairNames, c.pair_phone AS pairPhone,
-              ${pairEmailsOf()} AS pairEmails
+                            c.pair_names AS pairNames, c.pair_phone AS pairPhone,
+              ${pairEmailsOf()} AS pairEmails,
+              r.address_changed AS changed,
+              (SELECT COUNT(*) FROM email_log e
+                WHERE e.rsvp_id = r.id AND e.kind IN ('address', 'address_changed')
+                  AND e.error IS NULL) AS sentBefore
          FROM rsvps r
          JOIN people p ON p.id = r.person_id
          JOIN gatherings g ON g.id = r.gathering_id
@@ -116,7 +124,9 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
         concernEmail: ctx.concernEmail,
       },
       wording,
+      !!guest.changed,
     );
+    const kind = guest.changed ? "address_changed" : "address";
     const replyTo = guest.pairEmails?.split(",")[0];
     const email = {
       to: guest.email,
@@ -131,18 +141,20 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
       const providerId = await ctx.send(
         email,
         // The email service ignores a repeat with the same key, so a guest
-        // isn't emailed twice if marking them as sent fails.
-        `address-${guest.rsvpId}-${guest.linkVersion}`,
+        // isn't emailed twice if marking them as sent fails. Each send has
+        // its own key, so a new place (or HQ's resend) is never taken for
+        // a repeat.
+        `address-${guest.rsvpId}-${guest.linkVersion}-${guest.sentBefore}`,
       );
       await db.batch([
         db
           .prepare(
-            "UPDATE rsvps SET address_sent_at = ? WHERE id = ? AND address_sent_at IS NULL",
+            "UPDATE rsvps SET address_sent_at = ?, address_changed = 0 WHERE id = ? AND address_sent_at IS NULL",
           )
           .bind(dbTime(now), guest.rsvpId),
         logStatement(
           db,
-          { kind: "address", email, rsvpId: guest.rsvpId, providerId },
+          { kind, email, rsvpId: guest.rsvpId, providerId },
           now,
         ),
       ]);
@@ -153,7 +165,7 @@ export async function sendAddressEmails(ctx: AddressContext): Promise<number> {
       );
       await logEmail(
         db,
-        { kind: "address", email, rsvpId: guest.rsvpId, error: String(err) },
+        { kind, email, rsvpId: guest.rsvpId, error: String(err) },
         now,
       ).catch(console.error);
     }

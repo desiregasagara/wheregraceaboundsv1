@@ -18,7 +18,7 @@ export async function resendEmail(
   const e = await emailById(deps.db, id);
   if (!e) return problem("That email isn't in the log.");
 
-  if (e.kind === "address") {
+  if (e.kind === "address" || e.kind === "address_changed") {
     const place = await deps.db
       .prepare(
         `SELECT g.starts_at AS startsAt FROM rsvps r

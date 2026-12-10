@@ -6,6 +6,7 @@ const EMAIL_KINDS: Record<string, string> = {
   promoted: "A chair opened up",
   still_coming: "Still coming? A week before",
   address: "The address, two days before",
+  address_changed: "A change of place, after the address went out",
   moved: "Date moved",
   skipped: "Date skipped",
   declined: "Not this time",
