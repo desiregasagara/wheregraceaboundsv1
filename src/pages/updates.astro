@@ -46,8 +46,8 @@ if (Astro.request.method === "POST" && person?.email && kit) {
 <SmallPage title="The occasional update">
   {!person?.email || !kit ? (
     <p>
-      This link doesn't work any more. You can tick "Send me the occasional
-      update" when you next sign up, or email hello@wheregraceabounds.com.
+      This link doesn't work any more. You can tick "Keep me posted" when you
+      next sign up, or email hello@wheregraceabounds.com.
     </p>
   ) : state === "done" ? (
     <>
@@ -57,6 +57,35 @@ if (Astro.request.method === "POST" && person?.email && kit) {
         has a link to step away whenever you like.
       </p>
     </>
+  ) : state === "ask" ? (
+    <>
+      {/* With scripts (any browser), only "Adding you" shows while the form
+          sends itself; without them (scanners too), the question and button. */}
+      <noscript>
+        <style is:inline>
+          [data-adding] {
+            display: none;
+          }
+        </style>
+        <h1 class="text-4xl">Keep you posted?</h1>
+        <p class="mt-4">
+          News from Where Grace Abounds now and then, to {person.email}. You can
+          step away anytime.
+        </p>
+      </noscript>
+      <h1 class="text-4xl" data-adding>
+        Adding you to the list…
+      </h1>
+      <form method="post" class="mt-8" id="updates-yes">
+        <input type="hidden" name="t" value={token} />
+        <noscript>
+          <button class="btn-primary">Yes, keep me posted</button>
+        </noscript>
+      </form>
+      <script is:inline>
+        document.getElementById("updates-yes").submit();
+      </script>
+    </>
   ) : (
     <>
       <h1 class="text-4xl">Keep you posted?</h1>
@@ -64,23 +93,13 @@ if (Astro.request.method === "POST" && person?.email && kit) {
         News from Where Grace Abounds now and then, to {person.email}. You can
         step away anytime.
       </p>
-      {state === "failed" && (
-        <p role="alert" class="mt-4 text-sm">
-          That didn't work just now. Please try again in a moment.
-        </p>
-      )}
-      <form method="post" class="mt-8" data-auto={state === "ask"}>
+      <p role="alert" class="mt-4 text-sm">
+        That didn't work just now. Please try again in a moment.
+      </p>
+      <form method="post" class="mt-8">
         <input type="hidden" name="t" value={token} />
         <button class="btn-primary">Yes, keep me posted</button>
       </form>
-      <script is:inline>
-        const auto = document.querySelector("form[data-auto='true']");
-        if (auto) {
-          auto.querySelector("button").textContent = "Adding you…";
-          auto.querySelector("button").disabled = true;
-          auto.submit();
-        }
-      </script>
     </>
   )}
 </SmallPage>
