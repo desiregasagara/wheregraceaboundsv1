@@ -14,6 +14,7 @@ import { fill } from "../../lib/rsvp-wording";
 import { dbTime } from "../../lib/time";
 import { firstName } from "../../lib/text";
 import { readFriendToken } from "../../lib/server/links";
+import { currentPersonId } from "../../lib/server/people-merge";
 import { gatheringDetails, requestPlace } from "../../lib/server/places";
 import { nextGatheringOfCircle } from "../../lib/server/seats";
 import { formText, isPerson, placeDeps } from "../../lib/server/requests";
@@ -25,7 +26,9 @@ const token = Astro.url.searchParams.get("from") ?? "";
 const wording = await loadRsvpWording();
 const deps = placeDeps(Astro.locals);
 
-const inviterId = await readFriendToken(deps.linkSecret, token, gatheringId);
+const linked = await readFriendToken(deps.linkSecret, token, gatheringId);
+// Follows a merge (people-merge.ts), for links sent before it.
+const inviterId = linked && (await currentPersonId(env.DB, linked));
 const inviter = inviterId
   ? await env.DB.prepare("SELECT name FROM people WHERE id = ?")
       .bind(inviterId)

@@ -10,6 +10,7 @@ import { firstName } from "../lib/text";
 import SmallPage from "../components/SmallPage.astro";
 import { subscribe, kitSettings } from "../lib/server/kit";
 import { readUpdatesToken } from "../lib/server/links";
+import { currentPersonId } from "../lib/server/people-merge";
 import { formText, placeDeps } from "../lib/server/requests";
 
 export const prerender = false;
@@ -20,7 +21,9 @@ let state: "ask" | "done" | "failed" = "ask";
 
 if (Astro.request.method === "POST")
   token = formText(await Astro.request.formData(), "t");
-const personId = await readUpdatesToken(deps.linkSecret, token);
+const linked = await readUpdatesToken(deps.linkSecret, token);
+// Follows a merge (people-merge.ts), for links sent before it.
+const personId = linked && (await currentPersonId(env.DB, linked));
 const person = personId
   ? await env.DB.prepare("SELECT name, email, city FROM people WHERE id = ?")
       .bind(personId)

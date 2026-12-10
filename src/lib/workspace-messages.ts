@@ -10,6 +10,8 @@ const WORKSPACE_MESSAGES: Record<string, string> = {
   removed: "Removed. If someone was waiting, they have the chair.",
   marked: "Noted.",
   walkin: "Added.",
+  same: "Done: they're one person now, with all their evenings together.",
+  different: "Noted: they're different people, and you won't be asked again.",
   photos: "Saved. Everyone who came gets it in their thank-you.",
   changed: "Saved. Guests have been told about anything that changed.",
   skipped: "That date is skipped, and everyone who'd signed up has been told.",

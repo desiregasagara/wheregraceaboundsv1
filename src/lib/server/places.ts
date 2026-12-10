@@ -44,6 +44,7 @@ import {
   KEPT_UNTIL_HOURS,
   fillFromWaitlist,
 } from "./seats";
+import { currentPersonId } from "./people-merge";
 import { EMAIL_WORDING, type EmailWording } from "../email-wording";
 import { calendarLinks } from "../calendar";
 import { pairEmailsOf } from "./sql";
@@ -458,6 +459,8 @@ export async function requestPlace(
     );
     if (invitedByPersonId === null)
       return { outcome: "invalid", problem: "link" };
+    // A link sent before they were found to be someone else too.
+    invitedByPersonId = await currentPersonId(db, invitedByPersonId);
     gatheringId = via.gatheringId;
     if (via.instead && via.instead !== via.gatheringId) {
       // Friends join the same Circle: only another date of the link's Circle.

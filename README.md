@@ -330,7 +330,13 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   location and anything that changes; a thank-you after), all ticked unless
   the Pair unticks them (`rsvps.email_seat`, `email_updates`, `email_thanks`,
   migration 0017; Message guests still reaches everyone); **Photos from the
-  evening**, a link to a shared album for the thank-you; recording who came, and adding anyone who came but wasn't on the
+  evening**, a link to a shared album for the thank-you; and **the same
+  person, recorded twice** (`src/lib/server/people-merge.ts`, migration
+  0018): seating someone whose name looks like a past guest of the Circle
+  asks "Have you welcomed them before?", and the guest list asks "Same
+  person?" about any that slipped through. Yes joins the records (keeping the
+  one with an email, their evenings, details and fuller name; links already
+  emailed still work); no is remembered; recording who came, and adding anyone who came but wasn't on the
   list; **Message guests** (below); skipping the date (guests are told).
 - **Thank you for coming** (`src/lib/server/thanks-emails.ts`, hourly): the
   morning after (once the gathering is completed, within a week), each guest

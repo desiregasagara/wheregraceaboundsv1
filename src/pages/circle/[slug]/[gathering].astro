@@ -8,6 +8,14 @@ import Workspace from "../../../components/Workspace.astro";
 import { circleForViewer } from "../../../lib/server/circle-access";
 import { requestPlace } from "../../../lib/server/places";
 import type { GuestEmails } from "../../../lib/server/seats";
+import { firstName } from "../../../lib/text";
+import {
+  lookalikes,
+  lookalikesFor,
+  markDistinct,
+  mergePeople,
+  type Lookalike,
+} from "../../../lib/server/people-merge";
 import { formText, placeDeps } from "../../../lib/server/requests";
 import {
   addWalkIn,
@@ -30,6 +38,7 @@ import {
 import {
   dayOf,
   dbTime,
+  describeLocal,
   describeLocalDate,
   localDate,
   localTime,
@@ -65,11 +74,25 @@ const EMAIL_CHOICES: [keyof GuestEmails, string, string][] = [
   ["thanks", "emailThanks", "A thank-you after the evening, if they come"],
 ];
 
+/**
+ * Someone being seated whose name looks like a guest who's come before: the
+ * Pair is asked if it's them (people-merge.ts) before they're seated.
+ */
+let maybe: {
+  name: string;
+  email: string;
+  phone: string;
+  emails: GuestEmails;
+  pastCapacity: boolean;
+  like: Lookalike[];
+} | null = null;
+
 let full: {
   name: string;
   email: string;
   phone: string;
   emails: GuestEmails;
+  sameAs: string;
   seated: number;
   capacity: number;
 } | null = null;
@@ -112,31 +135,88 @@ if (Astro.request.method === "POST") {
         thanks: form.has("emailThanks"),
       },
     };
-    const outcome = await requestPlace(deps, {
-      name: guest.name,
-      email: guest.email,
-      phone: guest.phone,
-      via: {
-        kind: "pair",
-        gatheringId,
-        pastCapacity: formText(form, "pastCapacity") === "1",
-        emails: guest.emails,
-      },
-    });
-    if (outcome.outcome === "full")
-      full = { ...guest, seated: outcome.seated, capacity: outcome.capacity };
+    const pastCapacity = formText(form, "pastCapacity") === "1";
+    // "new", someone's id (it's them), or "" (not asked yet).
+    const sameAs = formText(form, "sameAs");
+    if (!sameAs) {
+      const known = await env.DB.prepare(
+        "SELECT id FROM people WHERE email = ?",
+      )
+        .bind(guest.email.trim().toLowerCase())
+        .first<{ id: number }>();
+      const like = known
+        ? []
+        : await lookalikes(env.DB, circle, guest.name, { email: guest.email });
+      if (like.length) maybe = { ...guest, pastCapacity, like };
+    }
+    const outcome = maybe
+      ? null
+      : await requestPlace(deps, {
+          name: guest.name,
+          email: guest.email,
+          phone: guest.phone,
+          via: {
+            kind: "pair",
+            gatheringId,
+            pastCapacity,
+            emails: guest.emails,
+          },
+        });
+    if (!outcome) {
+      // Asked first: "Have you welcomed them before?"
+    } else if (outcome.outcome === "full")
+      full = {
+        ...guest,
+        sameAs,
+        seated: outcome.seated,
+        capacity: outcome.capacity,
+      };
     else if (outcome.outcome === "invalid")
       problem = "Please check their name and email.";
     else if (outcome.outcome === "closed")
       problem = "This gathering isn't taking guests any more.";
     else if (outcome.outcome === "already")
       problem = "They already have a place.";
-    else
+    else {
+      // Seated: one person with the guest they were said to be, or not.
+      const seatedId = (await env.DB.prepare(
+        "SELECT id FROM people WHERE email = ?",
+      )
+        .bind(guest.email.trim().toLowerCase())
+        .first<{ id: number }>())!.id;
+      if (sameAs === "new") {
+        for (const other of form.getAll("shown"))
+          await markDistinct(env.DB, seatedId, Number(other));
+      } else if (sameAs) {
+        await mergePeople(
+          env.DB,
+          circle,
+          [seatedId, Number(sameAs)],
+          viewer.email,
+        );
+      }
       done = guest.emails.seat
         ? "seated"
         : guest.emails.updates || guest.emails.thanks
           ? "seated_some"
           : "seated_quiet";
+    }
+  } else if (action === "same" || action === "different") {
+    const person = Number(formText(form, "person"));
+    const other = Number(formText(form, "other"));
+    if (action === "different") {
+      await markDistinct(env.DB, person, other);
+      done = "different";
+    } else {
+      const result = await mergePeople(
+        env.DB,
+        circle,
+        [person, other],
+        viewer.email,
+      );
+      if (result.ok) done = "same";
+      else problem = result.problem;
+    }
   } else if (action === "photos") {
     const result = await setPhotosUrl(
       env.DB,
@@ -208,6 +288,10 @@ const defaultLocation = locations.find((l) => l.isDefault);
 const pending = guests.filter((guest) => guest.status === "pending");
 const seated = guests.filter((guest) => guest.status === "confirmed");
 const waiting = guests.filter((guest) => guest.status === "waitlist");
+// Guests whose names look like someone who's come before (people-merge.ts).
+const likes = await lookalikesFor(env.DB, circle, seated);
+const lastCame = (utc: string | null) =>
+  utc ? `, last on ${dayOf(describeLocal(utc, circle.timezone))}` : "";
 const started = g.startsAt <= dbTime(new Date());
 const toMessage = messageRecipients(guests, false).length;
 const waitingWithEmail = messageRecipients(guests, true).length - toMessage;
@@ -435,6 +519,33 @@ const badgeClass: Record<string, string> = {
                 </>
               )}
             </p>
+            {likes.get(guest.personId)?.map((p) => (
+              <div class="mt-3 rounded-lg border border-primary/40 bg-card p-3 text-sm">
+                <p>
+                  Looks like <strong>{p.name}</strong>, who's come{" "}
+                  {p.timesInCity === 1 ? "once" : `${p.timesInCity} times`}
+                  {lastCame(p.lastCame)}. Same person?
+                </p>
+                <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <form method="post">
+                    <input type="hidden" name="action" value="same" />
+                    <input type="hidden" name="person" value={guest.personId} />
+                    <input type="hidden" name="other" value={p.id} />
+                    <button class="btn-primary btn-small">
+                      Yes, same person
+                    </button>
+                  </form>
+                  <form method="post">
+                    <input type="hidden" name="action" value="different" />
+                    <input type="hidden" name="person" value={guest.personId} />
+                    <input type="hidden" name="other" value={p.id} />
+                    <button class="underline underline-offset-2">
+                      No, someone else
+                    </button>
+                  </form>
+                </div>
+              </div>
+            ))}
             <div class="mt-3 flex flex-wrap gap-4 text-sm">
               {started ? (
                 <form method="post">
@@ -488,13 +599,68 @@ const badgeClass: Record<string, string> = {
 
   <div class="mt-6 divide-y border-b">
     {changeable && (
-      <details class="py-5" open={full !== null}>
+      <details class="py-5" open={full !== null || maybe !== null}>
         <summary class="cursor-pointer text-lg">Seat a guest</summary>
         <p class="mt-2 text-sm text-muted-foreground">
           Someone you've invited. They're emailed their seat, and the location
           two days before, unless you'd rather tell them yourself.
         </p>
-        {full ? (
+        {maybe ? (
+          <form method="post" class="mt-4 grid gap-4" aria-labelledby="maybe-q">
+            <div>
+              <p id="maybe-q" class="text-lg">
+                Have you welcomed {firstName(maybe.name)} before?
+              </p>
+              <p class="mt-1 text-sm text-muted-foreground">
+                {maybe.like.length === 1
+                  ? "Someone with a similar name has come to"
+                  : "People with similar names have come to"}{" "}
+                {circle.name}. If it's them, their evenings stay together.
+              </p>
+            </div>
+            <input type="hidden" name="action" value="seat" />
+            <input type="hidden" name="name" value={maybe.name} />
+            <input type="hidden" name="email" value={maybe.email} />
+            <input type="hidden" name="phone" value={maybe.phone} />
+            {maybe.pastCapacity && (
+              <input type="hidden" name="pastCapacity" value="1" />
+            )}
+            {EMAIL_CHOICES.filter(([key]) => maybe!.emails[key]).map(
+              ([, field]) => (
+                <input type="hidden" name={field} value="on" />
+              ),
+            )}
+            {maybe.like.map((p) => (
+              <input type="hidden" name="shown" value={p.id} />
+            ))}
+            <div class="grid gap-2">
+              {maybe.like.map((p) => (
+                <button
+                  name="sameAs"
+                  value={p.id}
+                  class="rounded-lg border-2 border-primary px-4 py-3 text-left"
+                >
+                  <span class="block font-medium">Yes, it's {p.name}</span>
+                  <span class="block text-sm text-muted-foreground">
+                    {p.timesInCity
+                      ? `Came ${p.timesInCity === 1 ? "once" : `${p.timesInCity} times`}${p.lastCame ? `, last on ${dayOf(describeLocal(p.lastCame, circle.timezone))}` : ""}`
+                      : "Has had a place, not yet marked as came"}
+                    {p.email ? ` · ${p.email}` : " · no email on record yet"}
+                  </span>
+                </button>
+              ))}
+              <button
+                name="sameAs"
+                value="new"
+                class="rounded-lg border px-4 py-3 text-left"
+              >
+                <span class="block font-medium">
+                  No, {maybe.name} is someone new
+                </span>
+              </button>
+            </div>
+          </form>
+        ) : full ? (
           <form method="post" class="mt-4 grid gap-3">
             <p role="alert" class="text-sm">
               The room is full ({full.seated} of {full.capacity} chairs). Seat{" "}
@@ -505,6 +671,9 @@ const badgeClass: Record<string, string> = {
             <input type="hidden" name="name" value={full.name} />
             <input type="hidden" name="email" value={full.email} />
             <input type="hidden" name="phone" value={full.phone} />
+            {full.sameAs && (
+              <input type="hidden" name="sameAs" value={full.sameAs} />
+            )}
             {EMAIL_CHOICES.filter(([key]) => full!.emails[key]).map(
               ([, name]) => (
                 <input type="hidden" name={name} value="on" />

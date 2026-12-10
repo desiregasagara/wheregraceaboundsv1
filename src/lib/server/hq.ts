@@ -545,6 +545,8 @@ const ACTIONS: Record<string, string> = {
   "gathering.changed": "Date changed",
   "gathering.skipped": "Date skipped",
   "gathering.photos": "Photos link changed",
+  "person.merged": "Two records of one person joined",
+  "guests.change_of_place_queued": "Change of place sent to guests",
   "gathering.skipped_ahead": "Date skipped ahead",
   "gathering.unskipped": "Skipped date brought back",
   "guest.approved": "Newcomer approved",
