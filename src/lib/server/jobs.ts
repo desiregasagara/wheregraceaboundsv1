@@ -29,6 +29,7 @@ import { textToHtml } from "./email-layout";
 import { EMAIL_WORDING } from "../email-wording";
 import { seatFromOpenedChairs, type Deps } from "./places";
 import { sendWalkWithEmails } from "./walk-with-jobs";
+import { sendGuestThanks } from "./thanks-emails";
 import { sendStillComing } from "./still-coming";
 import {
   sendHostBriefs,
@@ -206,6 +207,16 @@ export async function runHourlyJobs(env: Env, now: Date): Promise<void> {
         }),
     },
     { name: "complete-finished", run: () => completeFinished(db, now) },
+    {
+      // After completing gatherings: thank those who came (thanks-emails.ts).
+      name: "guest-thanks",
+      run: async () => {
+        const { deps, settle } = jobDeps(env, now);
+        const sent = await sendGuestThanks(deps, pause);
+        await settle();
+        return sent;
+      },
+    },
     {
       // After completing gatherings: release new Circles that have held
       // enough, and email those walking with them (walk-with-jobs.ts).

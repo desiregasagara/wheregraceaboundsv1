@@ -371,6 +371,49 @@ export function addressEmail(
   });
 }
 
+/**
+ * The morning after, to someone who came: thank you, the evening's photos if
+ * the Pair has added a link, and a way to come again (thanks-emails.ts).
+ */
+export function thanksEmail(
+  d: {
+    name: string;
+    startsAt: string;
+    timeZone: string;
+    circleName: string;
+    pairNames: string;
+    photosUrl: string | null;
+    againUrl: string;
+    concernEmail: string;
+  },
+  w: EmailWording = EMAIL_WORDING,
+) {
+  const v = valuesFor(d);
+  return render({
+    subject: fill(w.thanksSubject, v),
+    preheader: d.photosUrl
+      ? "Thank you, with some photos from the evening."
+      : `Thank you for coming to ${d.circleName}.`,
+    heading: fill(w.thanksHeading, v),
+    blocks: [
+      { p: `Hi ${v["name"]},` },
+      ...message(w.thanksMessage, v),
+      ...(d.photosUrl
+        ? [
+            ...message(w.thanksPhotos, v),
+            { button: "See the photos", url: d.photosUrl },
+          ]
+        : []),
+      { link: "Come again: choose your next evening", url: d.againUrl },
+      ...signOff(
+        d.concernEmail,
+        "With love,",
+        `${d.pairNames}, and ${w.signature.replace(/^The team/, "the team")}`,
+      ),
+    ],
+  });
+}
+
 /** When the Pair says "not this time" to a first-timer. */
 export function declinedEmail(
   d: {

@@ -427,6 +427,16 @@ const JOBS: { name: string; label: string; everyHours: number }[] = [
     everyHours: 1,
   },
   {
+    name: "guest-thanks",
+    label: "Thanking guests who came, the morning after",
+    everyHours: 1,
+  },
+  {
+    name: "walk-with",
+    label: "Releasing new Circles, and emailing their Mentor Pairs",
+    everyHours: 1,
+  },
+  {
     name: "clear-expired-sign-ins",
     label: "Clearing expired sign-ins",
     everyHours: 1,
@@ -534,6 +544,7 @@ const ACTIONS: Record<string, string> = {
   "gathering.added": "Date added",
   "gathering.changed": "Date changed",
   "gathering.skipped": "Date skipped",
+  "gathering.photos": "Photos link changed",
   "gathering.skipped_ahead": "Date skipped ahead",
   "gathering.unskipped": "Skipped date brought back",
   "guest.approved": "Newcomer approved",

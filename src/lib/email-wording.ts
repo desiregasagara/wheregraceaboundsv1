@@ -65,6 +65,12 @@ export const EMAIL_WORDING = {
   skippedMessage:
     "We're sorry: the gathering on {when} isn't going ahead. We'd love to see you at the next one.",
 
+  thanksSubject: "Thank you for coming on {weekday}",
+  thanksHeading: "Thank you for coming",
+  thanksMessage:
+    "It was so good to have you with us on {date}. We hope you went home a little lighter.\n\nWe'd love to see you again, and you're always welcome to bring a friend.",
+  thanksPhotos: "Some photos from the evening, to remember it by:",
+
   declinedSubject: "About {date}",
   declinedHeading: "Not this time",
   declinedMessage:
@@ -176,6 +182,7 @@ export const EDITABLE_EMAILS = [
   ["moved", "Date moved"],
   ["skipped", "Date skipped"],
   ["declined", "Not this time"],
+  ["thanks", "Thank you for coming, the morning after"],
   ["interest", "No Circle in their city yet"],
   ["updates", "Updates only: confirm the mailing list"],
   ["hostDate", "To the host: a date at their home"],
@@ -200,6 +207,7 @@ const PARTS: Partial<Record<string, readonly string[]>> = {
   apprentice: ["Subject", "Heading", "Message", "After"],
   teamAdded: ["Subject", "Heading", "Message", "After"],
   released: ["Subject", "Heading", "Message", "After"],
+  thanks: ["Subject", "Heading", "Message", "Photos"],
   walkSign: ["Subject", "Heading", "NotSignedIn", "NoDate", "Quiet", "Filling"],
 };
 export const partsOf = (email: string) =>
@@ -214,6 +222,7 @@ export const PART_TITLES: Record<string, string> = {
   Heading: "Heading",
   Message: "Message",
   After: "After the button",
+  Photos: "Before the photos link (only when the Pair has added one)",
   NotSignedIn: "If its Pair haven't signed in after a week",
   NoDate: "If it hasn't opened a date yet",
   Quiet: "If it has no date open and hasn't met for a few weeks",

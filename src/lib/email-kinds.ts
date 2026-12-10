@@ -10,6 +10,7 @@ const EMAIL_KINDS: Record<string, string> = {
   moved: "Date moved",
   skipped: "Date skipped",
   declined: "Not this time",
+  thanks: "Thank you for coming, the morning after",
   interest: "No Circle in their city yet",
   updates: "Updates only: confirm the mailing list",
   pair_digest: "To the Pair: two days before",

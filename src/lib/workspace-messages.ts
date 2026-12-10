@@ -2,6 +2,7 @@
 // redirect with ?m=<key> after a change, so reloading doesn't repeat it.
 const WORKSPACE_MESSAGES: Record<string, string> = {
   seated: "Seated. They've been emailed.",
+  seated_some: "Seated. They'll get only the emails you chose.",
   seated_quiet:
     "Seated. They haven't been emailed: over to you to let them know.",
   approved: "Said yes. They've been emailed.",
@@ -9,6 +10,7 @@ const WORKSPACE_MESSAGES: Record<string, string> = {
   removed: "Removed. If someone was waiting, they have the chair.",
   marked: "Noted.",
   walkin: "Added.",
+  photos: "Saved. Everyone who came gets it in their thank-you.",
   changed: "Saved. Guests have been told about anything that changed.",
   skipped: "That date is skipped, and everyone who'd signed up has been told.",
   saved: "Saved.",

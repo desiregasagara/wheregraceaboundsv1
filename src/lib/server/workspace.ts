@@ -119,6 +119,10 @@ export type GatheringRow = {
   hostOkAt: string | null;
   /** The morning after: "again" (happy to host again) or "rest". */
   hostAnswer: "again" | "rest" | null;
+  /** A link to the evening's photos, for guests' thank-you (thanks-emails.ts). */
+  photosUrl: string | null;
+  /** When the first of its guests was thanked, if they have been. */
+  thankedAt: string | null;
 };
 
 const gatheringColumns = `g.id, g.starts_at AS startsAt, g.status, g.capacity,
@@ -131,7 +135,8 @@ const gatheringColumns = `g.id, g.starts_at AS startsAt, g.status, g.capacity,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'pending') AS pending,
   (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed' AND r.attended IS NULL) AS unmarked,
   CASE WHEN g.location_id IS NOT NULL THEN l.host_name ELSE dl.host_name END AS hostName,
-  g.host_ok_at AS hostOkAt, g.host_answer AS hostAnswer`;
+    g.host_ok_at AS hostOkAt, g.host_answer AS hostAnswer, g.photos_url AS photosUrl,
+  (SELECT MIN(r.thanks_sent_at) FROM rsvps r WHERE r.gathering_id = g.id) AS thankedAt`;
 
 /** A gathering with its location, or else its Circle's default location. */
 const gatheringFrom = `gatherings g
@@ -1051,4 +1056,39 @@ export async function circleStory(
     .bind(circleId)
     .first<{ held: number; welcomed: number; cameBack: number }>();
   return row ?? { held: 0, welcomed: 0, cameBack: 0 };
+}
+
+/**
+ * Sets (or, given "", clears) the link to a gathering's photos, e.g. a shared
+ * album: guests who came get it in their thank-you the morning after.
+ */
+export async function setPhotosUrl(
+  db: D1Database,
+  circle: Circle,
+  gatheringId: string,
+  input: string,
+  actor: string,
+): Promise<{ ok: true } | Problem> {
+  const url = input.trim();
+  if (url) {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return problem("Please paste the whole link, starting https://");
+    }
+    if (parsed.protocol !== "https:" || url.length > 500)
+      return problem("Please paste the whole link, starting https://");
+  }
+  const { meta } = await db
+    .prepare(
+      "UPDATE gatherings SET photos_url = ? WHERE id = ? AND circle_id = ?",
+    )
+    .bind(url || null, gatheringId, circle.id)
+    .run();
+  if (!meta.changes) return problem("That date isn't one of yours.");
+  await audit(db, actor, "gathering.photos", circle.id, gatheringId, {
+    set: !!url,
+  });
+  return { ok: true };
 }

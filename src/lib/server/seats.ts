@@ -327,8 +327,23 @@ type SeatRequest = {
   invitedByPersonId?: number | null | undefined;
   /** The Pair seating someone even though the room is full. */
   pastCapacity?: boolean | undefined;
-  /** The Pair seating someone without the site emailing them (migration 0016). */
-  quiet?: boolean | undefined;
+  /** Which emails they get about it (the Pair's choice); all, unless said. */
+  emails?: GuestEmails | undefined;
+};
+
+/** Which emails a guest gets about their place (migration 0017). */
+export type GuestEmails = {
+  /** Their seat, now (and a chair opening up for them). */
+  seat: boolean;
+  /** The location two days before, and anything that changes. */
+  updates: boolean;
+  /** A thank-you the morning after, if they came. */
+  thanks: boolean;
+};
+export const ALL_EMAILS: GuestEmails = {
+  seat: true,
+  updates: true,
+  thanks: true,
 };
 
 export type SeatResult =
@@ -366,7 +381,8 @@ export async function seat(
   const row = await db
     .prepare(
       `INSERT INTO rsvps (gathering_id, person_id, source, status, invited_by_person_id,
-                          over_capacity, created_at, updated_at, quiet)
+                                                    over_capacity, created_at, updated_at,
+                          email_seat, email_updates, email_thanks)
        SELECT g.id, ?2, ?3,
               CASE
                 WHEN ?3 = 'public' AND c.approve_first_timers = 1
@@ -384,7 +400,7 @@ export async function seat(
               END,
               ?4,
               ?5 = 1 AND ${confirmed} >= g.capacity,
-                            ?6, ?6, ?7
+                                          ?6, ?6, ?7, ?8, ?9
          FROM gatherings g JOIN circles c ON c.id = g.circle_id
         WHERE g.id = ?1 AND g.status = 'open' AND g.starts_at > ?6
        ON CONFLICT (gathering_id, person_id) DO UPDATE SET
@@ -395,7 +411,10 @@ export async function seat(
          link_version = rsvps.link_version + 1,
          address_sent_at = NULL,
          address_changed = 0,
-         quiet = excluded.quiet,
+                  email_seat = excluded.email_seat,
+         email_updates = excluded.email_updates,
+         email_thanks = excluded.email_thanks,
+         thanks_sent_at = NULL,
          promoted_at = NULL,
          cancelled_at = NULL,
          updated_at = excluded.updated_at
@@ -409,7 +428,10 @@ export async function seat(
       request.invitedByPersonId ?? null,
       request.pastCapacity ? 1 : 0,
       at,
-      request.quiet ? 1 : 0,
+      ...(() => {
+        const e = request.emails ?? ALL_EMAILS;
+        return [e.seat ? 1 : 0, e.updates ? 1 : 0, e.thanks ? 1 : 0];
+      })(),
     )
     .first<{
       id: number;

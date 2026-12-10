@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Email } from "../lib/server/email";
 import { sendAddressEmails } from "../lib/server/address-emails";
+import { sendGuestThanks } from "../lib/server/thanks-emails";
 import { sendPairDigests } from "../lib/server/pair-digest";
 import { requestPlace, type Deps } from "../lib/server/places";
 import {
@@ -14,6 +15,7 @@ import {
   upcomingGatherings,
   approve,
   changeGathering,
+  setPhotosUrl,
   circleBySlug,
   decline,
   markAttended,
@@ -983,28 +985,32 @@ describe("the Pair's email two days before", () => {
   });
 });
 
-describe("seating a guest without emailing them", () => {
+describe("choosing which emails a guest gets", () => {
   // The day before, inside the 48 hours when the address goes out.
   const DAY_BEFORE = new Date("2026-12-10T12:00:00Z");
+  const NONE = { seat: false, updates: false, thanks: false };
+  const to = <E extends { to: string }>(sent: E[], email: string) =>
+    sent.filter((e) => e.to === email);
 
-  it("sends them nothing, even the address, but keeps their email and reaches them by message", async () => {
+  it("sends them none, even the address, but keeps their email and reaches them by message", async () => {
     const { d, sent, settle } = deps(DAY_BEFORE);
     const result = await requestPlace(d, {
       name: "Quinn",
       email: "quinn@example.com",
-      via: { kind: "pair", gatheringId: "cam-dec", quiet: true },
+      via: { kind: "pair", gatheringId: "cam-dec", emails: NONE },
     });
     expect(result.outcome).toBe("seated");
     await settle();
     await sendAddressEmails({ ...d, pause: async () => {} });
-    expect(sent.filter((e) => e.to === "quinn@example.com")).toEqual([]);
+    expect(to(sent, "quinn@example.com")).toEqual([]);
     expect(
       await db
         .prepare(
-          "SELECT p.email, r.quiet FROM rsvps r JOIN people p ON p.id = r.person_id WHERE p.name = 'Quinn'",
+          `SELECT p.email, r.email_seat AS seat, r.email_updates AS updates, r.email_thanks AS thanks
+             FROM rsvps r JOIN people p ON p.id = r.person_id WHERE p.name = 'Quinn'`,
         )
         .first(),
-    ).toEqual({ email: "quinn@example.com", quiet: 1 });
+    ).toEqual({ email: "quinn@example.com", seat: 0, updates: 0, thanks: 0 });
 
     // The date moves: everyone else is told; they aren't.
     await changeGathering(
@@ -1015,7 +1021,7 @@ describe("seating a guest without emailing them", () => {
       ACTOR,
     );
     await settle();
-    expect(sent.filter((e) => e.to === "quinn@example.com")).toEqual([]);
+    expect(to(sent, "quinn@example.com")).toEqual([]);
 
     // The Pair's own message still reaches them.
     expect(
@@ -1028,10 +1034,30 @@ describe("seating a guest without emailing them", () => {
       ),
     ).toMatchObject({ ok: true });
     await settle();
-    expect(sent.map((e) => e.to)).toContain("quinn@example.com");
+    expect(to(sent, "quinn@example.com").map((e) => e.subject)).toEqual([
+      "See you",
+    ]);
   });
 
-  it("emails them as usual when asked to", async () => {
+  it("sends just the ones chosen: the location, but not the seat", async () => {
+    const { d, sent, settle } = deps(DAY_BEFORE);
+    await requestPlace(d, {
+      name: "Sol",
+      email: "sol@example.com",
+      via: {
+        kind: "pair",
+        gatheringId: "cam-dec",
+        emails: { seat: false, updates: true, thanks: false },
+      },
+    });
+    await settle();
+    await sendAddressEmails({ ...d, pause: async () => {} });
+    expect(to(sent, "sol@example.com").map((e) => e.subject)).toEqual([
+      "Where we're meeting on Friday",
+    ]);
+  });
+
+  it("emails them as usual when nothing is unticked", async () => {
     const { d, sent, settle } = deps(DAY_BEFORE);
     await requestPlace(d, {
       name: "Rae",
@@ -1039,8 +1065,107 @@ describe("seating a guest without emailing them", () => {
       via: { kind: "pair", gatheringId: "cam-dec" },
     });
     await settle();
+    expect(to(sent, "rae@example.com").map((e) => e.subject)).toContain(
+      "Your seat for Friday 11 December",
+    );
+  });
+});
+
+describe("thanking guests who came", () => {
+  const MORNING_AFTER = new Date("2026-12-12T09:00:00Z");
+  const seatAll = async () => {
+    const { d } = deps(WEEK_BEFORE);
+    await requestPlace(d, {
+      name: "Ada",
+      email: "ada@example.com",
+      via: { kind: "pair", gatheringId: "cam-dec" },
+    });
+    await requestPlace(d, {
+      name: "Ben",
+      email: "ben@example.com",
+      via: { kind: "pair", gatheringId: "cam-dec", pastCapacity: true },
+    });
+    await requestPlace(d, {
+      name: "Cy",
+      email: "cy@example.com",
+      via: {
+        kind: "pair",
+        gatheringId: "cam-dec",
+        pastCapacity: true,
+        emails: { seat: true, updates: true, thanks: false },
+      },
+    });
+    await db
+      .prepare(
+        `UPDATE rsvps SET attended = CASE (SELECT name FROM people WHERE id = rsvps.person_id)
+                 WHEN 'Ben' THEN 0 ELSE 1 END
+          WHERE gathering_id = 'cam-dec' AND status = 'confirmed'`,
+      )
+      .run();
+    await db
+      .prepare(
+        "UPDATE gatherings SET status = 'completed' WHERE id = 'cam-dec'",
+      )
+      .run();
+  };
+
+  it("thanks those who came, once, with the photos when there's a link", async () => {
+    await seatAll();
     expect(
-      sent.filter((e) => e.to === "rae@example.com").length,
-    ).toBeGreaterThan(0);
+      await setPhotosUrl(
+        db,
+        await cambridge(),
+        "cam-dec",
+        "https://photos.app.goo.gl/abc",
+        ACTOR,
+      ),
+    ).toEqual({ ok: true });
+    const { d, sent } = deps(MORNING_AFTER);
+    // Ada came; Ben didn't; Cy came but the Pair chose no thank-you.
+    expect(await sendGuestThanks(d)).toBeGreaterThanOrEqual(1);
+    const thanked = sent.filter((e) => e.subject.startsWith("Thank you"));
+    expect(thanked.map((e) => e.to)).toContain("ada@example.com");
+    expect(thanked.map((e) => e.to)).not.toContain("ben@example.com");
+    expect(thanked.map((e) => e.to)).not.toContain("cy@example.com");
+    const ada = thanked.find((e) => e.to === "ada@example.com")!;
+    expect(ada.subject).toBe("Thank you for coming on Friday");
+    expect(ada.text).toContain("See the photos");
+    expect(ada.text).toContain("https://photos.app.goo.gl/abc");
+    expect(ada.text).toContain("/c/cambridge");
+    expect(await sendGuestThanks(d)).toBe(0);
+  });
+
+  it("thanks them without photos when there's no link, and refuses a link that isn't one", async () => {
+    await seatAll();
+    expect(
+      await setPhotosUrl(
+        db,
+        await cambridge(),
+        "cam-dec",
+        "photos please",
+        ACTOR,
+      ),
+    ).toMatchObject({ ok: false });
+    const { d, sent } = deps(MORNING_AFTER);
+    await sendGuestThanks(d);
+    const ada = sent.find((e) => e.to === "ada@example.com")!;
+    expect(ada.text).not.toContain("See the photos");
+    expect(ada.text).toContain("It was so good to have you with us");
+  });
+
+  it("doesn't thank anyone before the gathering is completed, or long after", async () => {
+    await seatAll();
+    await db
+      .prepare("UPDATE gatherings SET status = 'open' WHERE id = 'cam-dec'")
+      .run();
+    expect(await sendGuestThanks(deps(MORNING_AFTER).d)).toBe(0);
+    await db
+      .prepare(
+        "UPDATE gatherings SET status = 'completed' WHERE id = 'cam-dec'",
+      )
+      .run();
+    expect(
+      await sendGuestThanks(deps(new Date("2026-12-30T09:00:00Z")).d),
+    ).toBe(0);
   });
 });

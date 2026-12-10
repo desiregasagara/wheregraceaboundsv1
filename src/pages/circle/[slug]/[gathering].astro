@@ -7,6 +7,7 @@ import ChairsBars from "../../../components/ChairsBars.astro";
 import Workspace from "../../../components/Workspace.astro";
 import { circleForViewer } from "../../../lib/server/circle-access";
 import { requestPlace } from "../../../lib/server/places";
+import type { GuestEmails } from "../../../lib/server/seats";
 import { formText, placeDeps } from "../../../lib/server/requests";
 import {
   addWalkIn,
@@ -14,6 +15,7 @@ import {
   changeGathering,
   decline,
   gatheringOfCircle,
+  setPhotosUrl,
   markAttended,
   removeGuest,
   roster,
@@ -25,7 +27,13 @@ import {
   messageRecipients,
   MESSAGES_PER_DAY,
 } from "../../../lib/server/guest-messages";
-import { dayOf, dbTime, localDate, localTime } from "../../../lib/time";
+import {
+  dayOf,
+  dbTime,
+  describeLocalDate,
+  localDate,
+  localTime,
+} from "../../../lib/time";
 import { workspaceMessage } from "../../../lib/workspace-messages";
 import { keptNow } from "../../../lib/server/seats";
 
@@ -46,11 +54,22 @@ if (!circle || !found) return new Response("Not found", { status: 404 });
 const base = `/circle/${circle.slug}`;
 const here = `${base}/${gatheringId}`;
 let problem: string | null = null;
+/** The emails a Pair can choose for a guest they seat: key, field, words. */
+const EMAIL_CHOICES: [keyof GuestEmails, string, string][] = [
+  ["seat", "emailSeat", "Their seat, now"],
+  [
+    "updates",
+    "emailUpdates",
+    "The location two days before, and anything that changes",
+  ],
+  ["thanks", "emailThanks", "A thank-you after the evening, if they come"],
+];
+
 let full: {
   name: string;
   email: string;
   phone: string;
-  tell: boolean;
+  emails: GuestEmails;
   seated: number;
   capacity: number;
 } | null = null;
@@ -87,7 +106,11 @@ if (Astro.request.method === "POST") {
       name: formText(form, "name"),
       email: formText(form, "email"),
       phone: formText(form, "phone"),
-      tell: form.has("tell"),
+      emails: {
+        seat: form.has("emailSeat"),
+        updates: form.has("emailUpdates"),
+        thanks: form.has("emailThanks"),
+      },
     };
     const outcome = await requestPlace(deps, {
       name: guest.name,
@@ -97,7 +120,7 @@ if (Astro.request.method === "POST") {
         kind: "pair",
         gatheringId,
         pastCapacity: formText(form, "pastCapacity") === "1",
-        quiet: !guest.tell,
+        emails: guest.emails,
       },
     });
     if (outcome.outcome === "full")
@@ -108,7 +131,22 @@ if (Astro.request.method === "POST") {
       problem = "This gathering isn't taking guests any more.";
     else if (outcome.outcome === "already")
       problem = "They already have a place.";
-    else done = guest.tell ? "seated" : "seated_quiet";
+    else
+      done = guest.emails.seat
+        ? "seated"
+        : guest.emails.updates || guest.emails.thanks
+          ? "seated_some"
+          : "seated_quiet";
+  } else if (action === "photos") {
+    const result = await setPhotosUrl(
+      env.DB,
+      circle,
+      gatheringId,
+      formText(form, "photosUrl"),
+      viewer.email,
+    );
+    if (result.ok) done = "photos";
+    else problem = result.problem;
   } else if (action === "walkin") {
     const result = await addWalkIn(
       env.DB,
@@ -467,7 +505,11 @@ const badgeClass: Record<string, string> = {
             <input type="hidden" name="name" value={full.name} />
             <input type="hidden" name="email" value={full.email} />
             <input type="hidden" name="phone" value={full.phone} />
-            {full.tell && <input type="hidden" name="tell" value="on" />}
+            {EMAIL_CHOICES.filter(([key]) => full!.emails[key]).map(
+              ([, name]) => (
+                <input type="hidden" name={name} value="on" />
+              ),
+            )}
             <div class="flex gap-4">
               <button class="btn-primary">Seat anyway</button>
               <a href={here} class="self-center text-sm underline">
@@ -500,20 +542,49 @@ const badgeClass: Record<string, string> = {
               placeholder="Phone (optional)"
               aria-label="Phone (optional)"
             />
-            <label class="flex items-start gap-2 text-sm">
-              <input type="checkbox" name="tell" checked class="mt-1" />
-              <span>
-                Email them their seat and the location
-                <span class="block text-xs text-muted-foreground">
-                  Untick if you'll tell them yourself: the site won't email them
-                  about this evening. Their email is kept, so they count as a
-                  regular, and Message guests still reaches them.
-                </span>
+            <fieldset class="grid gap-2 text-sm">
+              <legend class="font-medium">Email them</legend>
+              {EMAIL_CHOICES.map(([, name, label]) => (
+                <label class="flex items-start gap-2">
+                  <input type="checkbox" name={name} checked class="mt-1" />
+                  <span>{label}</span>
+                </label>
+              ))}
+              <span class="text-xs text-muted-foreground">
+                Untick any you'll tell them yourself. Their email is kept, so
+                they count as a regular, and Message guests still reaches them.
               </span>
-            </label>
+            </fieldset>
             <button class="btn-primary">Seat them</button>
           </form>
         )}
+      </details>
+    )}
+
+    {g.status !== "cancelled" && (
+      <details class="py-5" open={!!g.photosUrl}>
+        <summary class="cursor-pointer text-lg">
+          Photos from the evening
+        </summary>
+        <p class="mt-2 text-sm text-muted-foreground">
+          {g.thankedAt
+            ? `Thank-yous went out ${describeLocalDate(g.thankedAt, circle.timezone)}${g.photosUrl ? ", with this link" : ""}. To share photos added since, use Message guests.`
+            : "A link to a shared album (e.g. Google Photos). Everyone marked as came gets it in their thank-you, the morning after. Leave it empty to send the thank-you on its own."}
+        </p>
+        <form method="post" class="mt-4 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="action" value="photos" />
+          <label class="min-w-56 flex-1 text-sm">
+            Album link
+            <input
+              type="url"
+              name="photosUrl"
+              class="field"
+              placeholder="https://photos.app.goo.gl/…"
+              value={g.photosUrl ?? ""}
+            />
+          </label>
+          <button class="btn-primary btn-small">Save</button>
+        </form>
       </details>
     )}
 

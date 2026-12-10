@@ -13,6 +13,7 @@ import {
   seatedEmail,
   skippedEmail,
   stillComingEmail,
+  thanksEmail,
   waitlistedEmail,
 } from "./guest-emails";
 import type { RenderedEmail } from "./email-layout";
@@ -89,6 +90,14 @@ export function emailPreviews(
       },
       w,
       true,
+    ),
+    thanks: thanksEmail(
+      {
+        ...place,
+        photosUrl: "https://photos.app.goo.gl/example",
+        againUrl: `${SITE}/c/romsey`,
+      },
+      w,
     ),
     moved: movedEmail({ ...place, oldStartsAt: "2027-01-01T19:00:00Z" }, w),
     skipped: skippedEmail({ ...place, siteUrl: SITE }, w),

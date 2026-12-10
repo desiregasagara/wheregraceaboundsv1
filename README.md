@@ -326,10 +326,17 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   with _first time_, _returning_ and _regular_ badges and who brought them;
   approve or decline newcomers; remove someone who can't come (the chair
   passes on); the waitlist; **Seat a guest**, with a warning before adding a
-  chair past capacity, and a choice whether the site emails them (unticking
-  "Email them their seat and the location" sends them nothing about the
-  evening, `rsvps.quiet`, migration 0016; Message guests still reaches them); recording who came, and adding anyone who came but wasn't on the
+  chair past capacity, and a choice of which emails the site sends them (their seat now; the
+  location and anything that changes; a thank-you after), all ticked unless
+  the Pair unticks them (`rsvps.email_seat`, `email_updates`, `email_thanks`,
+  migration 0017; Message guests still reaches everyone); **Photos from the
+  evening**, a link to a shared album for the thank-you; recording who came, and adding anyone who came but wasn't on the
   list; **Message guests** (below); skipping the date (guests are told).
+- **Thank you for coming** (`src/lib/server/thanks-emails.ts`, hourly): the
+  morning after (once the gathering is completed, within a week), each guest
+  marked as came is thanked, in HQ's wording, with a "See the photos" button
+  if the Pair has added an album link, and a way to choose their next evening.
+  Marking who came is what sends it.
 - **Message guests:** the Pair writes a subject and message to everyone with a
   chair (after the evening, everyone who came), and the waitlist if they choose.
   Each guest gets their own email in the branded layout

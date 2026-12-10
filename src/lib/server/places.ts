@@ -38,7 +38,9 @@ import {
   nextGatheringOfCircle,
   seat,
   upsertPerson,
+  type GuestEmails,
   type Source,
+  ALL_EMAILS,
   KEPT_UNTIL_HOURS,
   fillFromWaitlist,
 } from "./seats";
@@ -129,14 +131,14 @@ export type Via =
    */
   | { kind: "friend"; gatheringId: string; token: string; instead?: string }
   /**
-   * The Pair seats someone they invited ("Seat a guest"). Quiet: they're
-   * told nothing by email (the Pair has told them, or will).
+   * The Pair seats someone they invited ("Seat a guest"), choosing which
+   * emails they get (all, unless said: the Pair may tell them themselves).
    */
   | {
       kind: "pair";
       gatheringId: string;
       pastCapacity?: boolean;
-      quiet?: boolean;
+      emails?: GuestEmails;
     };
 
 export type PlaceRequest = {
@@ -543,7 +545,7 @@ export async function requestPlace(
       personId,
       source,
       pastCapacity: via.kind === "pair" && via.pastCapacity === true,
-      quiet: via.kind === "pair" && via.quiet === true,
+      emails: via.kind === "pair" ? via.emails : undefined,
       invitedByPersonId:
         invitedByPersonId === personId ? null : invitedByPersonId,
     },
@@ -555,9 +557,17 @@ export async function requestPlace(
     sendUpdatesOnly(deps, request, personId, name);
     return { outcome: "already", gathering: summary(g) };
   }
-  // A quiet place: the Pair is telling them themselves.
-  if (via.kind === "pair" && via.quiet)
+  const emails = (via.kind === "pair" && via.emails) || ALL_EMAILS;
+  if (!emails.seat) {
+    // The Pair is telling them about their seat themselves.
+    if (
+      emails.updates &&
+      result.outcome === "seated" &&
+      withinAddressWindow(deps, g.startsAt)
+    )
+      sendAddressesSoon(deps);
     return { outcome: result.outcome, gathering: summary(g) };
+  }
 
   const to = request.email.trim().toLowerCase();
   const data = {
@@ -679,15 +689,19 @@ export async function cancelPlace(
 
 /** Who holds a place, with what their emails need. */
 /**
- * Who holds a place, with the email the site may write to about it: none
- * for a quiet place (the Pair chose not to email them), so no automatic
- * email (moved, skipped, a chair opened up...) reaches them.
+ * Who holds a place, with the email the site may write to about it: none if
+ * the Pair chose they shouldn't get this kind of email (GuestEmails), so an
+ * automatic email (moved, skipped, a chair opened up...) passes them by.
  */
-export async function placeHolder(db: D1Database, rsvpId: number) {
+export async function placeHolder(
+  db: D1Database,
+  rsvpId: number,
+  about: "seat" | "updates" = "updates",
+) {
   return db
     .prepare(
       `SELECT r.id AS rsvpId, r.link_version AS linkVersion, p.id AS personId, p.name,
-              CASE WHEN r.quiet THEN NULL ELSE p.email END AS email
+              CASE WHEN r.email_${about} THEN p.email END AS email
          FROM rsvps r JOIN people p ON p.id = r.person_id WHERE r.id = ?`,
     )
     .bind(rsvpId)
@@ -730,7 +744,7 @@ export async function seatFromOpenedChairs(deps: Deps): Promise<number> {
  * Pair), and sends the location at once if it's within 48 hours.
  */
 export async function notifyPromoted(deps: Deps, g: Details, rsvpId: number) {
-  const promoted = await placeHolder(deps.db, rsvpId);
+  const promoted = await placeHolder(deps.db, rsvpId, "seat");
   if (!promoted?.email) return;
   const addressFollows = withinAddressWindow(deps, g.startsAt);
   const data = await placeEmailData(deps, promoted, g);
