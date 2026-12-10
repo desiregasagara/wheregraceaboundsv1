@@ -4,7 +4,12 @@ import type { Email } from "../lib/server/email";
 import { sendAddressEmails } from "../lib/server/address-emails";
 import { sendGuestThanks } from "../lib/server/thanks-emails";
 import { sendPairDigests } from "../lib/server/pair-digest";
-import { requestPlace, type Deps } from "../lib/server/places";
+import {
+  requestPlace,
+  seatWithoutEmail,
+  type Deps,
+} from "../lib/server/places";
+import { whatsappMessages } from "../lib/server/whatsapp-messages";
 import {
   addGathering,
   moveToLocation,
@@ -1177,5 +1182,137 @@ describe("thanking guests who came", () => {
     expect(
       await sendGuestThanks(deps(new Date("2026-12-30T09:00:00Z")).d),
     ).toBe(0);
+  });
+});
+
+describe("seating a guest with no email", () => {
+  const DAY_BEFORE = new Date("2026-12-10T12:00:00Z");
+
+  it("seats them with just a name and phone, and emails no one", async () => {
+    const { d, sent, settle } = deps(DAY_BEFORE);
+    const result = await seatWithoutEmail(d, {
+      gatheringId: "cam-dec",
+      name: "  Mama   Ruth ",
+      phone: "07700 900123",
+      personId: null,
+      pastCapacity: true,
+    });
+    expect(result).toMatchObject({ outcome: "seated" });
+    await settle();
+    await sendAddressEmails({ ...d, pause: async () => {} });
+    expect(sent).toEqual([]);
+    expect(
+      await db
+        .prepare(
+          "SELECT name, email, phone FROM people WHERE name = 'Mama Ruth'",
+        )
+        .first(),
+    ).toEqual({ name: "Mama Ruth", email: null, phone: "07700 900123" });
+  });
+
+  it("seats someone already on record, if the Pair said it's them", async () => {
+    const { d } = deps(DAY_BEFORE);
+    const known = (await db
+      .prepare("INSERT INTO people (name) VALUES ('Ruth Banda') RETURNING id")
+      .first<{ id: number }>())!.id;
+    const result = await seatWithoutEmail(d, {
+      gatheringId: "cam-dec",
+      name: "Ruth",
+      phone: "07700 900999",
+      personId: known,
+      pastCapacity: true,
+    });
+    expect(result).toEqual({ outcome: "seated", personId: known });
+    expect(
+      await db
+        .prepare("SELECT phone FROM people WHERE id = ?")
+        .bind(known)
+        .first(),
+    ).toEqual({ phone: "07700 900999" });
+  });
+
+  it("asks before seating past a full room, and needs a name", async () => {
+    const { d } = deps(DAY_BEFORE);
+    await seatAt(d, "Ada");
+    await seatAt(d, "Ben"); // the room holds 2
+    expect(
+      await seatWithoutEmail(d, {
+        gatheringId: "cam-dec",
+        name: "Cy",
+        phone: "",
+        personId: null,
+        pastCapacity: false,
+      }),
+    ).toMatchObject({ outcome: "full" });
+    expect(
+      await seatWithoutEmail(d, {
+        gatheringId: "cam-dec",
+        name: " ",
+        phone: "",
+        personId: null,
+        pastCapacity: true,
+      }),
+    ).toEqual({ outcome: "invalid" });
+  });
+});
+
+describe("sending on WhatsApp", () => {
+  const guestsOf = async () =>
+    (await roster(db, await cambridge(), "cam-dec")).filter(
+      (g) => g.status === "confirmed",
+    );
+
+  it("offers their seat, the location and a change of place before the evening, in the emails' words", async () => {
+    const { d } = deps(new Date("2026-12-10T12:00:00Z"));
+    await seatWithoutEmail(d, {
+      gatheringId: "cam-dec",
+      name: "Mama Ruth",
+      phone: "07700 900123",
+      personId: null,
+      pastCapacity: true,
+    });
+    const ruth = (await guestsOf()).find((g) => g.name === "Mama Ruth")!;
+    const messages = (
+      await whatsappMessages(d, await cambridge(), "cam-dec", [ruth], null)
+    ).get(ruth.rsvpId)!;
+    expect(messages.map((m) => m.label)).toEqual([
+      "Their seat",
+      "The location",
+      "A change of place",
+    ]);
+    const text = (url: string) =>
+      decodeURIComponent(new URL(url).searchParams.get("text")!);
+    expect(
+      messages[0]!.url.startsWith("https://wa.me/447700900123?text="),
+    ).toBe(true);
+    expect(text(messages[0]!.url)).toContain("Hi Mama,");
+    expect(text(messages[1]!.url)).toContain("1 Usual Street");
+    expect(text(messages[2]!.url)).toContain("unforeseen circumstances");
+  });
+
+  it("offers a thank-you after the evening, and nothing without a phone", async () => {
+    const { d } = deps(new Date("2026-12-12T09:00:00Z"));
+    const later = deps(new Date("2026-12-10T12:00:00Z")).d;
+    await seatWithoutEmail(later, {
+      gatheringId: "cam-dec",
+      name: "Mama Ruth",
+      phone: "07700 900123",
+      personId: null,
+      pastCapacity: true,
+    });
+    const guests = await guestsOf();
+    const found = await whatsappMessages(
+      d,
+      await cambridge(),
+      "cam-dec",
+      guests,
+      null,
+    );
+    const ruth = guests.find((g) => g.name === "Mama Ruth")!;
+    expect(found.get(ruth.rsvpId)!.map((m) => m.label)).toEqual([
+      "Thank you for coming",
+    ]);
+    // Guests with no phone aren't offered anything.
+    expect(found.size).toBe(1);
   });
 });

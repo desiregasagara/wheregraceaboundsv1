@@ -336,7 +336,12 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
   asks "Have you welcomed them before?", and the guest list asks "Same
   person?" about any that slipped through. Yes joins the records (keeping the
   one with an email, their evenings, details and fuller name; links already
-  emailed still work); no is remembered; recording who came, and adding anyone who came but wasn't on the
+  emailed still work); no is remembered. A guest can be seated with no email
+  (just a name, and a phone if they have one): the site emails them nothing,
+  and **Send on WhatsApp** beside anyone with a phone opens WhatsApp with the
+  same words as the emails written (their seat, the location, a change of
+  place, thank you), for the Pair to send themselves (`src/lib/whatsapp.ts`,
+  `whatsapp-messages.ts`); the Circle's home page has **Add a guest**; recording who came, and adding anyone who came but wasn't on the
   list; **Message guests** (below); skipping the date (guests are told).
 - **Thank you for coming** (`src/lib/server/thanks-emails.ts`, hourly): the
   morning after (once the gathering is completed, within a week), each guest

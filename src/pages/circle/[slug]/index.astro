@@ -433,10 +433,18 @@ const todo: { text: string; href: string }[] = [
             </div>
           </div>
 
-          <div class="mt-6 flex items-center gap-6">
+          <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             <a href={`${base}/${next.id}`} class="btn-primary">
               {next.status === "open" ? "Guest list" : "Who came"}
             </a>
+            {next.status === "open" && !asMentor && (
+              <a
+                href={`${base}/${next.id}#seat`}
+                class="text-sm underline underline-offset-2"
+              >
+                Add a guest
+              </a>
+            )}
             {next.seated > 0 && (
               <a
                 href={`${base}/${next.id}#message`}

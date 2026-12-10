@@ -215,6 +215,83 @@ export async function gatheringDetails(
   };
 }
 
+/** A full room, for the Pair to be asked before seating someone past it. */
+async function roomFull(
+  db: D1Database,
+  gatheringId: string,
+): Promise<{ outcome: "full"; seated: number; capacity: number } | null> {
+  const room = await db
+    .prepare(
+      `SELECT g.capacity,
+              (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed') AS seated
+         FROM gatherings g WHERE g.id = ?`,
+    )
+    .bind(gatheringId)
+    .first<{ capacity: number; seated: number }>();
+  return room && room.seated >= room.capacity
+    ? { outcome: "full", seated: room.seated, capacity: room.capacity }
+    : null;
+}
+
+/**
+ * The Pair seats someone who gave no email ("Seat a guest" with only a name,
+ * and perhaps a phone): the site emails them nothing, and the Pair can send
+ * them the same words on WhatsApp (whatsapp.ts). `personId`: someone already
+ * on record, if the Pair said it's them (people-merge.ts).
+ */
+export async function seatWithoutEmail(
+  deps: Deps,
+  input: {
+    gatheringId: string;
+    name: string;
+    phone: string;
+    personId: number | null;
+    pastCapacity: boolean;
+  },
+): Promise<
+  | {
+      outcome: "seated" | "waitlisted" | "pending" | "already" | "closed";
+      personId: number;
+    }
+  | { outcome: "full"; seated: number; capacity: number }
+  | { outcome: "invalid" }
+> {
+  const { db, now } = deps;
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const phone = input.phone.trim().slice(0, 30) || null;
+  if (!name || name.length > 80) return { outcome: "invalid" };
+  if (!input.pastCapacity) {
+    const full = await roomFull(db, input.gatheringId);
+    if (full) return full;
+  }
+  const personId = input.personId
+    ? ((
+        await db
+          .prepare(
+            "UPDATE people SET phone = COALESCE(phone, ?2) WHERE id = ?1 RETURNING id",
+          )
+          .bind(input.personId, phone)
+          .first<{ id: number }>()
+      )?.id ?? null)
+    : (await db
+        .prepare("INSERT INTO people (name, phone) VALUES (?, ?) RETURNING id")
+        .bind(name, phone)
+        .first<{ id: number }>())!.id;
+  if (!personId) return { outcome: "invalid" };
+  const result = await seat(
+    db,
+    {
+      gatheringId: input.gatheringId,
+      personId,
+      source: "pair_added",
+      pastCapacity: input.pastCapacity,
+      emails: { seat: false, updates: false, thanks: false },
+    },
+    now,
+  );
+  return { outcome: result.outcome, personId };
+}
+
 const summary = ({
   id,
   startsAt,
@@ -435,21 +512,8 @@ export async function requestPlace(
     gatheringId = via.gatheringId;
     source = "pair_added";
     if (!via.pastCapacity) {
-      const room = await db
-        .prepare(
-          `SELECT g.capacity,
-                  (SELECT COUNT(*) FROM rsvps r WHERE r.gathering_id = g.id AND r.status = 'confirmed') AS seated
-             FROM gatherings g WHERE g.id = ?`,
-        )
-        .bind(gatheringId)
-        .first<{ capacity: number; seated: number }>();
-      if (room && room.seated >= room.capacity) {
-        return {
-          outcome: "full",
-          seated: room.seated,
-          capacity: room.capacity,
-        };
-      }
+      const full = await roomFull(db, gatheringId);
+      if (full) return full;
     }
   } else {
     invitedByPersonId = await readFriendToken(
