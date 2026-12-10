@@ -190,7 +190,8 @@ export async function inviteToHost(
 }
 
 /** How many gatherings the Circle has held. */
-async function gatheringsHeld(db: D1Database, circleId: string) {
+/** Gatherings a Circle has held. */
+export async function gatheringsHeld(db: D1Database, circleId: string) {
   const row = await db
     .prepare(
       "SELECT COUNT(*) AS n FROM gatherings WHERE circle_id = ? AND status = 'completed'",

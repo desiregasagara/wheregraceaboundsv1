@@ -209,17 +209,32 @@ end it lists the city's regulars: people who came on at least 3 of the city's la
 
 HQ's pages, for the emails in `HQ_EMAILS`.
 
-**The network** (`/admin`, `src/lib/server/health.ts`) is the whole movement on
-one page: what's worth a look (a failing or late job, a Circle that's full
-three times running, quiet, or waiting for its Pair to sign in); totals
-(active Circles, generations, gatherings held, people who've come, how many
-came back, regulars, Pairs and apprentices); the **family tree**, each Circle
-under the one that commissioned it, with its generation, gatherings held, how
-full lately, guests who came back and regulars; **cities**, with the next
-night and the people waiting for a gathering; and the **scheduled jobs**, each
-with when it last worked (the `job_runs` table). "Came back" and "regular"
-count nights in a city, whichever of its Circles someone went to. Numbers
-only: no guest's details.
+**Overview** (`/admin`, `src/lib/server/health.ts`) is for seeing how it's
+going and acting only where HQ is needed. It opens with growth, so the first
+thing HQ sees is the fruit, then where HQ can help. In order:
+
+- **The last 90 days**, in a sentence: gatherings held, new faces welcomed,
+  new Circles begun (and how many a Pair commissioned), Circles released by
+  their Mentor Pair. Then four headline numbers (Circles meeting,
+  generations, people welcomed, how many came back), the rest in a line
+  below, and **Ready to multiply**: Circles full every time lately.
+
+- **Where HQ can help:** a failing or late job, people waiting in a city, and Circles
+  with something only HQ can sort (`forHq`): paused, no Pair, no Mentor Pair,
+  gone quiet for 75 days. A new Circle's early signs (not signed in, no date
+  open) go to its Mentor Pair instead, and HQ's own new Circles are given 14
+  days (`HQ_GRACE_DAYS`) before they show. "All's well" when there's nothing. Wording throughout is about the next
+  step, not what's missing ("Ready for its next date to be set").
+
+- **Circles**, as the family tree: one line each, under the one that
+  commissioned it, marked "HQ can help" or "new, walked with by its Mentor Pair".
+- **Cities**, with the next night and people waiting, who can be passed to a
+  Pair.
+- **System**, folded away unless a job is failing: each scheduled job and when
+  it last worked (the `job_runs` table).
+
+"Came back" and "regular" count nights in a city, whichever of its Circles
+someone went to. Numbers only: no guest's details.
 
 HQ's tools (`src/lib/server/hq.ts`), each recorded in the change log:
 
@@ -227,10 +242,13 @@ HQ's tools (`src/lib/server/hq.ts`), each recorded in the change log:
   behalf of a Pair (recorded as started from their Circle, copying its
   rhythm). It starts on the homepage's schedule, pending until one of its
   Pair signs in, and they get the same welcome as a commissioned Pair.
-- **A Circle's page** (`/admin/circles/<slug>`): its numbers and family; who
-  leads it (add someone as Pair or apprentice, who's emailed to sign in;
-  change roles; take someone off the team, which locks them out at once; a
-  Circle always keeps one of its Pair); how many browsers each is signed in on.
+- **A Circle's page** (`/admin/circles/<slug>`): what needs HQ, its Mentor
+  Pair, its numbers and the Circles it started; who leads it, with each
+  person's changes under **Change** (role; email in every Circle; sign out
+  everywhere; take off the team, which locks them out at once; a Circle always
+  keeps one of its Pair) and **Add someone**; its latest changes; and, set
+  apart under "If something's wrong", walking with it longer or releasing it,
+  and pausing it.
 - **Pause** a Circle, e.g. while a concern is looked into: it takes no new
   guests and opens no dates, its share link stops working, and nothing goes
   out about its coming evenings (the address email, "Still coming?", the
@@ -278,11 +296,21 @@ Where each Circle's Pair runs their gatherings, made for a phone (it can be adde
 to the home screen, `public/circle.webmanifest`). After signing in, a Pair sees
 their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
 
-- **Overview:** built around the next gathering: its chairs taken, newcomers
-  waiting for a yes, and where it meets (changed in one tap). Then the later
-  dates, each with its own location; **Add a date** by hand, for an extra
-  evening or a Circle without a rhythm; the share link with a QR code; and tiles
-  for everything else. HQ also sees a link to `/admin` in the header.
+- **Overview**, in the order a Pair needs it:
+  - Under its name, what it has grown to: gatherings so far, people welcomed,
+    how many came back, Circles sent out.
+  - **Welcome**, for a new Circle until it's ready: add where you meet,
+    choose when (a rhythm, or one date), invite your first guests. Each step
+    ticks itself off.
+    - **Your next steps**: mark who came last time, newcomers waiting for a yes, dates
+      with no place yet. Only shown when there's something.
+  - The next gathering: chairs taken, where it meets (changed in one tap), the
+    guest list and messaging guests.
+  - **Making disciples**: commissioning a new Pair (or how many of the 3
+    gatherings are held), regulars who might be ready, and the Circles it's
+    Mentor Pair to.
+  - The later dates; **Add a date** by hand; the share link with a QR code; and
+    links to everything else. HQ also sees a link to `/admin` in the header.
 - **A gathering:** where, when and how many first (choose one of the Circle's
   locations; its chairs fill in and can be changed for that date); who's coming,
   with _first time_, _returning_ and _regular_ badges and who brought them;
@@ -327,7 +355,8 @@ their Circle (`src/pages/circle/`, logic in `src/lib/server/workspace.ts`):
 - **Warnings:** a date within two weeks with no location yet is flagged on the
   overview, since locations often change from one gathering to the next.
 
-- **Growing** (`src/lib/server/growth.ts`): Pairs disciple Pairs.
+- **Making disciples** (`grow.astro`, `src/lib/server/growth.ts`): Pairs
+  disciple Pairs. Commissioning comes first.
   - _Regulars who might be ready_: the city's regulars who've come to this
     Circle, have an email and aren't leading yet, most faithful first (with how
     many people they've brought).
@@ -610,7 +639,8 @@ Add new tests there as `*.test.ts` files.
 Problems are reported by email to `HQ_EMAILS`, with subjects starting
 "[Where Grace Abounds]". Three places tell you most things:
 
-- **Job status:** **Scheduled jobs** on `/admin`: each job's state (working,
+- **Job status:** **System** at the bottom of `/admin` (open by itself when a
+  job needs a look): each job's state (working,
   failing, late, not run yet), when it last worked and its last error. Or:
   `npm exec --yes -- wrangler d1 execute wga-db --remote --config wrangler.jsonc --command "SELECT * FROM job_runs"`
 - **Logs:** Cloudflare dashboard → Workers & Pages → the Worker → **Logs**.
@@ -651,7 +681,7 @@ be corrected or sent again.
 
 **A Pair has a new email address.** For one Circle, whoever looks after its team
 can correct it on its Team page. For every Circle at once: the Circle's page in
-`/admin` → **Change email**. It moves them in every Circle they help lead, keeps their role, signs
+`/admin` → **Change** under their name → **Change their email, in every Circle**. It moves them in every Circle they help lead, keeps their role, signs
 the old address out everywhere, emails the new one a link to sign in, and tells
 the old one (if it was ever used), in case the request wasn't really theirs.
 Check a request like this with the person, by phone or face to face, before

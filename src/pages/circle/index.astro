@@ -15,10 +15,10 @@ if (
   return Astro.redirect(`/circle/${viewer.circles[0]!.slug}`, 302);
 }
 const statusLabel: Record<string, string> = {
-  pending: "Waiting for its Pair to sign in",
+  pending: "Getting ready",
   active: "Active",
   resting: "Resting",
-  paused: "Paused by HQ",
+  paused: "Paused by HQ for now",
 };
 ---
 

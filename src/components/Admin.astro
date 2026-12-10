@@ -13,7 +13,7 @@ interface Props {
 const { title, message, problem } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, "");
 const links: [href: string, label: string][] = [
-  ["/admin", "Network"],
+  ["/admin", "Overview"],
   ["/admin/people", "Pairs and hosts"],
   ["/admin/emails", "Emails"],
   ["/admin/changes", "Changes"],
@@ -41,7 +41,7 @@ const links: [href: string, label: string][] = [
           </a>
         ))}
         <a href="/circle" class="underline underline-offset-2">
-          Circles
+          Your Circle
         </a>
       </div>
       <form method="post" action="/sign-out">

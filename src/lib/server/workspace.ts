@@ -975,3 +975,29 @@ export function datesWithoutLocation(
       g.status === "open",
   );
 }
+
+/**
+ * What a Circle has grown to, for the line under its name: gatherings held,
+ * different people who've come, and how many of them came back to it.
+ */
+export async function circleStory(
+  db: D1Database,
+  circleId: string,
+): Promise<{ held: number; welcomed: number; cameBack: number }> {
+  const row = await db
+    .prepare(
+      `WITH came AS (
+         SELECT r.person_id, COUNT(*) AS times FROM rsvps r
+           JOIN gatherings g ON g.id = r.gathering_id
+          WHERE g.circle_id = ?1 AND g.status = 'completed' AND r.attended = 1
+          GROUP BY r.person_id
+       )
+       SELECT (SELECT COUNT(*) FROM gatherings
+                WHERE circle_id = ?1 AND status = 'completed') AS held,
+              (SELECT COUNT(*) FROM came) AS welcomed,
+              (SELECT COUNT(*) FROM came WHERE times >= 2) AS cameBack`,
+    )
+    .bind(circleId)
+    .first<{ held: number; welcomed: number; cameBack: number }>();
+  return row ?? { held: 0, welcomed: 0, cameBack: 0 };
+}

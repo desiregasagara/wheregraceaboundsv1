@@ -9,6 +9,7 @@
 // who came to two different Circles in Cambridge came back.
 
 import { dbTime } from "../time";
+import { isWalking } from "./discipling";
 import { FULL_STREAK } from "./growth";
 
 /** Days without a gathering, with none coming up, before a Circle looks quiet. */
@@ -49,8 +50,14 @@ export type CircleHealth = {
   walkWithUntil: string | null;
   /** Walked with, but its parent is paused or has no Pair: HQ's to walk with. */
   noMentor: boolean;
-  /** Things HQ might look at, in words; empty when all is well. */
+  /** Everything worth knowing about it, in words; empty when all is well. */
   flags: string[];
+  /**
+   * Of those, what HQ itself needs to act on. A new Circle's early signs go to
+   * its Mentor Pair instead (walk-with-jobs.ts), a Circle just starting is
+   * given time, and "full every time" is good news, not a problem.
+   */
+  forHq: string[];
 };
 
 export type TreeNode = CircleHealth & { children: TreeNode[] };
@@ -61,6 +68,13 @@ export type NetworkTotals = {
   cities: number;
   held: number;
   heldLast90Days: number;
+  /** People who came to a gathering for the first time in the last 90 days. */
+  newPeopleLast90Days: number;
+  /** Circles started in the last 90 days, and of those commissioned by a Pair. */
+  startedLast90Days: number;
+  commissionedLast90Days: number;
+  /** Circles whose Mentor Pair released them in the last 90 days. */
+  releasedLast90Days: number;
   /** Different people who've come to a gathering. */
   people: number;
   /** Of those, how many came on two or more nights in a city. */
@@ -141,7 +155,7 @@ export async function circlesHealth(
     )
     .bind(dbTime(now))
     .all<
-      Omit<CircleHealth, "keepsFilling" | "flags" | "noMentor"> & {
+      Omit<CircleHealth, "keepsFilling" | "flags" | "forHq" | "noMentor"> & {
         fullOfRecent: number;
         ofRecent: number;
         noMentor: number;
@@ -150,30 +164,49 @@ export async function circlesHealth(
   return results.map(({ fullOfRecent, ofRecent, noMentor, ...c }) => {
     const keepsFilling = ofRecent === FULL_STREAK && fullOfRecent === ofRecent;
     const full = { ...c, keepsFilling, noMentor: !!noMentor };
-    return { ...full, flags: flagsFor(full, now) };
+    const flags = flagList(full, now);
+    return {
+      ...full,
+      flags: flags.map((f) => f.text),
+      forHq: forHq(full, flags, now).map((f) => f.text),
+    };
   });
 }
 
-/** What HQ might look at about a Circle, in words. */
-export function flagsFor(
-  c: Pick<
-    CircleHealth,
-    | "status"
-    | "pairs"
-    | "held"
-    | "lastHeldAt"
-    | "nextAt"
-    | "keepsFilling"
-    | "noMentor"
-  >,
-  now: Date,
-): string[] {
-  const flags: string[] = [];
-  if (c.status === "paused") flags.push("Paused by HQ");
-  if (c.pairs === 0) flags.push("No Pair");
-  if (c.status === "pending") flags.push("Its Pair hasn't signed in yet");
+type FlagKey =
+  | "paused"
+  | "no-pair"
+  | "pending"
+  | "no-mentor"
+  | "quiet"
+  | "no-date"
+  | "filling";
+type Flag = { key: FlagKey; text: string };
+
+type Flaggable = Pick<
+  CircleHealth,
+  | "status"
+  | "pairs"
+  | "held"
+  | "lastHeldAt"
+  | "nextAt"
+  | "keepsFilling"
+  | "noMentor"
+>;
+
+function flagList(c: Flaggable, now: Date): Flag[] {
+  const flags: Flag[] = [];
+  if (c.status === "paused")
+    flags.push({ key: "paused", text: "Paused by HQ for now" });
+  if (c.pairs === 0)
+    flags.push({ key: "no-pair", text: "Needs a Pair to lead it" });
+  if (c.status === "pending")
+    flags.push({ key: "pending", text: "Waiting for its Pair to sign in" });
   if (c.noMentor)
-    flags.push("No Mentor Pair: its parent is paused or has no Pair");
+    flags.push({
+      key: "no-mentor",
+      text: "Needs a Mentor Pair: the Circle that started it is paused or has no Pair",
+    });
   if (c.status === "active") {
     if (!c.nextAt) {
       const quiet =
@@ -182,14 +215,54 @@ export function flagsFor(
           QUIET_AFTER_DAYS * 86_400_000;
       flags.push(
         c.held && quiet
-          ? `No gathering for over ${QUIET_AFTER_DAYS} days, and none coming up`
-          : "No date open",
+          ? {
+              key: "quiet",
+              text: `Hasn't met for over ${QUIET_AFTER_DAYS} days: worth checking in with its Pair`,
+            }
+          : { key: "no-date", text: "Ready for its next date to be set" },
       );
     }
     if (c.keepsFilling)
-      flags.push(`Full ${FULL_STREAK} times running: time to multiply?`);
+      flags.push({
+        key: "filling",
+        text: `Full ${FULL_STREAK} times running: ready to multiply`,
+      });
   }
   return flags;
+}
+
+/** Everything worth knowing about a Circle, in words. */
+export function flagsFor(c: Flaggable, now: Date): string[] {
+  return flagList(c, now).map((f) => f.text);
+}
+
+/** Days a Circle is given before HQ is shown it hasn't started or has no date. */
+export const HQ_GRACE_DAYS = 14;
+
+/** Which of a Circle's flags are HQ's to act on (see CircleHealth.forHq). */
+function forHq(
+  c: Flaggable & Pick<CircleHealth, "parentId" | "walkWithUntil" | "createdAt">,
+  flags: Flag[],
+  now: Date,
+): Flag[] {
+  const mentored =
+    !c.noMentor &&
+    isWalking(
+      {
+        parentCircleId: c.parentId,
+        status: c.status,
+        walkWithUntil: c.walkWithUntil,
+      },
+      now,
+    );
+  const since = (at: string) =>
+    now.getTime() - new Date(at).getTime() > HQ_GRACE_DAYS * 86_400_000;
+  return flags.filter((f) => {
+    if (f.key === "filling") return false;
+    if (f.key === "pending" || f.key === "no-date")
+      return !mentored && since(c.lastHeldAt ?? c.createdAt);
+    return true;
+  });
 }
 
 /**
@@ -228,7 +301,11 @@ export async function networkTotals(
     .prepare(
       `SELECT
          (SELECT COUNT(*) FROM gatherings WHERE status = 'completed') AS held,
-         (SELECT COUNT(*) FROM gatherings WHERE status = 'completed' AND starts_at > ?) AS heldLast90Days,
+         (SELECT COUNT(*) FROM gatherings WHERE status = 'completed' AND starts_at > ?1) AS heldLast90Days,
+         (SELECT COUNT(*) FROM (
+            SELECT r.person_id FROM rsvps r JOIN gatherings g ON g.id = r.gathering_id
+             WHERE r.attended = 1 AND g.status = 'completed'
+             GROUP BY r.person_id HAVING MIN(g.starts_at) > ?1)) AS newPeopleLast90Days,
          (SELECT COUNT(DISTINCT person_id) FROM attendance) AS people,
          (SELECT COUNT(DISTINCT person_id) FROM attendance WHERE times_attended >= 2) AS cameBack,
          (SELECT COUNT(DISTINCT person_id) FROM attendance WHERE is_regular) AS regulars,
@@ -236,12 +313,31 @@ export async function networkTotals(
          (SELECT COUNT(DISTINCT email) FROM circle_members WHERE role = 'apprentice') AS apprentices`,
     )
     .bind(since)
-    .first<Omit<NetworkTotals, "circles" | "generations" | "cities">>();
+    .first<
+      Omit<
+        NetworkTotals,
+        | "circles"
+        | "generations"
+        | "cities"
+        | "startedLast90Days"
+        | "commissionedLast90Days"
+        | "releasedLast90Days"
+      >
+    >();
+  const recent = (at: string | null) => !!at && at > since && at <= dbTime(now);
   const byStatus = { pending: 0, active: 0, resting: 0, paused: 0 };
   for (const c of circles) byStatus[c.status]++;
   return {
     held: row?.held ?? 0,
     heldLast90Days: row?.heldLast90Days ?? 0,
+    newPeopleLast90Days: row?.newPeopleLast90Days ?? 0,
+    startedLast90Days: circles.filter((c) => recent(c.createdAt)).length,
+    commissionedLast90Days: circles.filter(
+      (c) => c.parentId && recent(c.createdAt),
+    ).length,
+    releasedLast90Days: circles.filter(
+      (c) => c.parentId && c.status !== "pending" && recent(c.walkWithUntil),
+    ).length,
     people: row?.people ?? 0,
     cameBack: row?.cameBack ?? 0,
     regulars: row?.regulars ?? 0,

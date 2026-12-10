@@ -1,56 +1,76 @@
 ---
-// HQ's family tree of Circles (/admin): each Circle with how it's doing, and
-// the Circles its Pair commissioned nested beneath it. Numbers only.
+// HQ's family tree of Circles (/admin): one line each (name, and how it's
+// doing in a few numbers), with the Circles its Pair commissioned nested
+// beneath it. Where HQ can help is marked; the detail is on its page.
+import { isWalking } from "../lib/server/discipling";
 import type { TreeNode } from "../lib/server/health";
 import { describeLocalDate } from "../lib/time";
 
 interface Props {
   nodes: TreeNode[];
+  now: Date;
 }
-const { nodes } = Astro.props;
-const day = (utc: string | null, zone: string) =>
-  utc ? describeLocalDate(utc, zone) : null;
-const percent = (n: number | null) =>
-  n === null ? null : `${Math.round(n * 100)}%`;
+const { nodes, now } = Astro.props;
+const day = (utc: string, zone: string) =>
+  describeLocalDate(utc, zone).replace(/^\w+ /, "");
+const STATUS: Record<string, string> = {
+  pending: "getting ready",
+  resting: "resting",
+  paused: "paused",
+};
+const walked = (c: TreeNode) =>
+  isWalking(
+    {
+      parentCircleId: c.parentId,
+      status: c.status,
+      walkWithUntil: c.walkWithUntil,
+    },
+    now,
+  );
 ---
 
 <ul class="divide-y">
   {nodes.map((c) => (
     <li class="py-3">
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-        <a
-          href={`/admin/circles/${c.slug}`}
-          class="font-medium underline-offset-2 hover:underline"
-        >
-          {c.name}
-        </a>
+        <span>
+          <a
+            href={`/admin/circles/${c.slug}`}
+            class="font-medium underline-offset-2 hover:underline"
+          >
+            {c.name}
+          </a>
+          {STATUS[c.status] && (
+            <span class="ml-2 text-xs text-muted-foreground">
+              {STATUS[c.status]}
+            </span>
+          )}
+          {c.forHq.length > 0 && (
+            <span class="ml-2 text-xs font-medium text-primary">
+              HQ can help
+            </span>
+          )}
+        </span>
         <span class="text-xs text-muted-foreground">
-          {c.city}
-          {c.area && `, ${c.area}`} · generation {c.generation}
-          {c.status !== "active" && ` · ${c.status}`}
+          {c.status === "pending"
+            ? "first evening ahead"
+            : [
+                `${c.held} held`,
+                c.recentFill !== null &&
+                  `${Math.round(c.recentFill * 100)}% full`,
+                c.nextAt && `next ${day(c.nextAt, c.timezone)}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
         </span>
       </div>
       <p class="text-sm text-muted-foreground">
-        {c.pairNames}
-        {c.apprentices > 0 &&
-          ` · ${c.apprentices} ${c.apprentices === 1 ? "apprentice" : "apprentices"}`}
+        {c.pairNames} · {c.city}
+        {walked(c) && " · new, walked with by its Mentor Pair"}
       </p>
-      <p class="mt-1 text-sm">
-        {c.held} held
-        {c.lastHeldAt && ` (last ${day(c.lastHeldAt, c.timezone)})`}
-        {c.recentFill !== null && ` · ${percent(c.recentFill)} full lately`}
-        {c.guests > 0 &&
-          ` · ${c.guests} ${c.guests === 1 ? "guest" : "guests"}, ${c.cameBack} came back, ${c.regulars} ${c.regulars === 1 ? "regular" : "regulars"}`}
-        {c.nextAt && ` · next ${day(c.nextAt, c.timezone)}`}
-      </p>
-      {c.flags.length > 0 && (
-        <p class="mt-1 text-sm font-medium text-primary">
-          {c.flags.join(" · ")}
-        </p>
-      )}
       {c.children.length > 0 && (
         <div class="mt-2 border-l-2 border-border pl-4">
-          <Astro.self nodes={c.children} />
+          <Astro.self nodes={c.children} now={now} />
         </div>
       )}
     </li>

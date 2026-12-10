@@ -10,6 +10,7 @@ import {
   networkTotals,
   type CircleHealth,
 } from "../lib/server/health";
+import { dbTime } from "../lib/time";
 import { testDatabase } from "./helpers/d1";
 
 let db: D1Database;
@@ -107,14 +108,14 @@ describe("each Circle's health", () => {
   it("flags what HQ might look at", async () => {
     const c = await bySlug();
     expect(c.get("romsey")!.flags).toEqual([
-      "Full 3 times running: time to multiply?",
+      "Full 3 times running: ready to multiply",
     ]);
     expect(c.get("mill-road")!.flags).toEqual([
-      "No gathering for over 75 days, and none coming up",
+      "Hasn't met for over 75 days: worth checking in with its Pair",
     ]);
     expect(c.get("ely")!.flags).toEqual([
-      "No Pair",
-      "Its Pair hasn't signed in yet",
+      "Needs a Pair to lead it",
+      "Waiting for its Pair to sign in",
     ]);
     const quiet = {
       status: "active" as const,
@@ -125,18 +126,59 @@ describe("each Circle's health", () => {
       nextAt: null,
       noMentor: false,
     };
-    expect(flagsFor(quiet, NOW)).toEqual(["No date open"]);
+    expect(flagsFor(quiet, NOW)).toEqual(["Ready for its next date to be set"]);
     expect(flagsFor({ ...quiet, noMentor: true }, NOW)).toEqual([
-      "No Mentor Pair: its parent is paused or has no Pair",
-      "No date open",
+      "Needs a Mentor Pair: the Circle that started it is paused or has no Pair",
+      "Ready for its next date to be set",
     ]);
     expect(flagsFor({ ...quiet, status: "paused" }, NOW)).toEqual([
-      "Paused by HQ",
+      "Paused by HQ for now",
     ]);
     // Met recently, nothing open yet: just "no date open".
     expect(
       flagsFor({ ...quiet, held: 1, lastHeldAt: "2026-11-30T19:00:00Z" }, NOW),
-    ).toEqual(["No date open"]);
+    ).toEqual(["Ready for its next date to be set"]);
+  });
+
+  it("shows HQ only what's HQ's to act on", async () => {
+    const c = await bySlug();
+    // Full every time is good news, not a problem.
+    expect(c.get("romsey")!.forHq).toEqual([]);
+    // Gone quiet: HQ's, whoever started it.
+    expect(c.get("mill-road")!.forHq).toEqual(c.get("mill-road")!.flags);
+    // No Pair is always HQ's.
+    expect(c.get("ely")!.forHq).toContain("Needs a Pair to lead it");
+  });
+
+  it("leaves a new Circle's early signs to its Mentor Pair, and gives HQ's own time", async () => {
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO circles (id, slug, name, city, city_key, pair_names, status, created_by, parent_circle_id, walk_with_until, created_at)
+         VALUES ('new-kid', 'new-kid', 'New Kid', 'Cambridge', 'cambridge', 'Bo', 'active', 'x', 'romsey', '2099-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                ('hq-new', 'hq-new', 'HQ New', 'Ely', 'ely', 'Cy', 'pending', 'hq', NULL, NULL, ?),
+                ('hq-old', 'hq-old', 'HQ Old', 'Ely', 'ely', 'Di', 'pending', 'hq', NULL, NULL, '2026-01-01T00:00:00Z')`,
+        )
+        .bind(dbTime(NOW)),
+      db.prepare(
+        `INSERT INTO circle_members (circle_id, email, role) VALUES
+           ('new-kid', 'bo@example.com', 'pair'), ('hq-new', 'cy@example.com', 'pair'),
+           ('hq-old', 'di@example.com', 'pair')`,
+      ),
+    ]);
+    const c = await bySlug();
+    expect(c.get("new-kid")!.flags).toEqual([
+      "Ready for its next date to be set",
+    ]);
+    expect(c.get("new-kid")!.forHq).toEqual([]);
+    expect(c.get("hq-new")!.forHq).toEqual([]);
+    expect(c.get("hq-old")!.forHq).toEqual(["Waiting for its Pair to sign in"]);
+    await db.batch(
+      ["new-kid", "hq-new", "hq-old"].flatMap((id) => [
+        db.prepare("DELETE FROM circle_members WHERE circle_id = ?").bind(id),
+        db.prepare("DELETE FROM circles WHERE id = ?").bind(id),
+      ]),
+    );
   });
 
   it("never shows a guest's details", async () => {
@@ -178,6 +220,12 @@ describe("the network as a whole", () => {
       cities: 1,
       held: 4,
       heldLast90Days: 3,
+      // Ada, Cy and Dee first came since September; Ben came in June.
+      newPeopleLast90Days: 3,
+      // Ely, commissioned by Mill Road's Pair in November.
+      startedLast90Days: 1,
+      commissionedLast90Days: 1,
+      releasedLast90Days: 0,
       people: 4,
       cameBack: 2,
       regulars: 1,

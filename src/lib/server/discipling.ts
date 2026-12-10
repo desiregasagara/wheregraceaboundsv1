@@ -15,7 +15,7 @@
 //
 // After that it's released (both Pairs are emailed): its own Pair look after
 // their team, and its parent's Pair keep the mentoring view of its numbers on
-// their Growing page. A Pair still walked with can commission a new Pair, on
+// their Making disciples page. A Pair still walked with can commission a new Pair, on
 // the same terms as anyone (growth.ts), and walk with it in turn.
 //
 // HQ can do all of this for any Circle, and keeps what's bigger than one
@@ -218,7 +218,7 @@ export async function tellReleased(
     heading: "You're leading on your own now",
     blocks: [
       {
-        p: `${why}, so ${mentor ? `${mentor.pairNames}, your Mentor Pair, are` : "HQ is"} no longer walking with you. Well done: you've found your feet.`,
+        p: `${why}, so ${mentor ? `${mentor.pairNames}, your Mentor Pair, are` : "HQ is"} no longer walking with you. You've found your feet: thank you for leading so faithfully.`,
       },
       {
         p: `From now on you look after who leads ${circle.name} yourselves, on its Team page: adding one of the Pair or an apprentice, or correcting someone's email.`,
@@ -248,10 +248,10 @@ export async function tellReleased(
         p: `${why}, so you're no longer walking with ${circle.pairNames} as their Mentor Pair. They look after their own team now, and can still ask you anything.`,
       },
       {
-        p: `You'll keep seeing how ${circle.name} is doing on your Growing page. If they need you longer, HQ can walk with them again.`,
+        p: `You'll keep seeing how ${circle.name} is doing on your Making disciples page. If they need you longer, HQ can walk with them again.`,
       },
       {
-        button: "Open your Growing page",
+        button: "Open Making disciples",
         url: `${deps.siteUrl}/circle/${mentor.slug}/grow`,
       },
     ],

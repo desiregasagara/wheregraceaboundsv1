@@ -165,7 +165,9 @@ describe("walking with a new Circle", () => {
     ).toBeNull();
     expect(
       (await circlesHealth(db, NOW)).find((c) => c.slug === "mill-road")!.flags,
-    ).toContain("No Mentor Pair: its parent is paused or has no Pair");
+    ).toContain(
+      "Needs a Mentor Pair: the Circle that started it is paused or has no Pair",
+    );
   });
 
   it("can be extended, or ended early, by those walking with it or HQ", async () => {

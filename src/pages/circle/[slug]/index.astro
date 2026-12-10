@@ -1,20 +1,29 @@
 ---
-// A Circle's home in the workspace, kept minimal and built around the next
-// gathering: when, where (changed in a tap), how full, and the two things a
-// Pair does most (the guest list, messaging guests). Then the next few dates
-// as a plain list, the invite link, and links to everything else. Anything
-// set once (chairs, rhythm, welcoming) lives in Settings or Locations.
+// A Circle's home in the workspace, built around what a Pair does next:
+//
+// 1. For a new Circle, "Getting started": where you meet, when, and inviting
+//    the first guests, ticked off as they're done.
+// 2. "Your next steps": who came last time, newcomers to say yes to, dates
+//    with no place. Nothing shows when there's nothing to do.
+// 3. The next gathering: when, where (changed in a tap), how full, the guest
+//    list and messaging guests. Then the next few dates, and the invite link.
+// 4. "Making disciples": the way to commission a new Pair, and how close the
+//    Circle is to it, with regulars who might be ready and Circles it mentors.
+//
+// Anything set once (chairs, rhythm, welcoming) lives in Settings or Locations.
 import { env } from "cloudflare:workers";
 import { renderSVG } from "uqr";
 import Workspace from "../../../components/Workspace.astro";
 import WherePicker from "../../../components/WherePicker.astro";
 import {
   circleForViewer,
+  leadsCircle,
   onlyMentors,
 } from "../../../lib/server/circle-access";
-import { walkEnds, walkWith } from "../../../lib/server/discipling";
+import { isWalking, walkEnds, walkWith } from "../../../lib/server/discipling";
 import { formText, placeDeps } from "../../../lib/server/requests";
 import {
+  circleStory,
   datesWithoutLocation,
   moveToLocation,
   recentGatherings,
@@ -24,7 +33,13 @@ import {
 import { listLocations } from "../../../lib/server/locations";
 import { dayOf, dbTime, localDate, timeOf } from "../../../lib/time";
 import { workspaceMessage } from "../../../lib/workspace-messages";
-import { keepsFilling, readyToLead } from "../../../lib/server/growth";
+import {
+  childrenOf,
+  COMMISSION_AFTER_GATHERINGS,
+  keepsFilling,
+  mayCommission,
+  readyToLead,
+} from "../../../lib/server/growth";
 import { planAhead } from "../../../lib/server/planning";
 
 export const prerender = false;
@@ -67,9 +82,34 @@ const needsWhere = new Set(
 );
 const [lastGathering] = await recentGatherings(env.DB, circle, now, 1);
 const locations = await listLocations(env.DB, circle, now);
-const growing =
-  (await keepsFilling(env.DB, circle)) ||
-  (await readyToLead(env.DB, circle)).length > 0;
+const [filling, ready, story, canCommission, children] = await Promise.all([
+  keepsFilling(env.DB, circle),
+  readyToLead(env.DB, circle),
+  circleStory(env.DB, circle.id),
+  mayCommission(env.DB, circle, viewer.isHq),
+  childrenOf(env.DB, circle),
+]);
+const held = story.held;
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+// What it has grown to, in a line under its name.
+const grown =
+  held === 0
+    ? null
+    : [
+        `${plural(held, "gathering", "gatherings")} so far`,
+        story.welcomed > 0 &&
+          `${plural(story.welcomed, "person", "people")} welcomed`,
+        story.cameBack > 0 && `${story.cameBack} came back`,
+        children.length > 0 &&
+          `${plural(children.length, "Circle", "Circles")} sent out`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+const leads = leadsCircle(viewer, circle.slug);
+const mentoring = children.filter((c) =>
+  isWalking({ ...c, parentCircleId: circle.id }, now),
+);
 const toRecord =
   lastGathering && lastGathering.unmarked > 0 && lastGathering.status !== "open"
     ? lastGathering
@@ -94,14 +134,78 @@ const links = [
   ["people", "People"],
   ["past", "Past gatherings"],
   ["locations", "Locations"],
-  ["grow", growing ? "Growing ●" : "Growing"],
   ["team", "Who leads it"],
+  ["grow", "Making disciples"],
   ["guides", "Guides"],
 ];
 const walk = await walkWith(env.DB, circle, now);
 const asMentor = onlyMentors(viewer, circle.slug);
 const ends = walkEnds(walk, circle.timezone);
 const concernEmail = placeDeps(Astro.locals).concernEmail;
+
+// Getting started: shown to its own team until all three are done.
+const steps = [
+  {
+    done: locations.some((l) => !!l.address?.trim()),
+    title: "Add where you meet",
+    text: "The address is only emailed to guests with a seat, two days before.",
+    href: `${base}/locations`,
+    action: "Add a place",
+  },
+  {
+    done: !!next || !!circle.rhythmWeekday,
+    title: "Choose when you meet",
+    text: "Set a rhythm, like the second Friday at 7pm, and dates open by themselves. Or add one date.",
+    href: `${base}/settings#when`,
+    action: "Set a rhythm",
+    also: { href: `${base}/ahead#add`, label: "Add one date" },
+  },
+  {
+    done: held > 0 || upcoming.some((g) => g.seated > 0),
+    title: "Invite your first guests",
+    text: "Share your invite link with a few people you'd love to see there: they choose a date and get a seat.",
+    href: "#invite-heading",
+    action: "Your invite link",
+  },
+];
+const gettingStarted =
+  !asMentor &&
+  circle.status !== "paused" &&
+  circle.status !== "resting" &&
+  steps.some((st) => !st.done);
+const firstToDo = steps.findIndex((st) => !st.done);
+
+// Needs you: what's waiting on the Pair, most urgent first.
+const otherNoPlace = [...needsWhere].filter((id) => id !== next?.id).length;
+const todo: { text: string; href: string }[] = [
+  ...(toRecord
+    ? [
+        {
+          text: `Mark who came on ${dayOf(toRecord.when)}`,
+          href: `${base}/${toRecord.id}`,
+        },
+      ]
+    : []),
+  ...(next && next.pending > 0
+    ? [
+        {
+          text: `${next.pending} ${next.pending === 1 ? "newcomer would" : "newcomers would"} love to come: say yes`,
+          href: `${base}/${next.id}#approve`,
+        },
+      ]
+    : []),
+  ...(next && needsWhere.has(next.id)
+    ? [{ text: `Choose where ${dayOf(next.when)} is`, href: "#where" }]
+    : []),
+  ...(otherNoPlace > 0
+    ? [
+        {
+          text: `Choose a place for ${otherNoPlace} more ${otherNoPlace === 1 ? "date" : "dates"}`,
+          href: `${base}/ahead`,
+        },
+      ]
+    : []),
+];
 ---
 
 <Workspace
@@ -113,10 +217,18 @@ const concernEmail = placeDeps(Astro.locals).concernEmail;
     <div>
       <h1 class="text-4xl">{circle.name}</h1>
       <p class="mt-1 text-sm text-muted-foreground">
-        {[circle.pairNames, circle.status !== "active" ? circle.status : null]
+        {[
+          circle.pairNames,
+          circle.status === "pending"
+            ? "getting ready"
+            : circle.status !== "active"
+              ? circle.status
+              : null,
+        ]
           .filter(Boolean)
           .join(" · ")}
       </p>
+      {grown && <p class="mt-1 text-sm text-primary">{grown}</p>}
     </div>
     <a
       href={`${base}/settings`}
@@ -125,6 +237,82 @@ const concernEmail = placeDeps(Astro.locals).concernEmail;
       Settings
     </a>
   </header>
+
+  {gettingStarted && (
+    <section class="mt-8 rounded-lg border p-5" aria-labelledby="start-heading">
+      <h2 id="start-heading" class="text-2xl">
+        {steps.some((st) => st.done)
+          ? "Nearly ready for your first evening"
+          : `Welcome, ${circle.pairNames}`}
+      </h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        {steps.some((st) => st.done)
+          ? ""
+          : "Thank you for saying yes to leading a Circle. "}
+        {steps.filter((st) => !st.done).length === 1
+          ? "One step left, and you're ready to welcome your first guests."
+          : `${steps.filter((st) => !st.done).length} steps, and you're ready to welcome your first guests.`}
+      </p>
+      <p class="mt-2 text-sm">
+        Before your first evening, read{" "}
+        <a href={`${base}/guides`} class="underline underline-offset-2">
+          the guides for Pairs
+        </a>
+        , including how to keep the room safe and peaceful for everyone.
+      </p>
+      <ol class="mt-4 grid gap-4">
+        {steps.map((st, i) => (
+          <li class="flex gap-3 text-sm">
+            <span
+              aria-hidden="true"
+              class:list={[
+                "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs",
+                st.done && "border-primary bg-primary text-primary-foreground",
+              ]}
+            >
+              {st.done ? "✓" : i + 1}
+            </span>
+            <div class="min-w-0 flex-1">
+              <p
+                class:list={[
+                  "font-medium",
+                  st.done && "text-muted-foreground line-through",
+                ]}
+              >
+                {st.title}
+                {st.done && <span class="sr-only"> (done)</span>}
+              </p>
+              {!st.done && (
+                <>
+                  <p class="text-muted-foreground">{st.text}</p>
+                  <p class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <a
+                      href={st.href}
+                      class:list={[
+                        i === firstToDo
+                          ? "btn-primary btn-small"
+                          : "underline underline-offset-2",
+                      ]}
+                    >
+                      {st.action}
+                    </a>
+                    {st.also && (
+                      <a
+                        href={st.also.href}
+                        class="underline underline-offset-2"
+                      >
+                        {st.also.label}
+                      </a>
+                    )}
+                  </p>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
 
   {asMentor ? (
     <p class="mt-6 border-l-2 border-primary pl-4 text-sm">
@@ -171,148 +359,240 @@ const concernEmail = placeDeps(Astro.locals).concernEmail;
     </p>
   )}
 
-  {toRecord && (
-    <a
-      href={`${base}/${toRecord.id}`}
-      class="mt-6 block text-sm text-primary underline underline-offset-2"
-    >
-      Who came on {dayOf(toRecord.when)}? →
-    </a>
-  )}
-
-  <section class="mt-10" aria-labelledby="next-heading">
-    <p class="eyebrow text-muted-foreground">Next gathering</p>
-    {next ? (
-      <>
-        <h2 id="next-heading" class="mt-2 text-3xl">
-          {dayOf(next.when)}
-        </h2>
-        <p class="text-sm text-muted-foreground">
-          {timeOf(next.when)} · {howSoon(next)}
-        </p>
-
-        <div class="mt-6 grid gap-5 text-sm">
-          {next.status === "open" ? (
-            <WherePicker
-              gathering={next}
-              locations={locations}
-              locationsHref={`${base}/locations`}
-              urgent={needsWhere.has(next.id)}
-            />
-          ) : (
-            next.locationLabel && <p>{next.locationLabel}</p>
-          )}
-          <div>
-            <div class="flex items-baseline justify-between">
-              <span>
-                {next.seated} of {next.capacity} coming
-              </span>
-              {next.waitlist > 0 && (
-                <span class="text-muted-foreground">
-                  {next.waitlist} waiting
-                </span>
-              )}
-            </div>
-            <div
-              class="mt-2 h-1 overflow-hidden rounded-full bg-foreground/10"
-              role="presentation"
-            >
-              <div
-                class="h-full bg-primary"
-                style={`width: ${Math.min(100, Math.round((next.seated / next.capacity) * 100))}%`}
-              />
-            </div>
-          </div>
-        </div>
-
-        {next.pending > 0 && (
-          <a
-            href={`${base}/${next.id}#approve`}
-            class="mt-5 block text-sm text-primary underline underline-offset-2"
-          >
-            {next.pending}{" "}
-            {next.pending === 1 ? "newcomer is" : "newcomers are"} waiting for
-            your yes →
-          </a>
-        )}
-
-        <div class="mt-6 flex items-center gap-6">
-          <a href={`${base}/${next.id}`} class="btn-primary">
-            {next.status === "open" ? "Guest list" : "Who came"}
-          </a>
-          {next.seated > 0 && (
-            <a
-              href={`${base}/${next.id}#message`}
-              class="text-sm underline underline-offset-2"
-            >
-              Message guests
-            </a>
-          )}
-        </div>
-      </>
-    ) : (
-      <>
-        <h2 id="next-heading" class="mt-2 text-2xl">
-          Nothing planned yet
-        </h2>
-        <p class="mt-2 text-sm text-muted-foreground">
-          {circle.status === "resting"
-            ? "You're resting for a season."
-            : "Add a date, or set a rhythm in Settings and dates open by themselves."}
-        </p>
-      </>
-    )}
-  </section>
-
-  <section class="mt-12" aria-labelledby="dates-heading">
-    <h2 id="dates-heading" class="eyebrow text-muted-foreground">
-      Coming up
-    </h2>
-    {comingUp.length > 0 && (
-      <ul class="mt-3 divide-y border-y text-sm">
-        {comingUp.map((d) => (
+  {!asMentor && todo.length > 0 && (
+    <section class="mt-8" aria-labelledby="todo-heading">
+      <h2 id="todo-heading" class="eyebrow text-primary">
+        Your next steps
+      </h2>
+      <ul class="mt-2 divide-y border-y text-sm">
+        {todo.map((t) => (
           <li>
-            {d.id ? (
-              <a
-                href={`${base}/${d.id}`}
-                class="flex items-baseline gap-3 py-3"
-              >
-                <span class="w-36 shrink-0">{dayOf(d.when)}</span>
-                <span
-                  class:list={[
-                    "min-w-0 flex-1 truncate",
-                    needsWhere.has(d.id)
-                      ? "text-primary"
-                      : "text-muted-foreground",
-                  ]}
-                >
-                  {d.locationLabel ?? "Where?"}
-                </span>
-                <span class="shrink-0 text-muted-foreground">
-                  {d.seated}/{d.capacity}
-                </span>
-              </a>
-            ) : (
-              <span class="flex items-baseline gap-3 py-3 text-muted-foreground">
-                <span class="w-36 shrink-0">{dayOf(d.when)}</span>
-                <span class="min-w-0 flex-1 truncate">Opens {d.opens}</span>
+            <a
+              href={t.href}
+              class="flex items-baseline justify-between gap-3 py-3 font-medium"
+            >
+              <span>{t.text}</span>
+              <span aria-hidden="true" class="text-primary">
+                →
               </span>
-            )}
+            </a>
           </li>
         ))}
       </ul>
-    )}
-    <p class="mt-3 flex gap-6 text-sm">
-      <a href={`${base}/ahead`} class="underline underline-offset-2">
-        All dates
-      </a>
-      {circle.status === "active" && (
-        <a href={`${base}/ahead#add`} class="underline underline-offset-2">
-          Add a date
-        </a>
+    </section>
+  )}
+
+  {!(gettingStarted && !next) && (
+    <section class="mt-10" aria-labelledby="next-heading">
+      <p class="eyebrow text-muted-foreground">Next gathering</p>
+      {next ? (
+        <>
+          <h2 id="next-heading" class="mt-2 text-3xl">
+            {dayOf(next.when)}
+          </h2>
+          <p class="text-sm text-muted-foreground">
+            {timeOf(next.when)} · {howSoon(next)}
+          </p>
+
+          <div class="mt-6 grid gap-5 text-sm">
+            {next.status === "open" ? (
+              <div id="where" class="scroll-mt-4">
+                <WherePicker
+                  gathering={next}
+                  locations={locations}
+                  locationsHref={`${base}/locations`}
+                  urgent={needsWhere.has(next.id)}
+                />
+              </div>
+            ) : (
+              next.locationLabel && <p>{next.locationLabel}</p>
+            )}
+            <div>
+              <div class="flex items-baseline justify-between">
+                <span>
+                  {next.seated} of {next.capacity} coming
+                </span>
+                {next.waitlist > 0 && (
+                  <span class="text-muted-foreground">
+                    {next.waitlist} waiting
+                  </span>
+                )}
+              </div>
+              <div
+                class="mt-2 h-1 overflow-hidden rounded-full bg-foreground/10"
+                role="presentation"
+              >
+                <div
+                  class="h-full bg-primary"
+                  style={`width: ${Math.min(100, Math.round((next.seated / next.capacity) * 100))}%`}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 flex items-center gap-6">
+            <a href={`${base}/${next.id}`} class="btn-primary">
+              {next.status === "open" ? "Guest list" : "Who came"}
+            </a>
+            {next.seated > 0 && (
+              <a
+                href={`${base}/${next.id}#message`}
+                class="text-sm underline underline-offset-2"
+              >
+                Message guests
+              </a>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <h2 id="next-heading" class="mt-2 text-2xl">
+            {comingUp[0] && !comingUp[0].id
+              ? dayOf(comingUp[0].when)
+              : "Your next date isn't set yet"}
+          </h2>
+          <p class="mt-2 text-sm text-muted-foreground">
+            {circle.status === "resting"
+              ? "You're resting for a season."
+              : comingUp[0] && !comingUp[0].id
+                ? `It opens for guests by itself ${comingUp[0].opens}, from your rhythm.`
+                : "Add a date, or set a rhythm in Settings and dates open by themselves."}
+          </p>
+        </>
       )}
-    </p>
-  </section>
+    </section>
+  )}
+
+  {(mentoring.length > 0 || (leads && !gettingStarted)) && (
+    <section
+      class="mt-12 rounded-lg border p-5"
+      aria-labelledby="disciples-heading"
+    >
+      <h2 id="disciples-heading" class="text-2xl">
+        Making disciples
+      </h2>
+      {leads &&
+        (canCommission ? (
+          <>
+            <p class="mt-1 text-sm text-muted-foreground">
+              {filling
+                ? `Your room keeps filling. Perhaps it's time to send out a new Pair, two by two, so more people have a seat.`
+                : `When the time is right, you can send out a new Pair, two by two: people you know and would vouch for, to start a Circle of their own, with you walking with them.`}{" "}
+              Pray about who, and when.
+            </p>
+            <a href={`${base}/grow#commission`} class="btn-primary mt-4">
+              Commission a new Pair
+            </a>
+          </>
+        ) : (
+          <>
+            <p class="mt-1 text-sm text-muted-foreground">
+              {held === 0
+                ? `In time, you'll be able to send out a new Pair to start a Circle of their own: after your first ${COMMISSION_AFTER_GATHERINGS} gatherings.`
+                : `After ${plural(COMMISSION_AFTER_GATHERINGS - held, "more gathering", "more gatherings")}, you'll be able to send out a new Pair to start a Circle of their own.`}{" "}
+              There's no rush: for now, notice who keeps coming, and who might
+              apprentice with you.
+            </p>
+            <div
+              class="mt-3 flex items-center gap-2"
+              role="img"
+              aria-label={`${held} of ${COMMISSION_AFTER_GATHERINGS} gatherings held`}
+            >
+              {Array.from({ length: COMMISSION_AFTER_GATHERINGS }, (_, i) => (
+                <span
+                  class:list={[
+                    "h-1.5 w-10 rounded-full",
+                    i < held ? "bg-primary" : "bg-foreground/10",
+                  ]}
+                />
+              ))}
+              <span class="ml-1 text-xs text-muted-foreground">
+                {held} of {COMMISSION_AFTER_GATHERINGS} held
+              </span>
+            </div>
+          </>
+        ))}
+      <ul class="mt-4 grid gap-2 text-sm">
+        {leads && ready.length > 0 && (
+          <li>
+            <a href={`${base}/grow#ready`} class="underline underline-offset-2">
+              {ready.length}{" "}
+              {ready.length === 1 ? "regular might be" : "regulars might be"}{" "}
+              ready to apprentice
+            </a>
+          </li>
+        )}
+        {mentoring.map((c) => (
+          <li>
+            You're Mentor Pair to{" "}
+            <a href={`/circle/${c.slug}`} class="underline underline-offset-2">
+              {c.name}
+            </a>{" "}
+            <span class="text-muted-foreground">
+              ({c.status === "pending" ? "starting" : `${c.held} held`})
+            </span>
+          </li>
+        ))}
+        <li>
+          <a href={`${base}/grow`} class="underline underline-offset-2">
+            Everything on making disciples
+          </a>
+        </li>
+      </ul>
+    </section>
+  )}
+
+  {!(gettingStarted && comingUp.length === 0 && !next) && (
+    <section class="mt-12" aria-labelledby="dates-heading">
+      <h2 id="dates-heading" class="eyebrow text-muted-foreground">
+        Coming up
+      </h2>
+      {comingUp.length > 0 && (
+        <ul class="mt-3 divide-y border-y text-sm">
+          {comingUp.map((d) => (
+            <li>
+              {d.id ? (
+                <a
+                  href={`${base}/${d.id}`}
+                  class="flex items-baseline gap-3 py-3"
+                >
+                  <span class="w-36 shrink-0">{dayOf(d.when)}</span>
+                  <span
+                    class:list={[
+                      "min-w-0 flex-1 truncate",
+                      needsWhere.has(d.id)
+                        ? "text-primary"
+                        : "text-muted-foreground",
+                    ]}
+                  >
+                    {d.locationLabel ?? "Where?"}
+                  </span>
+                  <span class="shrink-0 text-muted-foreground">
+                    {d.seated}/{d.capacity}
+                  </span>
+                </a>
+              ) : (
+                <span class="flex items-baseline gap-3 py-3 text-muted-foreground">
+                  <span class="w-36 shrink-0">{dayOf(d.when)}</span>
+                  <span class="min-w-0 flex-1 truncate">Opens {d.opens}</span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p class="mt-3 flex gap-6 text-sm">
+        <a href={`${base}/ahead`} class="underline underline-offset-2">
+          All dates
+        </a>
+        {circle.status === "active" && (
+          <a href={`${base}/ahead#add`} class="underline underline-offset-2">
+            Add a date
+          </a>
+        )}
+      </p>
+    </section>
+  )}
 
   {/* The share link doesn't open while HQ has paused the Circle. */}
   {circle.status !== "paused" && (

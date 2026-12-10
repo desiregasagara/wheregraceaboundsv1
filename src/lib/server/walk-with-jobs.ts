@@ -233,7 +233,7 @@ async function sendMentorSigns(deps: Deps) {
     if (!mentor) continue;
     const email = render({
       subject: `How ${c.name} is doing`,
-      heading: `${c.name} might need you`,
+      heading: `A note about ${c.name}`,
       blocks: [
         ...fresh.map((s): Block => ({ p: s.text })),
         { button: `Open ${c.name}`, url: `${deps.siteUrl}/circle/${c.slug}` },

@@ -1,7 +1,8 @@
 ---
-// Growing: Pairs disciple Pairs. Regulars who might be ready (to apprentice or
-// to host), who leads the Circle, commissioning a new Pair, and how the Circles
-// this one started are doing. Logic in src/lib/server/growth.ts.
+// Making disciples: Pairs disciple Pairs. Commissioning a new Pair first (or
+// how close the Circle is to it), then regulars who might be ready (to
+// apprentice or to host), how things are across the city, who leads the
+// Circle, and the Circles this one started, which its Pair mentor. Logic in src/lib/server/growth.ts.
 import { getCollection } from "astro:content";
 import { env } from "cloudflare:workers";
 import { REGULARS } from "../../../lib/regulars";
@@ -23,6 +24,7 @@ import {
   inviteToHost,
   keepsFilling,
   makeApprentice,
+  gatheringsHeld,
   mayCommission,
   members,
   readyToLead,
@@ -86,7 +88,7 @@ if (Astro.request.method === "POST" && leads) {
 }
 
 const now = new Date();
-const [ready, team, children, filling, canCommission, city, walk] =
+const [ready, team, children, filling, canCommission, city, walk, held] =
   await Promise.all([
     readyToLead(env.DB, circle),
     members(env.DB, circle),
@@ -95,6 +97,7 @@ const [ready, team, children, filling, canCommission, city, walk] =
     mayCommission(env.DB, circle, viewer.isHq),
     cityNights(env.DB, circle.country, cityKey(circle.city), now),
     walkWith(env.DB, circle, now),
+    gatheringsHeld(env.DB, circle.id),
   ]);
 const nightLabel = (night: string) =>
   describeLocalDate(
@@ -107,24 +110,85 @@ const guides = (await getCollection("guides")).filter((g) =>
 ---
 
 <Workspace
-  title="Growing"
+  title="Making disciples"
   back={{ href: base, label: circle.name }}
   message={workspaceMessage(Astro.url)}
   problem={problem}
 >
-  <h1 class="mt-8 text-3xl">Growing</h1>
+  <h1 class="mt-8 text-3xl">Making disciples</h1>
   <p class="mt-2 text-sm text-muted-foreground">
-    As you were discipled, disciple others: walk with apprentices, and when the
-    time comes, commission a new Pair.
+    Jesus sent his disciples out two by two (Luke 10:1). As you've been
+    discipled, you disciple others: welcoming regulars, raising apprentices
+    beside you, and in time sending out a new Pair. Pray as you go: it's God who
+    gives the growth.
   </p>
 
   {filling && (
     <p class="mt-6 border-l-2 border-primary pl-4">
       <strong>Your room has been full {FULL_STREAK} times running.</strong>
       <span class="block text-sm text-muted-foreground">
-        Is it time to commission your apprentices as a new Pair?
+        Perhaps it's time to send out your apprentices as a new Pair, so more
+        people have a seat. Pray about it together.
       </span>
     </p>
+  )}
+
+  {leads && (
+    <section class="mt-8 scroll-mt-4 rounded-lg border p-5" id="commission">
+      <h2 class="text-2xl">Commission a new Pair</h2>
+      {canCommission ? (
+        <>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Their Circle starts in {circle.city} with your rhythm, and goes live
+            when they first sign in. Pray about who first. You vouch for them:
+            as their Mentor Pair, you'll walk with them for its first{" "}
+            {RELEASE_AFTER_GATHERINGS} gatherings (or {WALK_WITH_MONTHS}{" "}
+            months), seeing all of it and looking after who leads it.
+          </p>
+          <form method="post" class="mt-4 grid gap-4">
+            <input type="hidden" name="action" value="commission" />
+            <label class="text-sm">
+              Their Circle's name
+              <input
+                required
+                name="name"
+                class="field"
+                placeholder="e.g. Mill Road"
+              />
+            </label>
+            <label class="text-sm">
+              Area (optional)
+              <input name="area" class="field" placeholder="e.g. Mill Road" />
+            </label>
+            <label class="text-sm">
+              Their names
+              <input
+                required
+                name="pairNames"
+                class="field"
+                placeholder="e.g. Ade & Jo"
+              />
+            </label>
+            <label class="text-sm">
+              One of them's email
+              <input required type="email" name="email1" class="field" />
+            </label>
+            <label class="text-sm">
+              The other's email (optional)
+              <input type="email" name="email2" class="field" />
+            </label>
+            <button class="btn-primary">Commission them</button>
+          </form>
+        </>
+      ) : (
+        <p class="mt-1 text-sm text-muted-foreground">
+          Once {circle.name} has held {COMMISSION_AFTER_GATHERINGS} gatherings,
+          you can commission a new Pair here ({held} held so far). There's no
+          rush: until then, pray about the regulars below, and who might
+          apprentice with you.
+        </p>
+      )}
+    </section>
   )}
 
   {city.some((n) => n.circles > 1) && (
@@ -149,7 +213,7 @@ const guides = (await getCollection("guides")).filter((g) =>
     </section>
   )}
 
-  <section class="mt-8">
+  <section class="mt-10 scroll-mt-4" id="ready">
     <h2 class="text-2xl">Regulars who might be ready</h2>
     <p class="mt-1 text-sm text-muted-foreground">
       Regulars in {circle.city} who've come to you and aren't leading yet. Pray
@@ -157,8 +221,9 @@ const guides = (await getCollection("guides")).filter((g) =>
     </p>
     {ready.length === 0 ? (
       <p class="mt-3 text-sm text-muted-foreground">
-        Nobody yet. Regulars come to at least {REGULARS.times} of the city's
-        last {REGULARS.ofLast} gatherings.
+        As people keep coming, they'll appear here: regulars are those who've
+        come to at least {REGULARS.times} of the city's last {REGULARS.ofLast}{" "}
+        gatherings.
       </p>
     ) : (
       <ul class="mt-4 divide-y border-y">
@@ -230,11 +295,10 @@ const guides = (await getCollection("guides")).filter((g) =>
       <h2 class="text-2xl">Circles you started</h2>
       <p class="mt-1 text-sm text-muted-foreground">
         How they're doing. You're each one's Mentor Pair, walking with it for
-        its first
-        {RELEASE_AFTER_GATHERINGS} gatherings, or {WALK_WITH_MONTHS} months if
-        that comes first: you can see all of it, look after who leads it, and
-        they'll come to you with questions. You're emailed if one needs you, and
-        before it's released. After that, you see its numbers here.
+        its first {RELEASE_AFTER_GATHERINGS} gatherings, or {WALK_WITH_MONTHS}{" "}
+        months if that comes first: you can see all of it, look after who leads
+        it, and they'll come to you with questions. You're emailed if one needs
+        you, and before it's released. After that, you see its numbers here.
       </p>
       <ul class="mt-4 divide-y border-y">
         {children.map((c) => (
@@ -246,7 +310,7 @@ const guides = (await getCollection("guides")).filter((g) =>
             </span>
             <span class="block">
               {c.status === "pending"
-                ? "Waiting for its Pair to sign in"
+                ? "Getting ready for its first evening"
                 : `${c.held} ${c.held === 1 ? "gathering" : "gatherings"} held`}
               {c.lastWhen &&
                 ` · last ${c.lastWhen}: ${c.lastCame} of ${c.lastChairs} chairs`}
@@ -263,7 +327,7 @@ const guides = (await getCollection("guides")).filter((g) =>
                     },
                     circle.timezone,
                   )}`
-                : "Released: they look after their own team now"}
+                : "Found their feet: they lead on their own now"}
             </span>
             {mentors(viewer, c.slug) && (
               <span class="mt-2 flex flex-wrap gap-x-5">
@@ -284,61 +348,6 @@ const guides = (await getCollection("guides")).filter((g) =>
           </li>
         ))}
       </ul>
-    </section>
-  )}
-
-  {leads && (
-    <section class="mt-10">
-      <h2 class="text-2xl">Commission a new Pair</h2>
-      {canCommission ? (
-        <>
-          <p class="mt-1 text-sm text-muted-foreground">
-            Their Circle starts in {circle.city} with your rhythm, and goes live
-            when they first sign in. You vouch for them: as their Mentor Pair,
-            you'll walk with them for its first {RELEASE_AFTER_GATHERINGS}{" "}
-            gatherings (or {WALK_WITH_MONTHS} months), seeing all of it and
-            looking after who leads it.
-          </p>
-          <form method="post" class="mt-4 grid gap-4">
-            <input type="hidden" name="action" value="commission" />
-            <label class="text-sm">
-              Their Circle's name
-              <input
-                required
-                name="name"
-                class="field"
-                placeholder="e.g. Mill Road"
-              />
-            </label>
-            <label class="text-sm">
-              Area (optional)
-              <input name="area" class="field" placeholder="e.g. Mill Road" />
-            </label>
-            <label class="text-sm">
-              Their names
-              <input
-                required
-                name="pairNames"
-                class="field"
-                placeholder="e.g. Ade & Jo"
-              />
-            </label>
-            <label class="text-sm">
-              One of them's email
-              <input required type="email" name="email1" class="field" />
-            </label>
-            <label class="text-sm">
-              The other's email (optional)
-              <input type="email" name="email2" class="field" />
-            </label>
-            <button class="btn-primary">Commission them</button>
-          </form>
-        </>
-      ) : (
-        <p class="mt-1 text-sm text-muted-foreground">
-          {`Once ${circle.name} has held ${COMMISSION_AFTER_GATHERINGS} gatherings, you can commission a new Pair here.`}
-        </p>
-      )}
     </section>
   )}
 
