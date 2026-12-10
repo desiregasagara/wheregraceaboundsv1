@@ -53,13 +53,14 @@ if (Astro.request.method === "POST" && person?.email && kit) {
     <>
       <h1 class="text-4xl">You're on the list.</h1>
       <p class="mt-4">
-        We'll send you the occasional update. Every one has a link to step away
+        We'll be in touch now and then, and you'll be among the first to know
+        when a new Circle opens near you. Every email has a link to step away
         whenever you like.
       </p>
     </>
   ) : (
     <>
-      <h1 class="text-4xl">The occasional update?</h1>
+      <h1 class="text-4xl">Keep you posted?</h1>
       <p class="mt-4">
         News from Where Grace Abounds now and then, to {person.email}. You can
         step away anytime.
@@ -71,7 +72,7 @@ if (Astro.request.method === "POST" && person?.email && kit) {
       )}
       <form method="post" class="mt-8" data-auto={state === "ask"}>
         <input type="hidden" name="t" value={token} />
-        <button class="btn-primary">Yes, send me updates</button>
+        <button class="btn-primary">Yes, keep me posted</button>
       </form>
       <script is:inline>
         const auto = document.querySelector("form[data-auto='true']");

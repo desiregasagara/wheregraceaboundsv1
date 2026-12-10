@@ -81,8 +81,10 @@ const calendarLink = (
 const updatesLink = (url: string | undefined): Block[] =>
   url
     ? [
-        { p: "You asked for the occasional update from the community." },
-        { link: "Yes, send me the occasional update", url },
+        {
+          p: "One more thing: you asked to hear from us now and then. Tap below to be among the first to know when a new Circle opens near you, along with news from the community. We'll only add you once you do.",
+        },
+        { link: "Yes, keep me posted", url },
       ]
     : [];
 
@@ -256,12 +258,16 @@ export function updatesEmail(
   const v: Values = { name: firstName(d.name) };
   return render({
     subject: fill(w.updatesSubject, v),
+    preheader: "You asked to hear from us. One tap and it's done.",
     heading: fill(w.updatesHeading, v),
     blocks: [
       { p: `Hi ${v["name"]},` },
       ...message(w.updatesMessage, v),
-      { button: "Yes, send me updates", url: d.updatesUrl },
-      { small: "If you didn't ask for this, you can ignore this email." },
+      { button: "Yes, keep me posted", url: d.updatesUrl },
+      {
+        small:
+          "Didn't ask for this? Just ignore it and you won't hear from us.",
+      },
       ...signOff(d.concernEmail, undefined, w.signature),
     ],
   });

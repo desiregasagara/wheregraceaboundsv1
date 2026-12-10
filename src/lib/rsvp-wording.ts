@@ -24,7 +24,7 @@ export const RSVP_WORDING = {
   fillingUp: "Filling up",
   fullWaitlist: "Full: join the waitlist",
   keepPostedLabel:
-    "Send me the occasional update from the community. You can step away anytime.",
+    "Keep me posted, and tell me when a new Circle opens near me. Step away anytime.",
 
   // What people see once they've asked for a place. Short: the date and time
   // are already on the page, and the email has the details.

@@ -596,7 +596,7 @@ describe("updates from our own email", () => {
     await settle();
     const text = (to: string) => sent.find((e) => e.to === to)!.text;
     expect(text("ada@example.com")).toMatch(
-      /Yes, send me the occasional update\nhttps:\/\/www\.example\.com\/updates\?t=\d+-/,
+      /Yes, keep me posted\nhttps:\/\/www\.example\.com\/updates\?t=\d+-/,
     );
     expect(text("ben@example.com")).not.toContain("/updates?t=");
     expect(text("cy@example.com")).not.toContain("/updates?t=");
@@ -617,7 +617,7 @@ describe("updates from our own email", () => {
     await settle();
     expect(again.outcome).toBe("already");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.subject).toBe("Confirm you'd like our updates");
+    expect(sent[0]!.subject).toBe("One tap to stay in the loop");
     expect(sent[0]!.text).toMatch(/\/updates\?t=\d+-/);
   });
 });
