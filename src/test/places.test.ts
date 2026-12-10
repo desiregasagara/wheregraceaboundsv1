@@ -601,4 +601,23 @@ describe("updates from our own email", () => {
     expect(text("ben@example.com")).not.toContain("/updates?t=");
     expect(text("cy@example.com")).not.toContain("/updates?t=");
   });
+
+  it("sends the link on its own to someone who already has a place", async () => {
+    const { d, sent, settle } = deps(WEEK_BEFORE);
+    const withKit = { ...d, updatesByEmail: true };
+    await ask(withKit, "Ada");
+    await settle();
+    sent.length = 0;
+    const again = await requestPlace(withKit, {
+      name: "Ada",
+      email: "ada@example.com",
+      via: { kind: "city", city: "Cambridge" },
+      keepPosted: true,
+    });
+    await settle();
+    expect(again.outcome).toBe("already");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toBe("Confirm you'd like our updates");
+    expect(sent[0]!.text).toMatch(/\/updates\?t=\d+-/);
+  });
 });

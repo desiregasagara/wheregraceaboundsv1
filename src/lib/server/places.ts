@@ -16,6 +16,7 @@ import type { Email } from "./email";
 import { logEmail } from "./email-log";
 import {
   interestEmail,
+  updatesEmail,
   pairApprovalEmail,
   pairCancellationEmail,
   pendingEmail,
@@ -69,6 +70,39 @@ export type Deps = {
 async function updatesUrlFor(deps: Deps, personId: number, asked: boolean) {
   if (!asked || !deps.updatesByEmail) return undefined;
   return `${deps.siteUrl}/updates?t=${await updatesToken(deps.linkSecret, personId)}`;
+}
+
+/**
+ * Someone ticked "updates" but gets no other email (they already have a
+ * place, or hold their two dates): sends the confirm link on its own, so Kit
+ * never sends its own confirm-your-email message.
+ */
+function sendUpdatesOnly(
+  deps: Deps,
+  request: PlaceRequest,
+  personId: number,
+  name: string,
+) {
+  if (!request.keepPosted || !deps.updatesByEmail) return;
+  deps.later(
+    (async () =>
+      deliver(
+        deps,
+        "updates",
+        {
+          to: request.email.trim().toLowerCase(),
+          ...updatesEmail(
+            {
+              name,
+              updatesUrl: (await updatesUrlFor(deps, personId, true))!,
+              concernEmail: deps.concernEmail,
+            },
+            await wordingFor(deps),
+          ),
+        },
+        null,
+      ))(),
+  );
 }
 
 /** The email wording to use: HQ's from Sanity, or the standard wording. */
@@ -350,6 +384,7 @@ export async function requestPlace(
       .first<{ id: string }>();
     if (booked) {
       const g = (await gatheringDetails(db, booked.id))!;
+      sendUpdatesOnly(deps, request, personId, name);
       return { outcome: "already", gathering: summary(g) };
     }
     gatheringId = await gatheringForPerson(
@@ -485,6 +520,7 @@ export async function requestPlace(
       .bind(personId, dbTime(now), gatheringId)
       .all<{ startsAt: string; timezone: string }>();
     if (held.length >= MAX_FUTURE_PLACES) {
+      sendUpdatesOnly(deps, request, personId, name);
       return {
         outcome: "limit",
         dates: held.map((h) => describeLocalDate(h.startsAt, h.timezone)),
@@ -506,8 +542,10 @@ export async function requestPlace(
   );
   if (result.outcome === "closed") return { outcome: "closed" };
   const g = (await gatheringDetails(db, gatheringId))!;
-  if (result.outcome === "already")
+  if (result.outcome === "already") {
+    sendUpdatesOnly(deps, request, personId, name);
     return { outcome: "already", gathering: summary(g) };
+  }
 
   const to = request.email.trim().toLowerCase();
   const data = {

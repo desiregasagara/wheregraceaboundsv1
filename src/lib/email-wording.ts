@@ -149,6 +149,11 @@ export const EMAIL_WORDING = {
   interestHeading: "We'll let you know",
   interestMessage:
     "There isn't a Where Grace Abounds gathering in {city} yet. We've noted you'd like one, and we'll email you when a Circle starts near you.\n\nIf you'd like to start one yourself, reply to this email and we'll be in touch.",
+
+  updatesSubject: "Confirm you'd like our updates",
+  updatesHeading: "One tap to confirm",
+  updatesMessage:
+    "You asked for the occasional update from Where Grace Abounds. Tap below to confirm, and we'll add you to the list.",
 } as const;
 
 export type EmailWordingKey = keyof typeof EMAIL_WORDING;
@@ -166,6 +171,7 @@ export const EDITABLE_EMAILS = [
   ["skipped", "Date skipped"],
   ["declined", "Not this time"],
   ["interest", "No Circle in their city yet"],
+  ["updates", "Updates only: confirm the mailing list"],
   ["hostDate", "To the host: a date at their home"],
   ["hostBrief", "To the host: two days before"],
   ["hostThanks", "To the host: the morning after"],

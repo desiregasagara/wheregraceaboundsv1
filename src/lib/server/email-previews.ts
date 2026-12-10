@@ -6,6 +6,7 @@ import {
   addressEmail,
   declinedEmail,
   interestEmail,
+  updatesEmail,
   movedEmail,
   pendingEmail,
   promotedEmail,
@@ -99,6 +100,14 @@ export function emailPreviews(
     ),
     interest: interestEmail(
       { name: place.name, city: "Ely", concernEmail: place.concernEmail },
+      w,
+    ),
+    updates: updatesEmail(
+      {
+        name: place.name,
+        updatesUrl: `${SITE}/updates`,
+        concernEmail: place.concernEmail,
+      },
       w,
     ),
     newPair: newPairEmail({ ...newPair, mentor: place.pairNames }, w),

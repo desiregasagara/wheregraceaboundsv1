@@ -44,15 +44,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
     },
   });
   const status = outcome.outcome === "invalid" ? 400 : 200;
-  // With Kit's API key set, the mailing list is joined from our own email:
-  // the page then doesn't send them to Kit itself (no second email).
-  const emailed = ["seated", "waitlisted", "pending", "interest"].includes(
-    outcome.outcome,
-  );
+  // With Kit's API key set, the mailing list is joined only from our own
+  // email (with the place, or on its own if there's no other email): the
+  // page never sends them to Kit itself, which would send its own email.
   return Response.json(
     {
       ...rsvpResult(outcome, wording, name),
-      updatesByEmail: Boolean(deps.updatesByEmail && keepPosted && emailed),
+      updatesByEmail: Boolean(deps.updatesByEmail && keepPosted),
     },
     { status },
   );

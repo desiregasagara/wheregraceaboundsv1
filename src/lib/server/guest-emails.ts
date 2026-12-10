@@ -245,6 +245,28 @@ export function interestEmail(
   });
 }
 
+/**
+ * Only the mailing list: for someone who ticked "updates" but got no other
+ * email (they already had a place, or held their two dates).
+ */
+export function updatesEmail(
+  d: { name: string; updatesUrl: string; concernEmail: string },
+  w: EmailWording = EMAIL_WORDING,
+) {
+  const v: Values = { name: firstName(d.name) };
+  return render({
+    subject: fill(w.updatesSubject, v),
+    heading: fill(w.updatesHeading, v),
+    blocks: [
+      { p: `Hi ${v["name"]},` },
+      ...message(w.updatesMessage, v),
+      { button: "Yes, send me updates", url: d.updatesUrl },
+      { small: "If you didn't ask for this, you can ignore this email." },
+      ...signOff(d.concernEmail, undefined, w.signature),
+    ],
+  });
+}
+
 /** To the Pair, when a guest cancels. */
 export function pairCancellationEmail(d: {
   guestName: string;
