@@ -82,7 +82,7 @@ const updatesLink = (url: string | undefined): Block[] =>
   url
     ? [
         {
-          p: "One more thing: you asked to hear from us now and then. Tap below to be among the first to know when a new Circle opens near you, along with news from the community. We'll only add you once you do.",
+          p: "One more thing: you asked to hear from us now and then. Tap below and we'll keep you posted with news from the community. We'll only add you once you do.",
         },
         { link: "Yes, keep me posted", url },
       ]

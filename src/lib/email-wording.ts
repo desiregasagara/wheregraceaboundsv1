@@ -153,7 +153,7 @@ export const EMAIL_WORDING = {
   updatesSubject: "One tap to stay in the loop",
   updatesHeading: "Stay in the loop",
   updatesMessage:
-    "You asked to hear from Where Grace Abounds now and then. Tap below and you'll be among the first to know when a new Circle opens near you, along with news from the community.\n\nWe'll only add you once you tap, and every email has a link to step away whenever you like.",
+    "You asked to hear from Where Grace Abounds now and then. Tap below and we'll keep you posted with news from the community.\n\nWe'll only add you once you tap, and every email has a link to step away whenever you like.",
 } as const;
 
 export type EmailWordingKey = keyof typeof EMAIL_WORDING;
