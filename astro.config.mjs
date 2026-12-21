@@ -18,7 +18,10 @@ export default defineConfig({
   session: false,
   // The live address, used for absolute links such as the share-preview image.
   site: "https://www.wheregraceabounds.com",
-  server: { host: true, port: 8080 },
+  // The dev server listens on this computer only. To try it on a phone, run
+  // `bun run dev -- --host` on a network you trust: anyone on the network can
+  // then reach it.
+  server: { port: 8080 },
   // Fonts are downloaded at build time and served from this site, so visitors'
   // browsers never contact Google.
   fonts: [
