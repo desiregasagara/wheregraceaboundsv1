@@ -36,3 +36,9 @@ attendance-*.csv
 
 # Lists of real homes and the people who host: kept on the Locations page, never here.
 docs/*Locations*
+
+# Team guides (shepherding, safety) are private: they live in the team's Drive,
+# never in this public repository. Keep any local copy out of docs/ entirely.
+docs/*.pdf
+docs/*.docx
+docs/*Guide*

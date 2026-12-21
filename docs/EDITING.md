@@ -7,8 +7,8 @@ rather than here, so there's only one version.
 
 ## The short version
 
-1. Log in at **<https://wheregraceabounds.sanity.studio>** with
-   hello@wheregraceabounds.com. Ask Desire for the password.
+1. Log in at **<https://wheregraceabounds.sanity.studio>**. The team guide says
+   how to get access.
 2. Open **Homepage**, pick a tab, click into a box and type.
 3. Press the green **Publish** button. The live site updates in about a minute.
 
